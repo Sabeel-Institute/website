@@ -110,10 +110,13 @@ jobs:
           line="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow site.yml --event push --commit "$sha" --limit 1 --json databaseId,createdAt -q '.[0] | "\(.databaseId) \(.createdAt)"' || true)"
           run="${line%% *}"
           created="${line#* }"
-          year="$(date -u +%Y)"
-          # The footer prints the build year: rebuild main if its artifact was
-          # built in another year, or when there is no usable push run.
-          if [[ ! "$run" =~ ^[0-9]+$ || "${created:0:4}" != "$year" ]]; then run=""; fi
+          # The footer prints the build year (UTC) and the calendar starts at the
+          # build's month in Houston: rebuild main if its artifact was built in
+          # another month, or when there is no usable push run.
+          month() { TZ=America/Chicago date -d "${1:-now}" +%Y-%m; }
+          if [[ ! "$run" =~ ^[0-9]+$ ]] || [[ "$(date -u -d "$created" +%Y)" != "$(date -u +%Y)" || "$(month "$created")" != "$(month)" ]]; then
+            run=""
+          fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
       - name: Download main's build
