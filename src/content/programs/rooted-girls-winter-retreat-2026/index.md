@@ -29,16 +29,8 @@ Through Islamic talks, hands-on activities and real sisterhood, girls will think
 
 ## Session 1: The story you are writing
 
-Ust. Subohi
-
 ## Session 2: Who is shaping you?
-
-Ust. Mariam
 
 ## Session 3: Becoming someone people can depend on
 
-Ust. Fazela
-
 ## Session 4: Building a life that matters
-
-Ust. Subohi
