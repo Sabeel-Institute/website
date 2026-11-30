@@ -1,5 +1,5 @@
 ---
-status: open
+status: completed
 title: Journey to Excellence
 subtitle: Nurturing the Heart, Growing in Faith, Striving for Ihsān
 summary: An eight-week online series on the beautiful qualities of a believer — tawbah, shukr, sabr, dhikr, taqwa, and more — and how they lead to ihsān.

@@ -1,5 +1,5 @@
 ---
-status: open
+status: completed
 title: Grateful Hearts, Stronger Bonds
 subtitle: A Mother & Daughter Halaqa on Gratitude
 summary: Masjid Aqsa, Sabeel Institute, and YM Cinco Ranch warmly invite you and your loved ones to a special evening dedicated to Islamic reminders, quality mother-daughter time, engaging activities, and food.
