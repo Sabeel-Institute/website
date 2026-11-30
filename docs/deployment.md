@@ -186,8 +186,8 @@ Settings; repository settings under the repository → Settings.
 With these, `main` changes only through pull requests whose `build`,
 `change scope`, and `preview` checks passed, so nobody can merge a pull
 request before its preview exists for them to look at. Members merge
-routine pull requests themselves; one that changes any other file fails `change scope`, so only
-you can merge it, bypassing the rules. `.github/CODEOWNERS` names you as the
+routine pull requests themselves; one that changes any other file fails
+`change scope`, so only you can merge it, bypassing the rules. `.github/CODEOWNERS` names you as the
 owner of those files, so GitHub asks you to review them (change that line if
 the admin's GitHub account changes). Nobody outside the organization can
 open pull requests or issues on the public repository.
