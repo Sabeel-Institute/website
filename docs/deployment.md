@@ -174,7 +174,7 @@ Settings; repository settings under the repository → Settings.
 | Base permission | Organization → Member privileges → Base permissions | **Write**, so members can push branches, open pull requests, and merge routine ones |
 | Member roles | Organization → People | Invite people as **Member**. Owners are admins on every repository, so they can change its settings and merge any pull request |
 | Security defaults for new repositories | Organization → Code security | Dependabot alerts, secret scanning, and push protection on |
-| Ruleset "Protect main" | Repository → Rules → Rulesets → New branch ruleset | Enforcement **Active**; target **Default branch**; rules **Restrict deletions**; **Require a pull request before merging**, with required approvals **0**, **Dismiss stale pull request approvals when new commits are pushed**, and **Require review from Code Owners**; **Require status checks to pass**, with the checks `build` and `change scope`, each from the source **GitHub Actions**; **Block force pushes**; bypass list **Repository admin**, set to **For pull requests only** |
+| Ruleset "Protect main" | Repository → Rules → Rulesets → New branch ruleset | Enforcement **Active**; target **Default branch**; rules **Restrict deletions**; **Require a pull request before merging**, with required approvals **0**, **Dismiss stale pull request approvals when new commits are pushed**, and **Require review from Code Owners**; **Require status checks to pass**, with the checks `build`, `change scope`, and `preview`, each from the source **GitHub Actions**; **Block force pushes**; bypass list **Repository admin**, set to **For pull requests only** |
 | Who can open pull requests | Repository → General → Features → Pull requests | **Collaborators only** |
 | Who can open issues | Repository → General → Features → Issues → Creation allowed by | **Collaborators only** |
 | Wiki, Projects | Repository → General → Features | Off |
@@ -183,10 +183,11 @@ Settings; repository settings under the repository → Settings.
 | About | Repository → General (or the gear beside "About" on the code page) | Description, and Website set to the live URL |
 | Label `structural` | Repository → Issues → Labels | Exists, so the Change scope workflow can add it to structural pull requests |
 
-With these, `main` changes only through pull requests whose `build` and
-`change scope` checks passed. Members merge routine pull requests
-themselves; one that changes any other file fails `change scope`, so only
-you can merge it, bypassing the rules. `.github/CODEOWNERS` names you as the
+With these, `main` changes only through pull requests whose `build`,
+`change scope`, and `preview` checks passed, so nobody can merge a pull
+request before its preview exists for them to look at. Members merge
+routine pull requests themselves; one that changes any other file fails
+`change scope`, so only you can merge it, bypassing the rules. `.github/CODEOWNERS` names you as the
 owner of those files, so GitHub asks you to review them (change that line if
 the admin's GitHub account changes). Nobody outside the organization can
 open pull requests or issues on the public repository.
@@ -635,7 +636,7 @@ run `npx firebase-tools@15 login:use faisal.shah@oursabeel.com`.
 | "The given credential is rejected by the attribute condition" | The workflow is not running from `main` (expected for branch workflows), or the repository, owner, or branch in the condition do not match this repository. Compare with the condition above. |
 | "Permission 'iam.serviceAccounts.getAccessToken' denied" | The service account's `workloadIdentityUser` binding is missing or names a different repo ID. |
 | Firebase returns 403 during deploy | The service account lacks a project role from the table above. |
-| A pull request has no preview comment | The pull request's Site build failed; the Preview run failed (Actions → Preview); the pull request comes from a fork; or a change to `preview.yml` is not yet on `main`. |
+| A pull request has no preview comment (and cannot be merged, since the ruleset requires `preview`) | The pull request's Site build failed; the Preview run failed (Actions → Preview); the pull request comes from a fork; or a change to `preview.yml` is not yet on `main`. |
 | A preview ignores a `firebase.json` change | Previews use only `cleanUrls`, `trailingSlash`, `redirects`, and `headers` from the pull request; other settings apply after merging. |
 | The comment says "Visual changes: comparison unavailable" | Either the `visual-diff` job failed (Actions → the Site run → visual-diff shows why; re-run the Site workflow to try again), or its report was too large or invalid (the Preview run shows a warning), or the Site run had no `visual-diff` job because GitHub merged the pull request with a `main` from before the job existed (push to the branch, or see [Changing the workflows](#changing-the-workflows)). The preview itself is unaffected. |
 | The comment says pages "could not be captured" | Their screenshots failed, usually because the page never finished loading, kept its browser busy for more than 30 seconds, or navigated away. The visual-diff job's log in the Site run names the error. Open the page on the preview to see what it does. |

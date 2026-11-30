@@ -244,6 +244,13 @@
   release whose dependencies have no known vulnerabilities, and
   `allowScripts` (honoured by npm 11.18 and later) stops Puppeteer
   downloading its own Chrome.
+- The ruleset requires `preview.yml`'s `preview` status (from GitHub
+  Actions) as well as `build` and `change scope`, so a pull request cannot
+  be merged before its preview is deployed. Staff agents often cannot start
+  a browser, so the preview is often the only look anyone gets before a
+  merge. Keep the status's context named `preview`, posted only after a
+  successful deploy: if `deploy-preview` stops posting it, no routine pull
+  request can be merged (the admin can still bypass).
 - `scope.yml`'s `change scope` status is what holds a structural pull
   request: the ruleset requires it from GitHub Actions, and only the admin
   can bypass it. The ruleset's code-owner review (0 required approvals)
