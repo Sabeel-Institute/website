@@ -33,7 +33,7 @@ npm ci            # install exact dependencies
 npm run dev       # live-reloading preview at http://localhost:4321
 npm run build     # type-check, validate all content, build to dist/
 npm run preview   # serve the built dist/
-npm run facts -- <folder>    # what a program's built page says
+npm run --silent facts -- <folder>  # what a program's built page says
 npm run program-image -- <folder> <top> <bottom>  # image from its flyer
 ```
 
@@ -426,9 +426,10 @@ In YAML, a line that contains “: ” must be in quotes.
 
 The Markdown body after the front matter is “Program details”, or “What to
 know” when the program has no `outcomes`. Use `##` and `###` headings (never
-`#`), `-` bullets, `1.` numbered lists, `**bold**`, `*italics*`, and
-site-relative links that end in `/` (for example
-`/teachers-and-team/sameera-shah/`).
+`#`), each with text under it: a list of session titles or names with nothing
+more to say about each is a `-` list, not a run of headings. Use `-`
+bullets, `1.` numbered lists, `**bold**`, `*italics*`, and site-relative
+links that end in `/` (for example `/teachers-and-team/sameera-shah/`).
 
 `expect` and `policies` take the same formatting except headings, which the
 build refuses there: each is a card with its own title. Write them as a YAML
@@ -580,16 +581,17 @@ and its error says what to change.
 4. Sessions on a pattern are one part with `repeat` (build), and the program
    has no `card` (build) unless it has only `date`.
 5. `summary` is one sentence. Body headings are `##` and `###`, in sentence
-   case. `expect` does not repeat the body.
+   case, and each has text under it. `expect` does not repeat the body.
 6. Text follows the Writing conventions: curly quotes and apostrophes, no
    emoji (build), dates without a leading zero (`Nov 7`).
 7. `image.webp` has nothing touching its edges (see Program images).
 8. `status` fits today: `completed` only after the last session; a program
    that ended more than 30 days ago is `completed` (build).
-9. `npm run build` ends with `0 errors`. Then `npm run facts -- <folder>`
-   prints what the program's page says: compare it with the flyer line by
-   line, and paste its output, unchanged, in a code block in the pull
-   request's description, under “What the page says”.
+9. `npm run build` ends with `0 errors`. Then
+   `npm run --silent facts -- <folder>` prints what the program's page
+   says: compare it with the flyer line by line, and paste its output,
+   unchanged, in a code block in the pull request's description, under
+   “What the page says”.
 
 **Close registration early.** When registration closes while the program is
 still running, change only `status` to `closed`.
@@ -986,33 +988,44 @@ to it.
 
 Keep every change easy to review and merge:
 
-1. **Start from the latest `main`** and create a branch for one task.
-2. **One concern per pull request.** Keep a content update separate from a
+1. **Work as the person you are helping, on GitHub.** Before your first
+   commit in a session, run `gh api user --jq .login` and
+   `git config user.email`, and ask the person whether that GitHub username
+   and email are theirs. If either is someone else's, or `gh` is not signed
+   in, stop: have them run `gh auth login` and sign in as themselves (and
+   `gh auth logout --user <the other username>` for an account that is not
+   theirs), set `git config user.name` and `git config user.email` to their
+   own name and work email, and check again. Every pull request, commit, and
+   merge is recorded under that account, so it must be theirs.
+2. **Start from the latest `main`** and create a branch for one task.
+3. **One concern per pull request.** Keep a content update separate from a
    layout change. Many changes touch the same components (`ProgramCard`,
    `CurrentPrograms`); small, focused diffs merge cleanly alongside each
    other.
-3. **Change only what the task needs.** Do not reformat, reorder, or rename
+4. **Change only what the task needs.** Do not reformat, reorder, or rename
    unrelated code, and do not rewrite whole files to change a few lines.
-4. **Do not commit** screenshots, notes, scratch files, `dist/`,
+5. **Do not commit** screenshots, notes, scratch files, `dist/`,
    `node_modules/`, or `.astro/`. Put screenshots in the pull-request
    description instead. The one exception is the staff guide's pictures in
    `src/assets/course-guide/`.
-5. **Leave deployment alone** (`.github/workflows/`, `firebase.json` hosting
+6. **Leave deployment alone** (`.github/workflows/`, `firebase.json` hosting
    settings, `.firebaserc`, `scripts/visual-diff/`) unless the task is about
    deploying; see docs/deployment.md. Adding a redirect for a moved page to
    `firebase.json` is fine.
-6. **Update docs with the change.** If you add a field, component, page, or
+7. **Update docs with the change.** If you add a field, component, page, or
    convention, update this file in the same pull request. If you change what
    a program can show (a field, the program page, its card, or the
    listings), also update the staff guide and retake the pictures it shows
    (see Staff guide).
-7. **Verify** (below), then open a pull request that says what changed and
+8. **Verify** (below), then open a pull request that says what changed and
    why. A few minutes after its build passes, every pull request gets a
    comment with a preview link and a **Visual changes** line.
-8. **Merging deploys the live site.** Any member of the organization can
+9. **Merging deploys the live site.** Any member of the organization can
    merge a routine pull request once its checks pass; only the repository
    admin merges a structural one (see Routine and structural changes). Merge
-   only when the person you are working for asks you to.
+   only when the person you are working for asks you to, and only after the
+   pull request's preview has been checked (see After you open a pull
+   request).
 
 If `main` has moved and your branch conflicts, update the branch from `main`
 and resolve the conflicts, keeping other people’s changes.
@@ -1047,11 +1060,15 @@ content, so the routine part can go live without waiting.
 
 1. `npm run build` ends with `0 errors`.
 2. Every changed page looks right in `npm run dev` at desktop and phone width,
-   with no horizontal scrolling.
+   with no horizontal scrolling. If no browser will start on this computer,
+   say so in the pull request's description; the person then checks the
+   preview themselves before it is merged (see After you open a pull
+   request).
 3. Links you added work (internal links end in `/`).
 4. Every date, fee, name, and link you added comes from a real source.
 5. A program change has been through the Program checklist, and the pull
-   request's description has the output of `npm run facts -- <folder>`,
+   request's description has the output of
+   `npm run --silent facts -- <folder>`,
    pasted unchanged, for each program it changes.
 6. This file is updated if you changed a convention.
 
@@ -1069,3 +1086,16 @@ content, so the routine part can go live without waiting.
 2. If a page changed that should not have, find the cause (usually a shared
    component or style) and fix it in the same pull request.
 3. Open the preview link and click through the pages you changed.
+4. **Do not merge before the preview has been checked.** GitHub keeps the
+   merge button grey until the `preview` check has passed, a few minutes
+   after the build. Wait for the preview comment, then:
+   - If you looked at the preview and the Visual changes report yourself,
+     tell the person what you checked, give them both links, and ask them to
+     look too before you merge.
+   - If you could not (no browser will start on this computer), say so
+     plainly, give the person both links, and ask them to open each one
+     (the pages they asked to change, on their phone as well) and tell you
+     the pages look right. Merge only after they do.
+   If no preview comment appears within 15 minutes of the build passing,
+   do not look for a way around it: tell the person, and see
+   Troubleshooting in docs/deployment.md.
