@@ -268,6 +268,16 @@
   push, or closing and reopening it, runs the workflow. The list under
   "Routine and structural changes" in AGENTS.md and the comment's
   description of routine content must match CODEOWNERS.
+- `scope.yml` and `preview.yml`'s `delete-preview` run on
+  `pull_request_target`, which GitHub blocks in public repositories without
+  an Actions event policy of their own. The repository's policy (in the
+  settings table in `docs/deployment.md`) allows it for those two files
+  only, and lists `workflow_run` too, which `preview.yml` also runs on. A
+  blocked run ends in `startup_failure` with no jobs and cannot be re-run;
+  closing and reopening the pull request starts new runs. Because an
+  applicable policy exists, GitHub's default block no longer covers other
+  workflow files, so a new `pull_request_target` workflow needs the same
+  review as these two.
 - `preview.yml`'s `delete-preview` job runs on `pull_request_target`, which
   GitHub runs from `main` with `ref` set to `refs/heads/main`, so the identity
   pool's condition accepts it. It checks out only `main`'s Firebase settings

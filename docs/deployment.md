@@ -178,6 +178,7 @@ Settings; repository settings under the repository → Settings.
 | Who can open pull requests | Repository → General → Features → Pull requests | **Collaborators only** |
 | Who can open issues | Repository → General → Features → Issues → Creation allowed by | **Collaborators only** |
 | Wiki, Projects | Repository → General → Features | Off |
+| Actions event policy | Repository → Actions → Policies | A policy named "Allow pull_request_target for Change scope and Preview": enforcement **Active**; workflows `.github/workflows/scope.yml` and `.github/workflows/preview.yml`; **Restrict events** allowing `pull_request_target` and `workflow_run`. GitHub blocks `pull_request_target` in public repositories that have no event policy of their own, and both workflows need it |
 | Workflow token | Repository → Actions → General → Workflow permissions | **Read repository contents and packages permissions**; "Allow GitHub Actions to create and approve pull requests" off |
 | Security scanning | Repository → Code security | Secret scanning, push protection, and Dependabot alerts on |
 | About | Repository → General (or the gear beside "About" on the code page) | Description, and Website set to the live URL |
@@ -191,6 +192,24 @@ routine pull requests themselves; one that changes any other file fails
 owner of those files, so GitHub asks you to review them (change that line if
 the admin's GitHub account changes). Nobody outside the organization can
 open pull requests or issues on the public repository.
+
+The event policy can also be created from the command line, by a repository
+admin:
+
+```bash
+gh api -X POST -H "X-GitHub-Api-Version: 2026-03-10" \
+  repos/Sabeel-Institute/website/actions/policies --input - <<'JSON'
+{
+  "name": "Allow pull_request_target for Change scope and Preview",
+  "enforcement": "active",
+  "conditions": { "workflow_path": {
+    "include": [".github/workflows/scope.yml", ".github/workflows/preview.yml"],
+    "exclude": [] } },
+  "rules": [ { "type": "restrict_action_events",
+    "parameters": { "allowed_events": ["pull_request_target", "workflow_run"] } } ]
+}
+JSON
+```
 
 ## Visual comparison
 
@@ -314,7 +333,7 @@ The repo ID stays the same; the owner ID changes.
 2. Re-create the organization-level settings in the new organization: base
    permission, Member vs Owner roles, security defaults for new repositories.
    Repository settings (ruleset, pull-request and issue policies) move with
-   the repository.
+   the repository; check that the Actions event policy is still there.
 3. Update the IDs in this file.
 
 Renaming the repository needs no deploy changes; access is tied to IDs, not
@@ -339,6 +358,11 @@ whatever its name.
 or previews stop.
 
 ### Changing the workflows
+
+Renaming `scope.yml` or `preview.yml`, or giving either another trigger,
+also needs the same change in the Actions event policy (see
+[GitHub settings that protect deploys](#github-settings-that-protect-deploys)),
+or its runs fail at startup.
 
 A merged change to `preview.yml` applies to every pull request's next
 preview. A merged change to `site.yml` or `scripts/visual-diff/` reaches an
@@ -637,6 +661,7 @@ run `npx firebase-tools@15 login:use faisal.shah@oursabeel.com`.
 | "Permission 'iam.serviceAccounts.getAccessToken' denied" | The service account's `workloadIdentityUser` binding is missing or names a different repo ID. |
 | Firebase returns 403 during deploy | The service account lacks a project role from the table above. |
 | A pull request has no preview comment (and cannot be merged, since the ruleset requires `preview`) | The pull request's Site build failed; the Preview run failed (Actions → Preview); the pull request comes from a fork; or a change to `preview.yml` is not yet on `main`. |
+| A Change scope run, or a Preview run when a pull request closes, ends in "startup_failure" with no jobs, and the pull request cannot be merged without `change scope` | GitHub blocked its `pull_request_target` trigger: the Actions event policy is missing, or does not name the workflow's file (see [GitHub settings that protect deploys](#github-settings-that-protect-deploys)). Such a run cannot be re-run. Fix the policy, then close and reopen the pull request, which starts new runs; the reopened pull request gets a new preview address. |
 | A preview ignores a `firebase.json` change | Previews use only `cleanUrls`, `trailingSlash`, `redirects`, and `headers` from the pull request; other settings apply after merging. |
 | The comment says "Visual changes: comparison unavailable" | Either the `visual-diff` job failed (Actions → the Site run → visual-diff shows why; re-run the Site workflow to try again), or its report was too large or invalid (the Preview run shows a warning), or the Site run had no `visual-diff` job because GitHub merged the pull request with a `main` from before the job existed (push to the branch, or see [Changing the workflows](#changing-the-workflows)). The preview itself is unaffected. |
 | The comment says pages "could not be captured" | Their screenshots failed, usually because the page never finished loading, kept its browser busy for more than 30 seconds, or navigated away. The visual-diff job's log in the Site run names the error. Open the page on the preview to see what it does. |
