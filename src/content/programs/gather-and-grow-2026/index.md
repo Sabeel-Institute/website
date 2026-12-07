@@ -2,10 +2,10 @@
 status: open
 title: Gather & Grow
 subtitle: A Halaqa for Moms | A Playdate for Little Ones
-summary: Join us for a short talk on the gentleness and mercy of the Prophet (SAW) while the little ones enjoy a playdate.
+summary: Join us for a short reminder on making the most of Shaʿban and preparing for a realistic Ramadan that works with the demands of everyday life.
 area: womens-learning
 schedule:
-  - start: 2026-12-03
+  - start: 2026-12-17
     time: 12:00–1:30 PM
 audience: Moms and little ones
 format: On-site
@@ -16,17 +16,17 @@ financialAid: false
 registration:
   zeffy: gather-and-grow-5
 instructors:
-  - afsha-mohammad
+  - rukaiya-ahmed
 image: ./image.webp
 imageAlt: "Title artwork: Gather & Grow, A Halaqa for Moms | A Playdate for Little Ones"
 flyer: ./flyer.webp
 ---
 
-Join us for a special afternoon of sisterhood, beneficial reminders, and meaningful connection!
+**Stepping Into Ramadan: Moms Halaqah & Play date**
 
-Enjoy a short talk for moms on “The Prophet ﷺ: A Model of Gentleness and Mercy” as we reflect on his beautiful character and how we can bring more rahmah into our everyday lives.
+Join us for a little time together as we prepare for Ramadan! We’ll have a short reminder on making the most of Shaʿban and preparing for a realistic Ramadan that works with the demands of everyday life.
 
-Meanwhile, the little ones will have their own playdate filled with fun, play, and new friendships!
+The little ones will enjoy their own playdate while moms get some time to learn and connect.
 
 **BYOS – Bring Your Own Snack!**
 
