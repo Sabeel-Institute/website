@@ -14,7 +14,7 @@ location: Masjid Istiqlal Playground
 fee: Free
 financialAid: false
 registration:
-  zeffy: gather-and-grow-5
+  zeffy: gather-and-grow-copy
 instructors:
   - rukaiya-ahmed
 image: ./image.webp
