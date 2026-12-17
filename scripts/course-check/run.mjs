@@ -6,10 +6,11 @@
  *     about them were new. The AI takes part only when DEEPSEEK_API_KEY is set.
  *
  *   node scripts/course-check/run.mjs --pull-request <number> --sha <commit> --site <dist> --out <file>
- *     checks the programs a pull request changes; preview.yml runs this from
- *     main. It reads the pull request's files through the GitHub API and its
- *     built pages from <dist>, as data, and writes { state, description,
- *     body } to <file>; body is null when the pull request changes no program.
+ *     checks the programs a pull request changes; preview.yml runs this in a
+ *     checkout of main, whose files it compares with the pull request's. It
+ *     reads those through the GitHub API, and the built pages from <dist>, as
+ *     data, and writes { state, description, body } to <file>; body is null
+ *     when there is nothing to check.
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -28,6 +29,7 @@ function fail(message) {
   process.exit(1);
 }
 
+const readIf = (file) => (existsSync(file) ? readFileSync(file) : undefined);
 const pageIn = (dist, folder) => {
   const file = join(dist, 'programs', folder, 'index.html');
   if (!existsSync(file)) return undefined;
@@ -42,7 +44,7 @@ async function local(folders) {
     folders.map((folder) => {
       const dir = join(ROOT, folder);
       if (!/^[a-z0-9-]+$/.test(folder) || !existsSync(dir)) fail(`there is no program folder ${dir}`);
-      const read = (name) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name)) : undefined);
+      const read = (name) => readIf(join(dir, name));
       return checkProgram({
         folder, key, page: pageIn('dist', folder), flyer: read('flyer.webp'), image: read('image.webp'),
         changed: { flyer: true, image: true, alt: true }, misnamed: misnamedIn(readdirSync(dir)),
@@ -73,32 +75,44 @@ async function pullRequest({ number, sha, site }) {
   const programs = new Map();
   for (const f of files) {
     const [, folder, name] = /^src\/content\/programs\/([a-z0-9-]+)\/(.+)$/.exec(f.filename) ?? [];
-    if (folder && f.status !== 'removed') programs.set(folder, [...(programs.get(folder) ?? []), { name, patch: f.patch ?? '' }]);
+    if (folder && f.status !== 'removed') programs.set(folder, [...(programs.get(folder) ?? []), name]);
   }
-  if (!programs.size) return { state: 'success', description: 'No program changed', body: null };
+
+  const changes = [];
+  for (const [folder, names] of programs) {
+    // GitHub can list files that only main changed, when a branch has taken
+    // in a newer main; a file is changed when it also differs from main's.
+    const changed = new Map();
+    for (const name of names) {
+      const res = await api(`contents/${ROOT}${folder}/${encodeURIComponent(name)}?ref=${sha}`, 'application/vnd.github.raw+json');
+      const bytes = res && Buffer.from(await res.arrayBuffer());
+      const before = readIf(join(ROOT, folder, name));
+      if (bytes && !(before && bytes.equals(before))) changed.set(name, { bytes, before });
+    }
+    const page = pageIn(site, folder);
+    // A completed program, a draft, or one with its own page has only its pictures checked.
+    if (changed.size && ((page && !page.completed) || [...changed.keys()].some((n) => PICTURE.test(n)))) changes.push({ folder, page, changed });
+  }
+  if (!changes.length) return { state: 'success', description: 'No current program or picture changed', body: null };
 
   // Current programs first: they are the ones the AI reads.
-  const listed = [...programs.keys()].map((folder) => ({ folder, page: pageIn(site, folder) }));
-  listed.sort((a, b) => Number(Boolean(a.page?.completed)) - Number(Boolean(b.page?.completed)));
-  const checked = listed.slice(0, MAX_PROGRAMS);
+  const current = (c) => Boolean(c.page && !c.page.completed);
+  changes.sort((a, b) => Number(current(b)) - Number(current(a)));
+  const alt = (md) => /^imageAlt:.*$/m.exec(md?.toString() ?? '')?.[0];
   const results = await Promise.all(
-    checked.map(async ({ folder, page }) => {
-      const changes = programs.get(folder);
-      const has = (name) => changes.some((c) => c.name === name);
-      const read = async (name) => {
-        const res = await api(`contents/${ROOT}${folder}/${name}?ref=${sha}`, 'application/vnd.github.raw+json');
-        return res && Buffer.from(await res.arrayBuffer());
-      };
+    changes.slice(0, MAX_PROGRAMS).map(async ({ folder, page, changed }) => {
+      const read = (name) => changed.get(name)?.bytes ?? readIf(join(ROOT, folder, name));
       const live = await fetch(`${LIVE}/programs/${folder}/`).then(async (r) => (r.ok ? readProgramPage(await r.text()) : undefined), () => undefined);
+      const md = changed.get('index.md');
       return checkProgram({
-        folder, page, live, flyer: await read('flyer.webp'), image: await read('image.webp'), key: process.env.DEEPSEEK_API_KEY,
-        changed: { flyer: has('flyer.webp'), image: has('image.webp'), alt: changes.some((c) => c.name === 'index.md' && /^[+-]\s*imageAlt:/m.test(c.patch)) },
-        misnamed: misnamedIn(changes.map((c) => c.name)),
+        folder, page, live, flyer: read('flyer.webp'), image: read('image.webp'), key: process.env.DEEPSEEK_API_KEY,
+        changed: { flyer: changed.has('flyer.webp'), image: changed.has('image.webp'), alt: Boolean(md) && alt(md.bytes) !== alt(md.before) },
+        misnamed: misnamedIn([...changed.keys()]),
       });
     }),
   );
   const noAi = process.env.DEEPSEEK_API_KEY ? undefined : 'it runs only for members of the organization';
-  return report(results, { sha, skipped: listed.slice(MAX_PROGRAMS).map((p) => p.folder), noAi });
+  return report(results, { sha, skipped: changes.slice(MAX_PROGRAMS).map((c) => c.folder), noAi });
 }
 
 const { values, positionals } = parseArgs({

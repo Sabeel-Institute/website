@@ -328,11 +328,10 @@ of facts and rules to go through, and how Sabeel writes them; it reads no
 other instructions, and it is asked nothing about style or design. A change to
 any of them takes effect once merged.
 
-- **Which programs.** Those whose folder the pull request changes, up to 10,
-  current ones first. A completed program has only its images measured, all at
-  the level Look: it is a record, and its page may correct its flyer. A draft,
-  or a program with a page of its own (`page`), also has only its images
-  measured.
+- **Which programs.** Current programs whose folder the pull request changes,
+  up to 10. A completed program has only new images measured, at the level
+  Look: it is a record, and its page may correct its flyer. A draft, or a
+  program with a page of its own (`page`), also has only new images measured.
 - **One wrong answer.** The AI is asked each question twice, and again when the
   two answers differ; a finding needs two answers that agree.
 - **When the AI cannot answer** (DeepSeek is down, or its account is out of
