@@ -281,11 +281,10 @@
   and on copies of their pages with planted mistakes: on 2026-12-17 it found
   81 of 81, and nothing on the programs whose flyer and page agree.
 - `deepseek-flash` is DeepSeek's name for its latest Flash model, not a
-  fixed version: since 2026-12-14 it is DeepSeek-V4.1-Flash-1214, and the
-  tests below ran on it. DeepSeek offers no fixed version to pin, and
-  answers name only `deepseek-flash`. When its change log
-  (api-docs.deepseek.com/updates) announces a new Flash, try the prompts
-  again as described below.
+  fixed version (DeepSeek-V4.1-Flash-1214 when the prompts were tested, on
+  2026-12-17). If the course check's findings change with no change to
+  its files, a new model is the likely cause; DeepSeek's change log
+  (api-docs.deepseek.com/updates) lists them.
 - `text.md` (proofreading) is meant to let things through: it names three
   slips, lists what never to report, and says an empty answer is usual. On
   2026-12-17 it found every planted slip and reported nothing in three
