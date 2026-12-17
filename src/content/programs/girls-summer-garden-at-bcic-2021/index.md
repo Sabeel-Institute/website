@@ -9,8 +9,7 @@ schedule:
     repeat: FREQ=DAILY;UNTIL=20210630
 audience: Girls
 format: On-site
-venue: bear-creek-islamic-center
-location: Community hall at Bear Creek Islamic Center
+venue: bear-creek-community-hall
 instructors:
 - sameera-shah
 flyer: ./flyer.webp

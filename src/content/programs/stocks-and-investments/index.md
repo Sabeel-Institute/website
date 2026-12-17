@@ -9,7 +9,6 @@ schedule:
     time: 3:00–5:00 PM
 audience: Women
 format: Online
-location: Online via Zoom
 fee: $50
 registration:
   zeffy: introduction-to-stocks-and-investments-the-halal-way

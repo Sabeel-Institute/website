@@ -7,13 +7,14 @@ area: womens-learning
 schedule:
   - start: 2027-01-12
     time: 12:30–1:30 PM
-    repeat: FREQ=WEEKLY;BYDAY=TU,TH;UNTIL=20270128
+    repeat: FREQ=WEEKLY;BYDAY=TU;UNTIL=20270128
+    format: Online
+  - start: 2027-01-14
+    time: 12:30–1:30 PM
+    repeat: FREQ=WEEKLY;BYDAY=TH;UNTIL=20270128
+    format: Online & on-site
 audience: Women
-format: Online & on-site
-venue: masjid-istiqlal
-location:
-  - Online via Zoom every session
-  - Sabeel Classroom at Masjid Istiqlal on Thursdays
+venue: sabeel-classroom
 fee: Free
 financialAid: false
 registration:

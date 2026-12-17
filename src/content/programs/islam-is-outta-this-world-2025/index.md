@@ -9,6 +9,5 @@ schedule:
     repeat: FREQ=WEEKLY;BYDAY=SU;UNTIL=20250323
 audience: Children
 format: Online
-location: Online via Zoom
 flyer: ./flyer.webp
 ---

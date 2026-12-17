@@ -9,6 +9,5 @@ schedule:
     time: 12:30–1:30 AM
 audience: Girls
 format: Online
-location: Online via Zoom
 flyer: ./flyer.webp
 ---

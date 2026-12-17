@@ -9,8 +9,7 @@ schedule:
     time: 3:00–5:00 PM
 audience: Girls ages 12–16
 format: On-site
-venue: masjid-istiqlal
-location: Sabeel Classroom at Masjid Istiqlal
+venue: sabeel-classroom
 fee: $20 per person
 registration:
   zeffy: girls-tea-party

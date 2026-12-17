@@ -7,7 +7,6 @@ area: womens-learning
 date: 2024-01-30
 audience: Women
 format: Online
-location: Online
 instructors:
 - sameera-shah
 flyer: ./flyer.webp

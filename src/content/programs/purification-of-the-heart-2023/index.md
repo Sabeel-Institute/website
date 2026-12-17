@@ -10,7 +10,6 @@ schedule:
     label: Resumed
 audience: Adults
 format: Online
-location: Online via Zoom
 instructors:
 - sameera-shah
 flyer: ./flyer.webp

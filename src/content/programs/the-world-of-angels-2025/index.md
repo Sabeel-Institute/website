@@ -8,15 +8,14 @@ schedule:
   - start: 2025-10-24
     time: 4:30–5:15 PM
     repeat: FREQ=WEEKLY;BYDAY=FR;UNTIL=20251205
-    label: Online
+    format: Online
   - start: 2025-11-09
-    venue: cullinan-park
+    format: On-site
     label: Project Share and Care (optional)
   - start: 2025-12-14
-    venue: cullinan-park
+    format: On-site
     label: Project Share and Care (optional)
 audience: Children
-format: Online
-location: Online via Zoom
+venue: cullinan-park
 flyer: ./flyer.webp
 ---

@@ -11,8 +11,7 @@ schedule:
     label: Monthly
 audience: Homeschooling mothers
 format: On-site
-venue: raindrop-turkish-center
-location: Raindrop Turkish Center (Turkistan Room)
+venue: raindrop-turkistan-room
 fee: $5
 registration:
   zeffy: raising-with-purpose

@@ -7,7 +7,6 @@ area: youth-children
 date: 2026-06-22
 audience: Youth
 format: Online
-location: Online via Zoom
 instructors:
 - name: Jennifer Richardson
 flyer: ./flyer.webp

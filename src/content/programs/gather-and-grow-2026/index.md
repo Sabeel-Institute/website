@@ -9,8 +9,7 @@ schedule:
     time: 12:00–1:30 PM
 audience: Moms and little ones
 format: On-site
-venue: masjid-istiqlal
-location: Masjid Istiqlal Playground
+venue: istiqlal-playground
 fee: Free
 financialAid: false
 registration:

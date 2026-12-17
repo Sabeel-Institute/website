@@ -10,7 +10,6 @@ schedule:
     repeat: FREQ=WEEKLY;BYDAY=WE;UNTIL=20260107
 audience: Youth
 format: Online
-location: Online via Zoom
 instructors:
 - sameera-shah
 - mariam-sattar

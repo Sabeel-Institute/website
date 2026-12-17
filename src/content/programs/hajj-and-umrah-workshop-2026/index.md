@@ -9,8 +9,7 @@ schedule:
     label: First session
 audience: Women
 format: On-site
-venue: masjid-istiqlal
-location: Sabeel Classroom at Masjid Istiqlal
+venue: sabeel-classroom
 instructors:
 - mariam-sattar
 flyer: ./flyer.webp

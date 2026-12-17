@@ -10,7 +10,6 @@ schedule:
     repeat: FREQ=WEEKLY;BYDAY=TU;COUNT=8
 audience: Women and youth girls
 format: Online
-location: Online via Zoom
 fee: Free
 financialAid: false
 registration:

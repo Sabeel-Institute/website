@@ -17,6 +17,5 @@ schedule:
     label: Program 2 · Girls 11–16
 audience: Girls
 format: On-site
-venue: [masjid-al-aqsa, maryam-islamic-center]
 flyer: ./flyer.webp
 ---

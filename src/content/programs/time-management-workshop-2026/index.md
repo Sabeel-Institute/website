@@ -9,7 +9,6 @@ schedule:
     time: 6:00–7:00 PM
 audience: Women
 format: Online
-location: Online via Zoom
 instructors:
 - name: Dr. Sabeen Najam
 flyer: ./flyer.webp

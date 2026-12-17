@@ -11,6 +11,10 @@
  */
 import ICAL from 'ical.js';
 
+/** How people attend. Current programs are grouped by this on Programs and area pages. */
+export const FORMATS = ['Online', 'On-site', 'Online & on-site'] as const;
+export type Format = (typeof FORMATS)[number];
+
 export type SchedulePart = {
   start: Date;
   /** Last day of one continuous multi-day event. */
@@ -18,6 +22,7 @@ export type SchedulePart = {
   time?: string;
   repeat?: string;
   skip?: Date[];
+  format?: Format;
   venue?: { id: string };
   label?: string;
 };
@@ -176,9 +181,27 @@ function ruleDays(part: SchedulePart, until: Date): Date[] {
   return days;
 }
 
+/** What a label never says, because the part has a field for it: [what it is, pattern, where it goes]. */
+const NOT_A_LABEL: [string, RegExp, string][] = [
+  ['a weekday', /\b(?:sun|mon|tues|wednes|thurs|fri|satur)days?\b/i, 'the days are BYDAY in repeat'],
+  ['a weekday', /\b(?:Mon|Tues?|Wed|Thu(?:rs?)?|Fri|Sat)\b/, 'the days are BYDAY in repeat'],
+  ['a date', /\b(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.? \d{1,2}\b|\b\d{1,2}\/\d{1,2}\b(?! ?(?:an )?hour)/i, 'dates are start, repeat, and skip'],
+  ['a clock time', /\b\d{1,2}:\d{2}\b|\b\d{1,2} ?[ap]\.?m\b/i, 'the time is time'],
+  ['how people attend', /\b(?:online|on[- ]?site|in[- ]person|zoom)\b/i, 'that is format: Online, On-site, or Online & on-site, on each part when it changes'],
+];
+
 /** Problems with one part, for the content schema: [field, message]. */
 export function checkPart(part: SchedulePart): [keyof SchedulePart, string][] {
   const problems: [keyof SchedulePart, string][] = [];
+  for (const [what, pattern, instead] of NOT_A_LABEL) {
+    const found = pattern.exec(part.label ?? '');
+    if (found) {
+      problems.push([
+        'label',
+        `label has ${what} (“${found[0]}”): ${instead}. A label only names the part (“Book club”), or gives a time set by prayer (“After Maghrib”); remove the rest (see Schedule in AGENTS.md)`,
+      ]);
+    }
+  }
   if (part.time) {
     const t = parseTime(part.time, Boolean(part.end));
     if (typeof t === 'string') problems.push(['time', t]);
@@ -211,7 +234,7 @@ export function checkPart(part: SchedulePart): [keyof SchedulePart, string][] {
 
 /**
  * Single sessions that one repeating part could give: two or more with the
- * same time, label, and place, a day, a week, or two weeks apart. A rule
+ * same time, label, format, and place, a day, a week, or two weeks apart. A rule
  * names the weekday, so the build checks each date against it, and cards
  * word it ("Every other Saturday"). Wider gaps are left alone: two dates
  * five weeks apart are more likely a monthly pattern (the second Sunday)
@@ -222,7 +245,7 @@ export function regularSessions(parts: readonly SchedulePart[]): string[] {
   const groups = new Map<string, Date[]>();
   for (const p of parts) {
     if (p.repeat || p.end) continue;
-    const key = [p.time ?? '', p.label ?? '', p.venue?.id ?? ''].join('|');
+    const key = [p.time ?? '', p.label ?? '', p.format ?? '', p.venue?.id ?? ''].join('|');
     groups.set(key, [...(groups.get(key) ?? []), p.start]);
   }
   const found: string[] = [];
@@ -242,6 +265,45 @@ export function regularSessions(parts: readonly SchedulePart[]): string[] {
       `the sessions on ${and(days.map(md))} repeat ${gap === 1 ? 'daily' : weeks === 1 ? 'weekly' : 'every other week'}: ` +
         `write them as one part with start: ${iso(days[0]!)} and repeat: ${rule} (see Schedule in AGENTS.md)`,
     );
+  }
+  return found;
+}
+
+/** How far past the latest start an endless part is compared with the others. */
+const COMPARE_DAYS = 400;
+
+/**
+ * Parts with sessions at the same time: a program is never in two places at
+ * once, so one of them is a mistake, or both are one part. Only parts with a
+ * clock time can be compared; one session may start when another ends.
+ * Returns a message for each such pair.
+ */
+export function overlappingParts(parts: readonly SchedulePart[]): string[] {
+  const until = new Date(Math.max(...parts.map((p) => +p.start)) + COMPARE_DAYS * DAY_MS);
+  const sessions = parts.map((p) => {
+    const t = p.time ? parseTime(p.time, Boolean(p.end)) : undefined;
+    if (typeof t !== 'object') return [];
+    const skip = new Set((p.skip ?? []).map(iso));
+    const days = p.repeat ? ruleDays(p, until).filter((d) => !skip.has(iso(d))) : [p.start];
+    return days.map((day) => {
+      const from = +day + t.from * 60_000;
+      if (t.to === undefined) return { day, from, to: from };
+      const lastDay = p.end ?? (t.to <= t.from ? new Date(+day + DAY_MS) : day);
+      return { day, from, to: +lastDay + t.to * 60_000 };
+    });
+  });
+  const found: string[] = [];
+  for (let a = 0; a < parts.length; a++) {
+    for (let b = a + 1; b < parts.length; b++) {
+      const clash = sessions[a]!.find((x) => sessions[b]!.some((y) => x.from === y.from || (x.from < y.to && y.from < x.to)));
+      if (!clash) continue;
+      found.push(
+        `parts ${a + 1} and ${b + 1} both meet on ${longDate(clash.day)} at the same time. Each session is in one part: ` +
+          'if people can come or join online, it is one part with format: Online & on-site; if two groups meet at the ' +
+          'same hour, it is one part, and the program’s text says who goes where; otherwise correct the days or times ' +
+          '(see Schedule in AGENTS.md)',
+      );
+    }
   }
   return found;
 }
@@ -286,6 +348,35 @@ function range(a: Date, b: Date, year = false): string {
   return `${md(a)} – ${md(b)}${tail}`;
 }
 
+/** Weekdays by name, three or more in a row as a range: "Mon, Wed & Fri", "Wed–Fri, Sun & Mon". */
+function dayRuns(weekdays: number[]): string[] {
+  const runs: number[][] = [];
+  for (const d of weekdays) {
+    const run = runs.at(-1);
+    if (run && d === (run.at(-1)! + 1) % 7) run.push(d);
+    else runs.push([d]);
+  }
+  return runs.flatMap((r) => (r.length < 3 ? r.map((d) => DAYS_SHORT[d]!) : [`${DAYS_SHORT[r[0]!]}–${DAYS_SHORT[r.at(-1)!]}`]));
+}
+
+/**
+ * Weekly parts that run side by side for the whole schedule, such as Tuesdays
+ * online and Thursdays on site: each starts and ends within one turn of its
+ * rule of the others, so its own dates would only repeat the program's.
+ */
+function sideBySide(xs: Expanded[]): boolean {
+  const first = Math.min(...xs.map((x) => +x.dates[0]!));
+  const last = Math.max(...xs.map((x) => +(x.last ?? 0)));
+  return (
+    xs.length > 1 &&
+    xs.every((x) => {
+      if (x.recur?.freq !== 'WEEKLY' || !days(x) || x.kind !== 'repeat') return false;
+      const turn = 7 * x.recur.interval * DAY_MS;
+      return +x.dates[0]! - first < turn && (x.last ? last - +x.last < turn : !last);
+    })
+  );
+}
+
 /** The days a part meets on: "Mondays", "Every other Sunday", "Last Wednesday of each month", "Mon–Thu". */
 function days(x: Expanded): string {
   const first = x.dates[0]!;
@@ -310,7 +401,8 @@ function days(x: Expanded): string {
     if (interval === 1) {
       if (weekdays.length < 3) return and(weekdays.map((d) => `${DAYS[d]}s`));
       const run = weekdays.every((d, i) => !i || d === (weekdays[i - 1]! + 1) % 7);
-      return run ? `${DAYS_SHORT[weekdays[0]!]}–${DAYS_SHORT[weekdays.at(-1)!]}` : and(weekdays.map((d) => DAYS_SHORT[d]!));
+      if (run) return `${DAYS_SHORT[weekdays[0]!]}–${DAYS_SHORT[weekdays.at(-1)!]}`;
+      return and(dayRuns(weekdays));
     }
     if (interval === 2 && weekdays.length === 1) return `Every other ${DAYS[weekdays[0]!]}`;
     return '';
@@ -338,21 +430,27 @@ function partTime(x: Expanded): string {
   return `${DAYS_SHORT[x.dates[0]!.getUTCDay()]} ${a.text} ${a.ap} – ${DAYS_SHORT[x.last!.getUTCDay()]} ${b.text} ${b.ap} CT`;
 }
 
+/** How people attend, with the place: "Online", "Masjid Arafat", "Masjid Arafat or online". */
+export function attendance(format: Format | undefined, place: string | undefined): string | undefined {
+  if (!place || format === 'Online') return format;
+  return format === 'Online & on-site' ? `${place} or online` : place;
+}
+
 export type ScheduleText = {
   /** First day; orders listings. */
   first: Date;
   /** Card line: "Sept 14 – Oct 26 · 7 sessions", "Nov 1 & Nov 8", "Saturday, Oct 24", "From March 25, 2026". */
   cardDates: string;
-  /** Card lines, one per part: "Mondays · 12:00–1:30 PM CT". */
+  /** Card lines, one per part: "Mondays · 12:00–1:30 PM CT", ending with how or where it meets when parts differ. */
   cardLines: string[];
   /** Page: "Sept 14 – Oct 26, 2026", "Nov 1 & Nov 8, 2026", "Saturday, October 24, 2026". */
   pageDates: string;
-  /** Page lines, one per part, naming each part's place when it has its own. */
+  /** Page lines: the card's, with each labelled part's dates. */
   pageLines: string[];
   /**
-   * "7 sessions", "3 days"; only for more than one, for one part or plain
-   * blocks of dates, and not when parts share a day (activities on the same
-   * nights), where a count would mislead, or when the dates are listed.
+   * "7 sessions", "3 days"; only for more than one, and not where a count
+   * would mislead (labelled parts, the same program again at another place,
+   * parts that share a day) or when the dates are listed.
    */
   length?: string;
 };
@@ -365,8 +463,8 @@ export type ScheduleText = {
 const LIST_SESSIONS = 4;
 
 /**
- * How a schedule reads on cards and pages. `venueName` names a part's own
- * venue on the page.
+ * How a schedule reads on cards and pages. Every part carries its format and
+ * venue, its own or the program's; `venueName` names a venue.
  */
 export function describeSchedule(parts: readonly SchedulePart[], venueName: (id: string) => string): ScheduleText {
   const xs = [...parts].sort((a, b) => +a.start - +b.start).map(expand);
@@ -375,13 +473,19 @@ export function describeSchedule(parts: readonly SchedulePart[], venueName: (id:
   const openEnded = xs.some((x) => !x.last);
   const last = openEnded ? undefined : new Date(Math.max(...xs.map((x) => +x.last!)));
   const count = xs.reduce((n, x) => n + x.count, 0);
-  const noun = xs.every((x) => x.kind === 'span' || x.recur?.freq === 'DAILY') ? 'days' : 'sessions';
   const sessionDays = xs.flatMap((x) => x.dates.map(iso));
   const shareDays = new Set(sessionDays).size < sessionDays.length;
-  // Parts with their own label or place are tracks or activities people may
-  // not all attend, so only one part, or plain blocks of dates, are counted.
-  const blocks = xs.length === 1 || xs.every((x) => !x.part.label && !x.part.venue);
-  const counted = last && count > 1 && blocks && !shareDays;
+  // Parts that together meet every day read as days, as one daily part does.
+  const everyDay = xs.length > 1 && last && count === (+last - +first) / DAY_MS + 1;
+  const noun = everyDay || xs.every((x) => x.kind === 'span' || x.recur?.freq === 'DAILY') ? 'days' : 'sessions';
+  const formatsDiffer = new Set(xs.map((x) => x.part.format)).size > 1;
+  const placesDiffer = new Set(xs.flatMap((x) => x.part.venue?.id ?? [])).size > 1;
+  const together = sideBySide(xs);
+  // Labelled parts are tracks or activities people may not all attend, and
+  // blocks of dates at different places may be the same program twice, so
+  // neither is counted.
+  const oneClass = xs.length === 1 || (xs.every((x) => !x.part.label) && (!placesDiffer || together));
+  const counted = last && count > 1 && oneClass && !shareDays;
   const oneSession = xs.length === 1 && xs[0]!.kind === 'single';
   // Consecutive days read well as a range ("Oct 5–8"), and a multi-day event is one.
   const sessions = xs.flatMap((x) => x.dates).sort((a, b) => +a - +b);
@@ -417,13 +521,16 @@ export function describeSchedule(parts: readonly SchedulePart[], venueName: (id:
     cardLines = pageLines = line ? [line] : [];
   } else {
     const dates = (x: Expanded) => (x.last ? range(x.dates[0]!, x.last) : `from ${md(x.dates[0]!)}`);
-    const join = (lead: string, x: Expanded) => capital(detail(x) ? `${lead}: ${detail(x)}` : lead);
-    cardLines = xs.map((x) => join(x.part.label ?? dates(x), x));
-    pageLines = xs.map((x) => {
-      const place = x.part.venue && venueName(x.part.venue.id);
-      const who = x.part.label ? (place ? `${x.part.label} at ${place}` : x.part.label) : place;
-      return join(who ? `${who}, ${dates(x)}` : dates(x), x);
-    });
+    // How or where a part meets, only when the parts differ in it.
+    const where = ({ part }: Expanded) =>
+      placesDiffer ? attendance(part.format, part.venue && venueName(part.venue.id)) : formatsDiffer ? part.format : undefined;
+    const line = (lead: string | undefined, x: Expanded) => {
+      // No-break spaces keep the dot off the start of a line, and a format whole.
+      const rest = [detail(x), where(x)?.replace(' & ', '\u00a0&\u00a0')].filter(Boolean).join('\u00a0· ');
+      return capital([lead, rest].filter(Boolean).join(': '));
+    };
+    cardLines = xs.map((x) => line(x.part.label ?? (together ? undefined : dates(x)), x));
+    pageLines = xs.map((x) => line(x.part.label ? `${x.part.label}, ${dates(x)}` : together ? undefined : dates(x), x));
   }
   return { first, cardDates, cardLines, pageDates, pageLines, length };
 }

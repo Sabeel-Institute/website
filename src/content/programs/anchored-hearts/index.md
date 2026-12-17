@@ -10,8 +10,7 @@ schedule:
     label: Monthly
 audience: Women and girls
 format: On-site
-venue: masjid-istiqlal
-location: Sabeel Classroom at Masjid Istiqlal
+venue: sabeel-classroom
 fee:
   - Free
   - $5 suggested donation for the DIY drink

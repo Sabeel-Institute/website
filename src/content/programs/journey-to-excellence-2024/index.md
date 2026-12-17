@@ -19,6 +19,5 @@ schedule:
     label: Nasheeds & duas
 audience: Women
 format: Online
-location: Online via Zoom
 flyer: ./flyer.webp
 ---

@@ -9,8 +9,7 @@ schedule:
     time: 11:00 AM–1:30 PM
 audience: Girls
 format: On-site
-venue: maryam-islamic-center
-location: Upstairs Sisters Hall at Maryam Islamic Center
+venue: maryam-sisters-hall
 instructors:
 - sameera-shah
 - name: Sr. Fariha Nasir

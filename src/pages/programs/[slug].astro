@@ -22,6 +22,7 @@ import {
   assertBespokePages,
   assertProgramDates,
   assertProgramImages,
+  assertProgramPlaces,
   assertProgramText,
   programLocation,
   programSchedule,
@@ -37,6 +38,7 @@ export const getStaticPaths = (async () => {
   assertBespokePages(programs);
   assertProgramImages(programs);
   assertProgramText(programs);
+  await assertProgramPlaces(programs);
   assertProgramDates(programs);
   return programs.filter((p) => !p.data.page).map((program) => ({ params: { slug: program.id }, props: { program } }));
 }) satisfies GetStaticPaths;

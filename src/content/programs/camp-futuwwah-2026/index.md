@@ -15,7 +15,6 @@ schedule:
     venue: masjid-al-aqsa
 audience: Boys
 format: On-site
-venue: [maryam-islamic-center, masjid-al-aqsa]
 instructors:
 - name: Imam Zaid Noor
 - name: Imam Ameer Hamza

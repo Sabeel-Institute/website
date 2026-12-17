@@ -5,11 +5,11 @@
 - The program schema (`src/content.config.ts`) types only what the site acts
   on: `status`, `area`, `format`, the schedule, `registration`,
   `financialAid`, `page`, `home`, `homePriority`, venues, and instructors;
-  what people only read (`audience`, `location`, `fee`, `deadline`,
-  `highlight`, `card`) is free text, one line or a list. Its `superRefine`
+  what people only read (`audience`, `fee`, `deadline`, `highlight`,
+  `card`, a part's `label`) is free text, one line or a list. Its `superRefine`
   requires `schedule` or `date` (not both), `summary` until a program is
-  completed, `format` while it is open or ongoing, and `home: always` with
-  `homePriority`. The program object, a schedule part, an inline guest
+  completed, `format` (and `venue` for on-site sessions) while it is open or
+  ongoing, and `home: always` with `homePriority`. The program object, a schedule part, an inline guest
   instructor, and the team, venue, testimonial, and gallery photo schemas
   are strict, so a field the schema lacks fails the build (named by
   `unknownField`) instead of being dropped. The `file()` loader keeps each
@@ -32,11 +32,11 @@
   or is an apostrophe. It is a safety net for content written with straight
   quotes; AGENTS.md asks for curly ones and does not mention it. Markdown
   (the body, `expect`, `policies`) is curled by Astro's processor.
-- Staff edit programs through agents (Jules) that follow errors more reliably
+- Staff edit programs through AI agents that follow errors more reliably
   than prose, so the build checks the program conventions it can, each with an
   error that names the fix. `regularSessions` (`src/lib/schedule.ts`, from the
   program `superRefine`) finds one-session parts with the same time, label,
-  and venue a day, a week, or two weeks apart and names the `repeat` to write;
+  format, and venue a day, a week, or two weeks apart and names the `repeat` to write;
   wider gaps are left alone (two dates five weeks apart are the second Sunday
   of two months). `ruleProblem` refuses a weekly rule without `BYDAY`, since
   without one ical.js repeats on `start`'s weekday and a wrong year passes.
@@ -80,15 +80,29 @@
   `YYYY-MM-DD` and holds UTC midnight; `z.coerce.date()` would read
   `2026-9-14` as local midnight. A time may end before it starts only from
   PM to AM, past midnight, or on a multi-day event. The count (“7
-  sessions”) is given for one part, or for parts that are plain blocks of
-  dates: parts with their own label or venue are tracks or activities, and
-  parts after midnight share days with the evening's. Up to
+  sessions”) is given for one part, or for unlabelled parts: labelled ones
+  are tracks or activities, blocks of dates one after another at different
+  places may be one camp run twice, and parts after midnight share days with
+  the evening's. Weekly parts that run side by side (`sideBySide`) are
+  counted whatever their places, and their lines leave out their dates. Up to
   `LIST_SESSIONS` (4) counted sessions in one year, not all on consecutive
   days, are listed by date instead (“Nov 1 & Nov 8”), without the count,
   because “Nov 1–8 · 2 sessions” reads as every day between. `programLocation`
-  shows `location`, or the venues' names, and map links for every venue the
-  program or its parts name: Google Maps search URLs built from a venue's
-  name and address.
+  words the program's format and venues, and gives map links for every
+  building they are in: Google Maps search URLs built from its name and
+  address, not a room's name, which Maps does not know.
+- How and where people attend is written once: on the program, or on the
+  schedule's parts when it changes. `attendanceProblems`
+  (`src/content.config.ts`) refuses both at once, and a value every part
+  repeats; `withAttendance`, the schema's transform, then gives every part
+  its `format` and `venue` and the program the `format` that covers them, so
+  code reads `format` and `venue` from either without asking where they were
+  written. A list in `venue` is only for a completed program whose record does
+  not say which sessions met where. `overlappingParts` (`src/lib/schedule.ts`)
+  compares parts that have a clock time, an endless one up to `COMPARE_DAYS`
+  past the latest start. `NOT_A_LABEL` holds the patterns a label is refused
+  for; places are checked in `assertProgramPlaces` (`src/lib/content.ts`),
+  because the schema cannot read `venues.yaml`.
 - `expect` and `policies` are Markdown, rendered by `renderCardText`
   (`src/lib/content.ts`) with Astro's own processor (`satteri()` from
   `@astrojs/markdown-satteri`, a direct dependency at the version Astro

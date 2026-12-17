@@ -10,7 +10,6 @@ schedule:
 audience: Women and girls
 format: On-site
 venue: masjid-al-aqsa
-location: Masjid Aqsa
 fee: $10 per person
 registration:
   link: https://payments.madinaapps.com/ISGH-KATY/tickets/b617acbe-206a-4d37-b38f-edd4ce0a6170

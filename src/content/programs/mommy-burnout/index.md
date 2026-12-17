@@ -10,8 +10,7 @@ schedule:
     repeat: FREQ=WEEKLY;BYDAY=MO;COUNT=7
 audience: Adult women
 format: Online & on-site
-venue: masjid-istiqlal
-location: Sabeel Classroom at Masjid Istiqlal or online via Zoom
+venue: sabeel-classroom
 fee: $150
 registration:
   zeffy: mommy-burnout

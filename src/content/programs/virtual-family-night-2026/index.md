@@ -8,7 +8,6 @@ schedule:
     time: 10:30 PM
 audience: Families
 format: Online
-location: Online via Zoom
 instructors:
 - name: Mufti Hussain Kamani
 - name: Hafiz Zaid Noor

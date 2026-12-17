@@ -9,7 +9,6 @@ schedule:
     time: 12:00 PM
 audience: Women
 format: Online
-location: Online via Zoom
 instructors:
 - sameera-shah
 - mariam-sattar
