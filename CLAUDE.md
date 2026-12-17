@@ -280,6 +280,12 @@
   changing it or `picture.md`, try it on every current program several times,
   and on copies of their pages with planted mistakes: on 2026-12-17 it found
   81 of 81, and nothing on the programs whose flyer and page agree.
+- `text.md` (proofreading) is meant to let things through: it names three
+  slips, lists what never to report, and says an empty answer is usual. On
+  2026-12-17 it found every planted slip and reported nothing in three
+  readings of each of the 89 program pages. `proofread` keeps only slips
+  quoted exactly from the page, and `checkProgram` only those the live page
+  does not have.
 - `alreadyLive` in `check.mjs` compares what a finding quotes with the live
   page, so someone who edits one line of a program is not held up by an
   older disagreement. A new flyer is never treated as already live.

@@ -8,17 +8,18 @@
  * | Flyer and page disagree on a fact               | AI       | fix   |
  * | The page's facts and its write-up disagree      | AI       | fix   |
  * | Either of these, already on the live site       | AI       | look  |
- * | New image: wrong name, file type, or shape      | code     | fix   |
- * | New image: smaller than the standard            | code     | look  |
+ * | New image: wrong name or not WebP               | code     | fix   |
+ * | New image: too small for where the site shows it| code     | look  |
  * | Days, dates, or times typed in the description  | code     | look  |
  * | CST or CDT instead of CT                        | code     | look  |
- * | Program image breaks a rule in picture.md       | AI       | look  |
+ * | Course picture breaks a rule in picture.md      | AI       | look  |
+ * | New typing slips in the page's text (text.md)   | AI       | look  |
  *
  * A completed program is a record, and its page may correct its flyer (see
  * Archive-only record in AGENTS.md), so only its images are measured, and
  * nothing about it is `fix`.
  */
-import { Unavailable, checkPicture, compareFlyer } from './ai.mjs';
+import { Unavailable, checkPicture, compareFlyer, proofread, spent } from './ai.mjs';
 import { fileProblems } from './files.mjs';
 
 /** A clock time or range, a month and day, or a weekday. */
@@ -66,10 +67,11 @@ function alreadyLive(finding, live, flyerChanged) {
  * `page`: the built page as readProgramPage gives it, if the program has one;
  * `live`: the same from the live site. `flyer` and `image` are the files'
  * bytes; `changed` says which of `flyer`, `image`, and `alt` this pull
- * request changes, and `misnamed` lists other pictures it adds. Without
- * `key`, the AI's part is left out.
+ * request changes, and `misnamed` lists other pictures it adds. `people`
+ * are the team's names with their titles, for proofreading. Without `key`,
+ * the AI's part is left out.
  */
-export async function checkProgram({ folder, page, live, flyer, image, changed, misnamed = [], key }) {
+export async function checkProgram({ folder, page, live, flyer, image, changed, misnamed = [], people = [], key }) {
   const fix = [];
   const look = [];
   let unavailable;
@@ -96,11 +98,12 @@ export async function checkProgram({ folder, page, live, flyer, image, changed, 
     if (zone) look.push(`**Time zone.** The page says ${zone[0]}. Write CT, which is right all year.`);
 
     const none = Promise.resolve([]);
-    const [conflicts, broken] = await Promise.allSettled([
+    const [conflicts, broken, slips] = await Promise.allSettled([
       key && flyer ? compareFlyer(key, page, flyer) : none,
       key && image && (changed.image || changed.alt) ? checkPicture(key, page.imageAlt ?? '', image) : none,
+      key ? proofread(key, page.writeup, people) : none,
     ]);
-    for (const r of [conflicts, broken]) {
+    for (const r of [conflicts, broken, slips]) {
       if (r.status === 'rejected') {
         if (!(r.reason instanceof Unavailable)) throw r.reason;
         unavailable = r.reason.message;
@@ -118,6 +121,14 @@ export async function checkProgram({ folder, page, live, flyer, image, changed, 
     for (const b of broken.value ?? []) {
       const rule = { 1: 'It carries details that belong on the page', 2: 'Something is cut off at an edge', 3: 'Its description does not fit it' }[b.rule];
       look.push(`**${name.image}.** ${rule}: ${quote(b.what)}.${sentence(b.why)}`);
+    }
+    // Only slips this pull request brings: one the live page already has is left alone.
+    const fresh = (slips.value ?? []).filter((s) => !live?.writeup.includes(s.text));
+    if (fresh.length) {
+      look.push(
+        `**Typing slips.** ${fresh.map((s) => `${quote(s.text)} may be meant as ${quote(s.fix)}`).join('; ')}. ` +
+          'Ask the person who gave you the text whether to correct them.',
+      );
     }
   }
   return { folder, title: page?.title ?? folder, page: Boolean(page), completed: Boolean(page?.completed), fix, look, unavailable };
@@ -147,7 +158,10 @@ export function report(results, { sha, skipped = [], noAi } = {}) {
   const clean = results.filter((r) => !r.fix.length && !r.look.length).map((r) => plain(r.title));
   if (clean.length && !down) out.push(`Nothing found in: ${clean.join(', ')}.`);
   if (skipped.length) out.push(`Too many programs for one check; not looked at: ${skipped.map((f) => `\`${f}\``).join(', ')}.`);
-  out.push(`<sub>Image sizes, and dates in descriptions, are found by code. An AI compares the flyer with the page and looks at the course picture; it can be wrong. Checked ${sha ? sha.slice(0, 7) : 'the local build'}.</sub>`);
+  const cost = spent.answers ? ` The AI (DeepSeek's deepseek-flash) answered ${spent.answers} times this run, for at most $${spent.dollars.toFixed(2)}.` : '';
+  out.push(
+    `<sub>Image sizes, and dates in descriptions, are found by code. An AI compares the flyer with the page, looks at the course picture, and looks for typing slips; it can be wrong.${cost} Checked ${sha ? sha.slice(0, 7) : 'the local build'}.</sub>`,
+  );
   return {
     state: fixes ? 'failure' : 'success',
     description: head[0].toUpperCase() + head.slice(1),

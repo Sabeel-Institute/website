@@ -454,7 +454,7 @@ on-site, `venue`. Everything else is optional. The build stops on a field that i
 | `expect` | Teaching format, activities, participation, and anything to bring or know first; Markdown without headings (see below) | |
 | `policies` | Attendance, refunds, recording, safeguarding; Markdown without headings (see below) | |
 | `image`, `imageAlt` | The program image, 16:9 (see Program images); alt text required with it | `./image.webp` |
-| `flyer` | Original flyer, US Letter portrait (see Program images) | `./flyer.webp` |
+| `flyer` | Original flyer, any shape (see Program images) | `./flyer.webp` |
 | `page` | Bespoke page path | `/hikam-foundations/` |
 | `home` | `always` puts the program on the home page ahead of the others until it is completed; `never` keeps it off. Without it, the home page chooses (see Home page) | `always` |
 | `homePriority` | Only with `home: always`: its place among those programs, a whole number from 0 to 100, highest first; 0 without it (see Home page) | `90` |
@@ -500,21 +500,21 @@ or two lines (`card`), or a list of short points
 
 ### Program images
 
-A program has up to two images, each in one standard size, so the site uses
-them as they are:
+A program has up to two images. The site uses the program image as it is,
+and shows the flyer whole, whatever its shape:
 
 | Image | Size | Where the site shows it |
 |---|---|---|
-| Flyer (`flyer`) | US Letter portrait: 8.5 × 11 in, 2550 × 3300 px | Whole, lower on the program page, in Past Programs, and enlarged in the flyer viewer |
-| Program image (`image`) | 16:9 landscape: 1920 × 1080 px | On the program's card, at the top of its page, and in link previews, which trim it slightly to 1.91:1 |
+| Flyer (`flyer`) | Any shape, at least 1000 px on its shorter side. US Letter portrait (8.5 × 11 in, 2550 × 3300 px) prints best | Whole, lower on the program page, in Past Programs, and enlarged in the flyer viewer |
+| Program image (`image`) | 16:9 landscape: 1920 × 1080 px, and at least 1200 px wide | On the program's card, at the top of its page, and in link previews, which trim it slightly to 1.91:1 |
 
 The program image is a photograph or artwork, not a copy of the flyer: at most
 a large title, no small text (dates, times, and fees are on the page and
 change), and nothing important within 5% of an edge. The build stops if a
-program image is not 16:9, and the course check if a new flyer is not US
-Letter portrait, or if either is not WebP under its own name (`flyer.webp`,
-`image.webp`). Never stretch or crop a flyer to fit: ask for it in the right
-size. Until a program has its own, its image can be a
+program image is not 16:9, and the course check if either image is not WebP
+under its own name (`flyer.webp`, `image.webp`); the course check warns about
+one smaller than the sizes above. Never stretch or crop a flyer: the site
+shows it whole, whatever its shape. Until a program has its own, its image can be a
 16:9 crop of its flyer's title area, as the current programs use. Designers'
 guidance is the `sabeel-flyers` skill in
 [Sabeel-Institute/brand](https://github.com/Sabeel-Institute/brand).
@@ -1162,7 +1162,12 @@ content, so the routine part can go live without waiting.
 3. Open the preview link and click through the pages you changed.
 4. When the pull request changes a program, read the **Course check**
    comment, which comes with the preview. Code measures new images and looks
-   for dates typed in descriptions; an AI compares the flyer with the page.
+   for dates typed in descriptions; an AI compares the flyer with the page,
+   looks at the course picture, and looks for typing slips.
+   - **Typing slips** (under Please look): misspelled or doubled words, or a
+     teacher's name or title not as in the team files, in text this pull
+     request adds. Ask the person before correcting them, as their words are
+     copied as given.
    - **Fix before merging**: something is wrong, such as a time on the page
      that is not the flyer's. Only the admin can merge until it is
      corrected. Show the person both versions, ask which is right, and

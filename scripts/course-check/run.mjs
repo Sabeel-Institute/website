@@ -29,6 +29,18 @@ function fail(message) {
   process.exit(1);
 }
 
+/** Everyone in src/content/team/, as "Ust. Mariam Sattar", for proofreading. */
+function people() {
+  const dir = 'src/content/team';
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.md'))
+    .map((f) => {
+      const text = readFileSync(join(dir, f), 'utf8');
+      const field = (k) => new RegExp(`^${k}: *["']?(.*?)["']? *$`, 'm').exec(text)?.[1] ?? '';
+      return `${field('honorific')} ${field('name')}`.trim();
+    });
+}
+
 const readIf = (file) => (existsSync(file) ? readFileSync(file) : undefined);
 const pageIn = (dist, folder) => {
   const file = join(dist, 'programs', folder, 'index.html');
@@ -46,7 +58,7 @@ async function local(folders) {
       if (!/^[a-z0-9-]+$/.test(folder) || !existsSync(dir)) fail(`there is no program folder ${dir}`);
       const read = (name) => readIf(join(dir, name));
       return checkProgram({
-        folder, key, page: pageIn('dist', folder), flyer: read('flyer.webp'), image: read('image.webp'),
+        folder, key, page: pageIn('dist', folder), flyer: read('flyer.webp'), image: read('image.webp'), people: people(),
         changed: { flyer: true, image: true, alt: true }, misnamed: misnamedIn(readdirSync(dir)),
       });
     }),
@@ -107,7 +119,7 @@ async function pullRequest({ number, sha, site }) {
       return checkProgram({
         folder, page, live, flyer: read('flyer.webp'), image: read('image.webp'), key: process.env.DEEPSEEK_API_KEY,
         changed: { flyer: changed.has('flyer.webp'), image: changed.has('image.webp'), alt: Boolean(md) && alt(md.bytes) !== alt(md.before) },
-        misnamed: misnamedIn([...changed.keys()]),
+        misnamed: misnamedIn([...changed.keys()]), people: people(),
       });
     }),
   );

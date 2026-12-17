@@ -1,7 +1,8 @@
 /**
- * Asks DeepSeek the two questions that need eyes: does the flyer agree with
- * the page (flyer.md), and does the program image follow its rules
- * (picture.md). Those two files are everything the AI is told.
+ * Asks DeepSeek what needs judgement: does the flyer agree with the page
+ * (flyer.md), does the course picture follow its rules (picture.md), and
+ * does the page's text have typing slips (text.md). Those three files are
+ * everything the AI is told.
  *
  * One answer can be wrong, so each question is asked twice, and a third
  * time when the two differ; a finding stands when two answers agree on it.
@@ -11,6 +12,15 @@ import { readFileSync } from 'node:fs';
 const URL_ = 'https://api.deepseek.com/chat/completions';
 const MODEL = 'deepseek-flash';
 const TRIES = 3;
+/**
+ * deepseek-flash's peak-hour prices in US dollars per million tokens, from
+ * api-docs.deepseek.com/quick_start/pricing on 2026-12-17. Off-peak hours
+ * cost half, so a cost worked out from these is the most it can be.
+ */
+const PRICE = { cached: 0.006, input: 0.3, output: 1.2 };
+
+/** What the AI has been asked so far in this run: answers, and their cost in dollars at most. */
+export const spent = { answers: 0, dollars: 0 };
 const prompt = (name) => readFileSync(new URL(name, import.meta.url), 'utf8');
 
 /** The AI could not answer: a reason people can act on, never the key or DeepSeek's own message. */
@@ -22,7 +32,7 @@ const REASON = {
   429: 'DeepSeek is too busy',
 };
 
-/** One question about one picture; `read` turns the parsed answer into a value, or throws. */
+/** One question, about one picture if `webp` is given; `read` turns the parsed answer into a value, or throws. */
 async function ask(key, text, webp, read) {
   let reason = 'DeepSeek did not answer';
   for (let i = 0; i < TRIES; i++) {
@@ -43,14 +53,20 @@ async function ask(key, text, webp, read) {
             {
               role: 'user',
               content: [
-                { type: 'image_url', image_url: { url: `data:image/webp;base64,${Buffer.from(webp).toString('base64')}` } },
+                ...(webp ? [{ type: 'image_url', image_url: { url: `data:image/webp;base64,${Buffer.from(webp).toString('base64')}` } }] : []),
                 { type: 'text', text },
               ],
             },
           ],
         }),
       });
-      if (res.ok) return read(JSON.parse((await res.json()).choices[0].message.content));
+      if (res.ok) {
+        const { choices, usage } = await res.json();
+        spent.answers += 1;
+        spent.dollars +=
+          ((usage.prompt_cache_hit_tokens ?? 0) * PRICE.cached + (usage.prompt_cache_miss_tokens ?? usage.prompt_tokens) * PRICE.input + usage.completion_tokens * PRICE.output) / 1e6;
+        return read(JSON.parse(choices[0].message.content));
+      }
     } catch {
       // No connection, too slow, or an answer that is not the JSON asked for: ask again.
       reason = 'DeepSeek did not give a usable answer';
@@ -106,3 +122,20 @@ export function checkPicture(key, alt, image) {
     ),
   );
 }
+
+/**
+ * Typing slips in a page's text (text.md): misspelled or doubled words, and
+ * people from `people` ("Ust. Mariam Sattar") whose name or title is written
+ * differently. Only slips quoted exactly from `text` count.
+ */
+export function proofread(key, text, people) {
+  const prompt_ = prompt('text.md').replace('{people}', () => people.join('; ')).replace('{page}', () => text);
+  return agreed(() =>
+    ask(key, prompt_, undefined, ({ slips }) =>
+      slips
+        .filter((s) => [1, 2, 3].includes(s.rule) && typeof s.text === 'string' && s.text.trim() && text.includes(s.text))
+        .map((s) => ({ id: s.text.toLowerCase(), text: s.text, fix: String(s.should_be ?? '') })),
+    ),
+  );
+}
+

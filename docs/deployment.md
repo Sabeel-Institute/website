@@ -316,14 +316,15 @@ not.
 | The flyer and the page disagree: dates, days, number of sessions, time, place, online or on site, who may attend, price, teacher, deadline | AI | Fix |
 | The page's facts and its own description disagree on one of these | AI | Fix |
 | Either of these, when the live site already says it and the flyer is not new | AI | Look |
-| A new flyer that is not US Letter portrait, a new program image that is not 16:9, or a picture that is not WebP under its own name | Code | Fix |
-| A new flyer or program image smaller than its standard size | Code | Look |
+| A new flyer or course picture that is not WebP under its own name (`flyer.webp`, `image.webp`) | Code | Fix |
+| A new flyer under 1000 px on its shorter side, or course picture under 1200 px wide | Code | Look |
 | Days, dates, or times typed in the description | Code | Look |
 | CST or CDT instead of CT | Code | Look |
-| A program image with dates, prices, or other details on it, with something cut off at an edge, or with alt text that does not fit it | AI | Look |
+| A course picture with dates, prices, or other details on it, with something cut off at an edge, or with alt text that does not fit it | AI | Look |
+| Typing slips in text the pull request adds: a misspelled or doubled English word, or a teacher's name or title not as in `src/content/team/` | AI | Look |
 
 The levels are set in `check.mjs`, sizes in `files.mjs`, and everything the AI
-is told is in `flyer.md` and `picture.md`. Those two files give it a fixed list
+is told is in `flyer.md`, `picture.md`, and `text.md`. Those files give it a fixed list
 of facts and rules to go through, and how Sabeel writes them; it reads no
 other instructions, and it is asked nothing about style or design. A change to
 any of them takes effect once merged.
@@ -337,15 +338,17 @@ any of them takes effect once merged.
 - **When the AI cannot answer** (DeepSeek is down, or its account is out of
   credit), the comment says so, and the status follows from the rest. An
   outage never stops a merge.
-- **What is sent.** The flyer, the program image, its alt text, and the text of
-  the program's page: what the site publishes. Comments and descriptions of
+- **What is sent.** The flyer, the course picture, its alt text, the text of
+  the program's page, and the team's names and titles: what the site
+  publishes. Comments and descriptions of
   pull requests are never sent.
 - **Who can start it.** The key is given to the job only when the pull request's
   author and whoever pushed to it can write to the repository, which only the
   organization's members can, and never for a bot. No comment or issue starts
   it. Pull-request code never runs beside the key.
-- **Cost.** One to two cents for each program at each push. The balance is on
-  platform.deepseek.com; nothing is charged beyond it.
+- **Model and cost.** DeepSeek's `deepseek-flash`, with its reasoning on. Each
+  comment ends with how many answers the run took and the most they cost. The
+  balance is on platform.deepseek.com; nothing is charged beyond it.
 
 To replace the key, set it in the environment, reading it from a file so that
 it is never typed into a command:
