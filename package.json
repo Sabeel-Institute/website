@@ -9,6 +9,7 @@
     "preview": "astro preview",
     "check": "astro check",
     "facts": "node scripts/program-facts.mjs",
+    "course-check": "node scripts/course-check/run.mjs",
     "program-image": "node scripts/program-image.mjs"
   },
   "dependencies": {

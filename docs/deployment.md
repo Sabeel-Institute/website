@@ -6,7 +6,7 @@ involved, and what to change when something moves.
 ## How it works
 
 The site is static: `npm run build` produces `dist/`, and Firebase Hosting
-serves it. GitHub Actions builds and deploys it. There are no passwords or
+serves it. GitHub Actions builds and deploys it. Deploys use no passwords or
 keys: GitHub proves to Google who is asking (Workload Identity Federation),
 and Google only gives deploy access to workflows running from `main`.
 
@@ -16,6 +16,8 @@ flowchart TB
   SB --> SV["Site workflow: visual-diff<br/>(no deploy access)"]
   SV -- "workflow succeeds<br/>(visual-diff may fail)" --> PV["Preview workflow<br/>(runs from main)"]
   PV --> CH["Preview channel pr-&lt;number&gt;<br/>site + /_visual-diff/<br/>links commented on the PR"]
+  PV --> CC["course-check job<br/>comment + course check status"]
+  CC -. "flyer and page text" .-> AI{{"DeepSeek API"}}
   M["Pull request merged to main"] --> SM["Site workflow: build"]
   SM --> DL["Site workflow: deploy-live<br/>(runs from main)"]
   DL --> LIVE["Live site<br/>oursabeel.com"]
@@ -43,6 +45,8 @@ flowchart TB
   `pull_request_target` trigger runs `main`'s copy, which checks out only
   `main`'s `.firebaserc` and `firebase.json`. A pull request that has closed
   by the time its build finishes gets no preview.
+- The same workflow's `course-check` job checks the programs a pull request
+  changes (see [Course check](#course-check)).
 - `.github/workflows/scope.yml` (Change scope) runs on every pull request
   into `main`, from `main` (`pull_request_target`). `.github/CODEOWNERS`
   makes the admin the owner of every file except routine content (listed in
@@ -174,19 +178,21 @@ Settings; repository settings under the repository → Settings.
 | Base permission | Organization → Member privileges → Base permissions | **Write**, so members can push branches, open pull requests, and merge routine ones |
 | Member roles | Organization → People | Invite people as **Member**. Owners are admins on every repository, so they can change its settings and merge any pull request |
 | Security defaults for new repositories | Organization → Code security | Dependabot alerts, secret scanning, and push protection on |
-| Ruleset "Protect main" | Repository → Rules → Rulesets → New branch ruleset | Enforcement **Active**; target **Default branch**; rules **Restrict deletions**; **Require a pull request before merging**, with required approvals **0**, **Dismiss stale pull request approvals when new commits are pushed**, and **Require review from Code Owners**; **Require status checks to pass**, with the checks `build`, `change scope`, and `preview`, each from the source **GitHub Actions**; **Block force pushes**; bypass list **Repository admin**, set to **For pull requests only** |
+| Ruleset "Protect main" | Repository → Rules → Rulesets → New branch ruleset | Enforcement **Active**; target **Default branch**; rules **Restrict deletions**; **Require a pull request before merging**, with required approvals **0**, **Dismiss stale pull request approvals when new commits are pushed**, and **Require review from Code Owners**; **Require status checks to pass**, with the checks `build`, `change scope`, `preview`, and `course check`, each from the source **GitHub Actions**; **Block force pushes**; bypass list **Repository admin**, set to **For pull requests only** |
 | Who can open pull requests | Repository → General → Features → Pull requests | **Collaborators only** |
 | Who can open issues | Repository → General → Features → Issues → Creation allowed by | **Collaborators only** |
 | Wiki, Projects | Repository → General → Features | Off |
 | Actions event policy | Repository → Actions → Policies | A policy named "Allow pull_request_target for Change scope and Preview": enforcement **Active**; workflows `.github/workflows/scope.yml` and `.github/workflows/preview.yml`; **Restrict events** allowing `pull_request_target` and `workflow_run`. GitHub blocks `pull_request_target` in public repositories that have no event policy of their own, and both workflows need it |
+| Environment `ai-review` | Repository → Environments | Deployment branches: **Selected branches**, `main` only. Its secret `DEEPSEEK_API_KEY` is the key of the organization's DeepSeek account (see [Course check](#course-check)) |
 | Workflow token | Repository → Actions → General → Workflow permissions | **Read repository contents and packages permissions**; "Allow GitHub Actions to create and approve pull requests" off |
 | Security scanning | Repository → Code security | Secret scanning, push protection, and Dependabot alerts on |
 | About | Repository → General (or the gear beside "About" on the code page) | Description, and Website set to the live URL |
 | Label `structural` | Repository → Issues → Labels | Exists, so the Change scope workflow can add it to structural pull requests |
 
 With these, `main` changes only through pull requests whose `build`,
-`change scope`, and `preview` checks passed, so nobody can merge a pull
-request before its preview exists for them to look at. Members merge
+`change scope`, `preview`, and `course check` checks passed, so nobody can
+merge a pull request before its preview exists for them to look at, or while
+a program it changes has something to correct. Members merge
 routine pull requests themselves; one that changes any other file fails
 `change scope`, so only you can merge it, bypassing the rules. `.github/CODEOWNERS` names you as the
 owner of those files, so GitHub asks you to review them (change that line if
@@ -296,6 +302,66 @@ Open `/tmp/visual-diff/index.html` in a browser; its links to the pages
 themselves work only on the preview. `--out` must be a folder that is empty
 or does not exist yet. Remove the worktree afterwards with
 `git worktree remove /tmp/sabeel-main`.
+
+## Course check
+
+The `course-check` job in `preview.yml` runs `scripts/course-check/` after
+each successful build of a pull request, comments what it finds, and sets the
+`course check` status. What it finds is either **Fix before merging**, which
+fails the status, so only the admin can merge, or **Please look**, which does
+not.
+
+| Finding | Found by | Level |
+|---|---|---|
+| The flyer and the page disagree: dates, days, number of sessions, time, place, online or on site, who may attend, price, teacher, deadline | AI | Fix |
+| The page's facts and its own description disagree on one of these | AI | Fix |
+| Either of these, when the live site already says it and the flyer is not new | AI | Look |
+| A new flyer that is not US Letter portrait, a new program image that is not 16:9, or a picture that is not WebP under its own name | Code | Fix |
+| A new flyer or program image smaller than its standard size | Code | Look |
+| Days, dates, or times typed in the description | Code | Look |
+| CST or CDT instead of CT | Code | Look |
+| A program image with dates, prices, or other details on it, with something cut off at an edge, or with alt text that does not fit it | AI | Look |
+
+The levels are set in `check.mjs`, sizes in `files.mjs`, and everything the AI
+is told is in `flyer.md` and `picture.md`. Those two files give it a fixed list
+of facts and rules to go through, and how Sabeel writes them; it reads no
+other instructions, and it is asked nothing about style or design. A change to
+any of them takes effect once merged.
+
+- **Which programs.** Those whose folder the pull request changes, up to 10,
+  current ones first. A completed program has only its images measured, all at
+  the level Look: it is a record, and its page may correct its flyer. A draft,
+  or a program with a page of its own (`page`), also has only its images
+  measured.
+- **One wrong answer.** The AI is asked each question twice, and again when the
+  two answers differ; a finding needs two answers that agree.
+- **When the AI cannot answer** (DeepSeek is down, or its account is out of
+  credit), the comment says so, and the status follows from the rest. An
+  outage never stops a merge.
+- **What is sent.** The flyer, the program image, its alt text, and the text of
+  the program's page: what the site publishes. Comments and descriptions of
+  pull requests are never sent.
+- **Who can start it.** The key is given to the job only when the pull request's
+  author and whoever pushed to it can write to the repository, which only the
+  organization's members can, and never for a bot. No comment or issue starts
+  it. Pull-request code never runs beside the key.
+- **Cost.** One to two cents for each program at each push. The balance is on
+  platform.deepseek.com; nothing is charged beyond it.
+
+To replace the key, set it in the environment, reading it from a file so that
+it is never typed into a command:
+
+```bash
+gh secret set DEEPSEEK_API_KEY --env ai-review --repo Sabeel-Institute/website < <file>
+```
+
+To try a change to the check before merging it, run it on programs in your own
+copy, with the key in `DEEPSEEK_API_KEY`:
+
+```bash
+npm run build
+npm run --silent course-check -- <folder> [<folder> ...]
+```
 
 ## When something changes
 
@@ -662,6 +728,8 @@ run `npx firebase-tools@15 login:use faisal.shah@oursabeel.com`.
 | Firebase returns 403 during deploy | The service account lacks a project role from the table above. |
 | A pull request has no preview comment (and cannot be merged, since the ruleset requires `preview`) | The pull request's Site build failed; the Preview run failed (Actions → Preview); the pull request comes from a fork; or a change to `preview.yml` is not yet on `main`. |
 | A Change scope run, or a Preview run when a pull request closes, ends in "startup_failure" with no jobs, and the pull request cannot be merged without `change scope` | GitHub blocked its `pull_request_target` trigger: the Actions event policy is missing, or does not name the workflow's file (see [GitHub settings that protect deploys](#github-settings-that-protect-deploys)). Such a run cannot be re-run. Fix the policy, then close and reopen the pull request, which starts new runs; the reopened pull request gets a new preview address. |
+| A pull request has no `course check` status, or it says the check itself failed | The `course-check` job failed (Actions → the Preview run → course-check shows why). Re-run the failed job. |
+| The Course check comment says the AI did not run | It gives the reason: DeepSeek's account needs credit, its key was replaced, or it was down. Fix that and re-run the job, or compare the flyer with the page by eye; the pull request can be merged meanwhile. |
 | A preview ignores a `firebase.json` change | Previews use only `cleanUrls`, `trailingSlash`, `redirects`, and `headers` from the pull request; other settings apply after merging. |
 | The comment says "Visual changes: comparison unavailable" | Either the `visual-diff` job failed (Actions → the Site run → visual-diff shows why; re-run the Site workflow to try again), or its report was too large or invalid (the Preview run shows a warning), or the Site run had no `visual-diff` job because GitHub merged the pull request with a `main` from before the job existed (push to the branch, or see [Changing the workflows](#changing-the-workflows)). The preview itself is unaffected. |
 | The comment says pages "could not be captured" | Their screenshots failed, usually because the page never finished loading, kept its browser busy for more than 30 seconds, or navigated away. The visual-diff job's log in the Site run names the error. Open the page on the preview to see what it does. |

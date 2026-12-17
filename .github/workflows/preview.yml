@@ -3,7 +3,8 @@ name: Preview
 # Publishes a pull request's built site to a preview channel, with the visual
 # comparison site.yml made at /_visual-diff/, and comments the links on the
 # pull request. The channel keeps only its latest version, and is deleted when
-# the pull request closes. GitHub always runs this file from main, so pull
+# the pull request closes. It also checks the programs a pull request changes
+# (course-check). GitHub always runs this file from main, so pull
 # request branches cannot change what it does. It never executes code from the
 # pull request: it only publishes the static files that site.yml built.
 
@@ -222,6 +223,107 @@ jobs:
               context: 'visual changes',
               description: changes ? changes[0].toUpperCase() + changes.slice(1) : 'Comparison unavailable',
               target_url: changes ? report : process.env.RUN_URL,
+            });
+
+  # Checks the programs the pull request changes (scripts/course-check/):
+  # comments what it finds and sets the "course check" status, which fails
+  # when something must be corrected. main's copy of the script reads the
+  # built pages and the program's files as data. The AI's key is in the
+  # ai-review environment, which only main can use; it is given to one step,
+  # and only when members of the organization opened the pull request and
+  # pushed to it.
+  course-check:
+    needs: find-pr
+    if: needs.find-pr.outputs.number != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ai-review
+    concurrency:
+      group: course-check-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: artifact
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      # Only the organization's members can write to the repository. Anyone
+      # else, and any bot, gets the check without the AI.
+      - name: Check who asked
+        id: who
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ needs.find-pr.outputs.number }}
+          ACTOR: ${{ github.event.workflow_run.actor.login }}
+          TRIGGERING_ACTOR: ${{ github.event.workflow_run.triggering_actor.login }}
+        run: |
+          author="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" -q .user.login)"
+          member=true
+          for login in "$author" "$ACTOR" "$TRIGGERING_ACTOR"; do
+            answer="$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$login/permission" -q '"\(.user.type) \(.permission)"' || true)"
+            if [[ ! "$answer" =~ ^User\ (admin|write)$ ]]; then
+              echo "::notice::The AI is left out: $login is not a member who can write to the repository"
+              member=false
+            fi
+          done
+          echo "member=$member" >> "$GITHUB_OUTPUT"
+
+      - name: Check the programs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEEPSEEK_API_KEY: ${{ steps.who.outputs.member == 'true' && secrets.DEEPSEEK_API_KEY || '' }}
+          PR_NUMBER: ${{ needs.find-pr.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node scripts/course-check/run.mjs --pull-request "$PR_NUMBER" --sha "$HEAD_SHA" --site artifact/dist --out "$RUNNER_TEMP/course-check.json"
+
+      - name: Comment and set the status
+        if: ${{ !cancelled() }}
+        uses: actions/github-script@v9
+        env:
+          PR_NUMBER: ${{ needs.find-pr.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        with:
+          script: |
+            const fs = require('node:fs');
+            const marker = '<!-- course-check -->';
+            const { owner, repo } = context.repo;
+            const issue_number = Number(process.env.PR_NUMBER);
+            const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const file = `${process.env.RUNNER_TEMP}/course-check.json`;
+            const result = fs.existsSync(file)
+              ? JSON.parse(fs.readFileSync(file, 'utf8'))
+              : { state: 'error', description: 'The check itself failed; run it again from its page', body: null };
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find((c) => c.user?.login === 'github-actions[bot]' && c.body?.includes(marker));
+            const body = `${marker}\n${result.body ?? `**Course check:** ${result.description}.`}`;
+            let url = existing?.html_url;
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else if (result.body) {
+              url = (await github.rest.issues.createComment({ owner, repo, issue_number, body })).data.html_url;
+            }
+            await github.rest.repos.createCommitStatus({
+              owner, repo,
+              sha: process.env.HEAD_SHA,
+              state: result.state,
+              context: 'course check',
+              description: result.description,
+              target_url: result.state === 'error' ? runUrl : (url ?? runUrl),
             });
 
   # Deletes a pull request's preview when it closes, merged or not. It runs

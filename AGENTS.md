@@ -119,6 +119,7 @@ flowchart LR
 | `.github/workflows/` | Build and deploy (see docs/deployment.md) |
 | `scripts/visual-diff/` | Screenshot comparison of each pull request with `main` (see docs/deployment.md) |
 | `scripts/program-image.mjs`, `scripts/program-facts.mjs` | `npm run program-image` and `npm run facts` (see Programs) |
+| `scripts/course-check/` | The course check: what it looks for, and what the AI is told (see After you open a pull request) |
 
 ## Programs
 
@@ -510,7 +511,10 @@ them as they are:
 The program image is a photograph or artwork, not a copy of the flyer: at most
 a large title, no small text (dates, times, and fees are on the page and
 change), and nothing important within 5% of an edge. The build stops if a
-program image is not 16:9. Until a program has its own, its image can be a
+program image is not 16:9, and the course check if a new flyer is not US
+Letter portrait, or if either is not WebP under its own name (`flyer.webp`,
+`image.webp`). Never stretch or crop a flyer to fit: ask for it in the right
+size. Until a program has its own, its image can be a
 16:9 crop of its flyer's title area, as the current programs use. Designers'
 guidance is the `sabeel-flyers` skill in
 [Sabeel-Institute/brand](https://github.com/Sabeel-Institute/brand).
@@ -618,7 +622,8 @@ and its error says what to change.
    punctuation, symbols such as `•` and `+`, and capital letters, and every
    part of it (“Weekly Themes & Activities” stays “Weekly themes &
    activities”, never “Weekly themes”). The only changes are the Writing
-   conventions': curly quotes, no emoji, sentence-case headings, and dashes.
+   conventions': curly quotes, no emoji, sentence-case headings, and dashes;
+   and days, dates, and times come out of descriptions (item 6).
    A change you would suggest, such as “Story board” to “Storyboard”, goes in
    the pull request as a suggestion, not in the file. A field they did not
    write, such as `summary`, is made from their own sentences, and the pull
@@ -630,8 +635,11 @@ and its error says what to change.
    has no `card` (build) unless it has only `date`.
 5. `summary` is one sentence. Body headings are `##` and `###`, in sentence
    case, and each has text under it. `expect` does not repeat the body.
-6. Text follows the Writing conventions: curly quotes and apostrophes, no
-   emoji (build), dates without a leading zero (`Nov 7`).
+6. `summary`, `expect`, and the body give no weekday, date, or clock time:
+   the page shows them from `schedule`, and a typed copy stays wrong when the
+   schedule changes. Leave out the words that give them, and say so in the
+   pull request. Text follows the Writing conventions: curly quotes and
+   apostrophes, no emoji (build), dates without a leading zero (`Nov 7`).
 7. `image.webp` has nothing touching its edges (see Program images).
 8. `status` fits today: `completed` only after the last session; a program
    that ended more than 30 days ago is `completed` (build).
@@ -640,6 +648,9 @@ and its error says what to change.
    says: compare it with the flyer line by line, and paste its output,
    unchanged, in a code block in the pull request's description, under
    “What the page says”.
+10. `npm run --silent course-check -- <folder>` finds nothing marked “Fix
+    before merging”. It measures the images and looks for typed dates; the
+    comparison of the flyer with the page runs on the pull request.
 
 **Close registration early.** When registration closes while the program is
 still running, change only `status` to `closed`.
@@ -1081,7 +1092,8 @@ Keep every change easy to review and merge:
    (see Staff guide).
 8. **Verify** (below), then open a pull request that says what changed and
    why. A few minutes after its build passes, every pull request gets a
-   comment with a preview link and a **Visual changes** line.
+   comment with a preview link and a **Visual changes** line, and one that
+   changes a program gets a **Course check** comment.
 9. **Merging deploys the live site.** Any member of the organization can
    merge a routine pull request once its checks pass; only the repository
    admin merges a structural one (see Routine and structural changes). Merge
@@ -1148,7 +1160,18 @@ content, so the routine part can go live without waiting.
 2. If a page changed that should not have, find the cause (usually a shared
    component or style) and fix it in the same pull request.
 3. Open the preview link and click through the pages you changed.
-4. **Do not merge before the preview has been checked.** GitHub keeps the
+4. When the pull request changes a program, read the **Course check**
+   comment, which comes with the preview. Code measures new images and looks
+   for dates typed in descriptions; an AI compares the flyer with the page.
+   - **Fix before merging**: something is wrong, such as a time on the page
+     that is not the flyer's. Only the admin can merge until it is
+     corrected. Show the person both versions, ask which is right, and
+     correct that one; never choose for them, and never reword a page only to
+     satisfy the check. A wrong flyer goes back to its designer. When both
+     are right, or the check is mistaken, tell the person to ask the admin.
+   - **Please look**: tell the person. It does not stop the merge.
+   - If it says the AI did not run, compare the flyer with the page yourself.
+5. **Do not merge before the preview has been checked.** GitHub keeps the
    merge button grey until the `preview` check has passed, a few minutes
    after the build. Wait for the preview comment, then:
    - If you looked at the preview and the Visual changes report yourself,

@@ -265,6 +265,29 @@
   merge. Keep the status's context named `preview`, posted only after a
   successful deploy: if `deploy-preview` stops posting it, no routine pull
   request can be merged (the admin can still bypass).
+- The course check (`scripts/course-check/`, described in
+  `docs/deployment.md`) is a job in `preview.yml`, not a workflow of its own,
+  because `find-pr` and the Actions event policy already cover that file. It
+  runs `main`'s scripts with no packages installed, so nothing but Node and
+  this repository's code runs beside the DeepSeek key; keep it that way.
+  The key goes to one step through `env`, `ai.mjs` never puts DeepSeek's own
+  error text in its messages, and `plain` in `check.mjs` strips markup,
+  links, and mentions from everything the AI or a page says before it goes
+  in the comment.
+- `flyer.md` makes the AI write down what the flyer, the facts, and the
+  write-up each say about ten named facts before it judges them. Asking only
+  for a list of differences found fewer of them from run to run. When
+  changing it or `picture.md`, try it on every current program several times,
+  and on copies of their pages with planted mistakes: on 2026-12-17 it found
+  81 of 81, and nothing on the programs whose flyer and page agree.
+- `alreadyLive` in `check.mjs` compares what a finding quotes with the live
+  page, so someone who edits one line of a program is not held up by an
+  older disagreement. A new flyer is never treated as already live.
+- `scripts/program-page.mjs` reads a program's built page for both
+  `npm run facts` and the course check, by its markup: `h1`, the `eyebrow`
+  above it, `FactsBar`'s `dl`, and `data-highlight` on the highlight, the one
+  line of a page meant to carry a typed date. A change to those needs the
+  same change there.
 - `scope.yml`'s `change scope` status is what holds a structural pull
   request: the ruleset requires it from GitHub Actions, and only the admin
   can bypass it. The ruleset's code-owner review (0 required approvals)

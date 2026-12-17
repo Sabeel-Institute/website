@@ -505,7 +505,7 @@ function shot(name: string) {
             <thead><tr><th></th><th>Course picture</th><th>Flyer</th></tr></thead>
             <tbody>
               <tr><td><b>Size</b></td><td>1920 × 1080 px</td><td>2550 × 3300 px</td></tr>
-              <tr><td><b>Shape</b></td><td>Wide (16:9). The website refuses any other shape</td><td>US Letter, portrait: 8.5 × 11 in at 300 dpi</td></tr>
+              <tr><td><b>Shape</b></td><td>Wide (16:9). The website refuses any other shape</td><td>US Letter, portrait: 8.5 × 11 in at 300 dpi. The course check stops a new flyer of any other shape</td></tr>
               <tr><td><b>Where it shows</b></td><td>On the card, at the top of the course page, and in link previews, which trim a thin strip from its top and bottom</td><td>Whole, lower on the course page and in Past Programs, and larger when someone clicks it</td></tr>
               <tr><td><b>What’s on it</b></td><td>A photo or artwork in the course’s theme, such as a wide version of the flyer’s artwork, not the flyer itself. At most a large title: dates, times, and fees are on the page, and they change</td><td>The full flyer</td></tr>
               <tr><td><b>Margins</b></td><td>Keep anything important at least 5% in from each edge</td><td>Keep text and the QR code at least 5% in from each edge</td></tr>
@@ -716,6 +716,15 @@ function shot(name: string) {
           <div class="tag">What the page says</div>
           Your agent also lists, in the pull request, what the course page says: its stage, dates, days and times, place, fee, and where Register leads. Check each line against the flyer before you publish.
         </div>
+        <div class="rule">
+          <div class="tag">Course check</div>
+          When you change a course, a second comment compares its flyer with its page and looks at its pictures.
+          <ul>
+            <li><b>Fix before merging:</b> something is wrong, such as a time on the page that isn’t the flyer’s. Tell your agent which one is right. If the flyer is wrong, ask its designer for a new one. Until it is fixed, only the administrator can publish the change, so if both are right, ask them.</li>
+            <li><b>Please look:</b> worth a glance, such as a small flyer file. You can publish anyway.</li>
+          </ul>
+          An AI does the comparing, and it can be wrong.
+        </div>
         <p style="margin-top:20px">When it looks right, publish it: at the bottom of the pull request, press the green merge button, then confirm. The live site shows the change a few minutes later; until then, nothing on it changes.</p>
         <div class="split">
           <div class="panel"><h3>Routine changes: you publish</h3><ul><li>Courses, teachers, testimonials, places, the photos on the home page, and the photos on other pages.</li><li>That is what most requests change.</li></ul></div>
@@ -723,7 +732,7 @@ function shot(name: string) {
         </div>
         <div class="rule">
           <div class="tag">When the merge button is grey</div>
-          GitHub is still checking the change, and the button stays grey until the preview is ready: wait a few minutes. If the <b>build</b> check fails, ask your agent to fix it. A structural change fails the <b>change scope</b> check on purpose: only the administrator can publish it.
+          GitHub is still checking the change, and the button stays grey until the preview is ready: wait a few minutes. If the <b>build</b> check fails, ask your agent to fix it. If the <b>course check</b> fails, its comment says what to correct. A structural change fails the <b>change scope</b> check on purpose: only the administrator can publish it.
         </div>
       </section>
   
