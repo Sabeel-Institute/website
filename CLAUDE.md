@@ -270,6 +270,13 @@
   because `find-pr` and the Actions event policy already cover that file. It
   runs `main`'s scripts with no packages installed, so nothing but Node and
   this repository's code runs beside the DeepSeek key; keep it that way.
+  QR codes are therefore read in `site.yml`'s build job, which installs the
+  packages and holds no key, by `scripts/flyer-codes.mjs` with `zxing-wasm`
+  (ZXing compiled to WebAssembly, loaded from `node_modules`, not its CDN);
+  `run.mjs` keeps only short strings from that file, as it comes from
+  pull-request code. Zeffy links are never fetched (Zeffy refuses scripts).
+  Google Forms are compared only by the `/forms/d/e/` id: the editor's
+  `/forms/d/` id is a different one for the same form.
   The key goes to one step through `env`, `ai.mjs` never puts DeepSeek's own
   error text in its messages, and `plain` in `check.mjs` strips markup,
   links, and mentions from everything the AI or a page says before it goes

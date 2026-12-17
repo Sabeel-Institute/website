@@ -6,6 +6,7 @@
  * | Finding                                         | Found by | Level |
  * |-------------------------------------------------|----------|-------|
  * | Flyer and page disagree on a fact               | AI       | fix   |
+ * | The flyer's QR code leads to another form       | code     | fix   |
  * | The page's facts and its write-up disagree      | AI       | fix   |
  * | Either of these, already on the live site       | AI       | look  |
  * | New image: wrong name or not WebP               | code     | fix   |
@@ -21,6 +22,7 @@
  */
 import { Unavailable, checkPicture, compareFlyer, proofread, spent } from './ai.mjs';
 import { fileProblems } from './files.mjs';
+import { followLink, registrationMismatch } from './registration.mjs';
 
 /** A clock time or range, a month and day, or a weekday. */
 const TYPED = new RegExp(
@@ -67,11 +69,12 @@ function alreadyLive(finding, live, flyerChanged) {
  * `page`: the built page as readProgramPage gives it, if the program has one;
  * `live`: the same from the live site. `flyer` and `image` are the files'
  * bytes; `changed` says which of `flyer`, `image`, and `alt` this pull
- * request changes, and `misnamed` lists other pictures it adds. `people`
+ * request changes, and `misnamed` lists other pictures it adds. `codes` are
+ * what the QR codes on the flyer say, and `follow` follows a link. `people`
  * are the team's names with their titles, for proofreading. Without `key`,
  * the AI's part is left out.
  */
-export async function checkProgram({ folder, page, live, flyer, image, changed, misnamed = [], people = [], key }) {
+export async function checkProgram({ folder, page, live, flyer, image, changed, misnamed = [], codes = [], follow = followLink, people = [], key }) {
   const fix = [];
   const look = [];
   let unavailable;
@@ -93,6 +96,25 @@ export async function checkProgram({ folder, page, live, flyer, image, changed, 
         `**Days or times in the description.** It says ${typed.slice(0, 6).map(quote).join(', ')}${typed.length > 6 ? `, and ${typed.length - 6} more` : ''}. ` +
           'The page already gives these from the schedule. Take them out of the description, so that a later change to the schedule cannot leave it wrong.',
       );
+    }
+    const mismatch = await registrationMismatch(codes, page.register, follow);
+    if (mismatch) {
+      const form = (f) => {
+        const zeffy = /^(Zeffy (?:donation )?form) (.+)$/.exec(f);
+        if (zeffy) return `the ${zeffy[1]} ${quote(zeffy[2])}`;
+        return f.startsWith('Google Form') ? 'a Google Form' : `a form on ${plain(new URL(f).hostname)}`;
+      };
+      const { code, flyer, page: other } = mismatch;
+      const scanned = `The flyer's QR code (${quote(code.replace(/^https?:\/\//, ''))}) leads to ${form(flyer)}`;
+      const line = other
+        ? `**Registration link.** ${scanned}, but the page's Register button leads to ` +
+          `${other.startsWith('Google Form') && flyer.startsWith('Google Form') ? 'a different Google Form' : form(other)}: ` +
+          'people who scan the flyer would register somewhere else. Ask which form is right, then correct the flyer or `registration`.'
+        : `**Registration link.** ${scanned}, but the page has no registration form. ` +
+          'Ask whether people register there; if they do, set `registration` to that form.';
+      const same = live && !changed.flyer && live.register?.href === page.register?.href;
+      if (same) look.push(`${line} This is on the site already, so it does not hold up this change, but please sort it out.`);
+      else fix.push(line);
     }
     const zone = /\b(?:CST|CDT)\b/.exec(`${page.facts.map((f) => f.lines.join(' ')).join(' ')} ${page.writeup}`);
     if (zone) look.push(`**Time zone.** The page says ${zone[0]}. Write CT, which is right all year.`);

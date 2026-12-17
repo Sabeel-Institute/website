@@ -320,6 +320,8 @@ not.
 | A new flyer under 1000 px on its shorter side, or course picture under 1200 px wide | Code | Look |
 | Days, dates, or times typed in the description | Code | Look |
 | CST or CDT instead of CT | Code | Look |
+| The flyer's QR code leads to another registration form than Register | Code | Fix |
+| That, when the live site already has it and the flyer is not new | Code | Look |
 | A course picture with dates, prices, or other details on it, with something cut off at an edge, or with alt text that does not fit it | AI | Look |
 | Typing slips in text the pull request adds: a misspelled or doubled English word, or a teacher's name or title not as in `src/content/team/` | AI | Look |
 
@@ -329,6 +331,13 @@ of facts and rules to go through, and how Sabeel writes them; it reads no
 other instructions, and it is asked nothing about style or design. A change to
 any of them takes effect once merged.
 
+- **QR codes.** The build job reads the QR codes on current programs' flyers
+  with ZXing (`scripts/flyer-codes.mjs`) and passes them on in the `site`
+  artifact. The check follows each code's short links and compares where it
+  ends with Register: Zeffy forms by name, Google Forms by the id in their
+  published address. A code that leads to the program's page on this site,
+  or anywhere else (a map, a group chat), is not compared, and neither is a
+  code ZXing cannot read.
 - **Which programs.** Current programs whose folder the pull request changes,
   up to 10. A completed program has only new images measured, at the level
   Look: it is a record, and its page may correct its flyer. A draft, or a

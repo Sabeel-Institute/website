@@ -292,7 +292,7 @@ jobs:
           DEEPSEEK_API_KEY: ${{ steps.who.outputs.member == 'true' && secrets.DEEPSEEK_API_KEY || '' }}
           PR_NUMBER: ${{ needs.find-pr.outputs.number }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: node scripts/course-check/run.mjs --pull-request "$PR_NUMBER" --sha "$HEAD_SHA" --site artifact/dist --out "$RUNNER_TEMP/course-check.json"
+        run: node scripts/course-check/run.mjs --pull-request "$PR_NUMBER" --sha "$HEAD_SHA" --site artifact/dist --codes artifact/flyer-codes.json --out "$RUNNER_TEMP/course-check.json"
 
       - name: Comment and set the status
         if: ${{ !cancelled() }}

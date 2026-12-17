@@ -590,6 +590,10 @@ sets `financialAid: false`, as a free program does.
 The form's name is all the site needs; do not add Zeffy's embed code (its
 `zeffy-form-link` attribute and script) to a page.
 
+A QR code on the flyer leads to the same form as Register, or to the
+program's page on this site. The course check reads it and says when it
+leads to another form.
+
 ### Recipes
 
 **Add a program.**
@@ -1161,9 +1165,10 @@ content, so the routine part can go live without waiting.
    component or style) and fix it in the same pull request.
 3. Open the preview link and click through the pages you changed.
 4. When the pull request changes a program, read the **Course check**
-   comment, which comes with the preview. Code measures new images and looks
-   for dates typed in descriptions; an AI compares the flyer with the page,
-   looks at the course picture, and looks for typing slips.
+   comment, which comes with the preview. Code measures new images, looks
+   for dates typed in descriptions, and reads the flyer's QR code; an AI
+   compares the flyer with the page, looks at the course picture, and looks
+   for typing slips.
    - **Typing slips** (under Please look): misspelled or doubled words, or a
      teacher's name or title not as in the team files, in text this pull
      request adds. Ask the person before correcting them, as their words are

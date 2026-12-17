@@ -26,7 +26,8 @@
   "devDependencies": {
     "@astrojs/check": "^0.9.10",
     "@types/node": "^24.19.1",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "zxing-wasm": "^3.1.9"
   },
   "allowScripts": {
     "esbuild@0.28.2": true
