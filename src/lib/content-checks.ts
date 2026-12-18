@@ -1,4 +1,5 @@
 import yaml from 'js-yaml';
+import { frontmatterOf } from './schedule.ts';
 
 /**
  * The error for a YAML list whose ids repeat, or undefined. Astro's file
@@ -29,4 +30,31 @@ export function duplicateId(file: string, source: string, what: string, see: str
     seen.add(id);
   }
   return undefined;
+}
+
+/**
+ * The error for a program file whose front matter is not YAML between `---`
+ * lines, or is malformed YAML, naming the file and line; undefined when it
+ * reads. Astro would also read TOML between `+++` lines, which the date check
+ * does not read, so it is refused. A one-line `registration: zeffy: name` is
+ * the usual YAML mistake.
+ */
+export function frontmatterProblem(file: string, source: string): string | undefined {
+  const frontmatter = frontmatterOf(source);
+  if (!frontmatter) return undefined;
+  if (frontmatter.kind === 'toml') {
+    return `${file}: the fields start with "+++". Write them in YAML between "---" lines, as every other program does (see Fields in AGENTS.md).`;
+  }
+  try {
+    yaml.load(frontmatter.raw);
+    return undefined;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    const mark = (error as { mark?: { line?: number } }).mark;
+    const line = typeof mark?.line === 'number' ? frontmatter.line + mark.line : undefined;
+    return (
+      `${file}${line ? ` line ${line}` : ''}: ${reason.split('\n')[0]}. In YAML, a line whose value contains ": " must be in quotes, ` +
+      'and a field with lines under it puts them on the next line, indented (see Fields in AGENTS.md).'
+    );
+  }
 }

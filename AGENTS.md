@@ -459,7 +459,7 @@ on-site, `venue`. Everything else is optional. The build stops on a field that i
 | `deadline` | Registration deadline text | `Register by Wednesday, October 7` |
 | `highlight` | A short line above the Register button: an early-bird price, limited seats, a new date. Shown until registration closes | `Register by October 20 and save $5.` |
 | `card` | Only without a schedule: one or two lines a card, or a Programs list, shows in place of its year; see Cards | `2 years · Starts 2027` |
-| `outcomes` | One to eight things students will learn (list) | |
+| `outcomes` | Three to five things students will learn (list) | |
 | `instructors` | Team file names and/or inline guests `{ name, role, highlights }` | `sameera-shah` |
 | `expect` | Teaching format, activities, participation, and anything to bring or know first; Markdown without headings (see below) | |
 | `policies` | Attendance, refunds, recording, safeguarding; Markdown without headings (see below) | |

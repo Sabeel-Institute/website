@@ -13,16 +13,14 @@ name: Change scope
 on:
   pull_request_target:
     branches: [main]
-    # edited catches retargeting a pull request to main, which must be judged.
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: read
 
 jobs:
   classify:
-    # A title or body edit does not change the files; a base-branch edit does.
-    if: github.event.pull_request.head.repo.full_name == github.repository && (github.event.action != 'edited' || github.event.changes.base != null)
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     # A newer push to the same pull request replaces a run still in progress.
     concurrency:

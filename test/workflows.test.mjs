@@ -1,5 +1,4 @@
-// A pull request retargeted to main must run its checks again, and the
-// workflow shell steps must survive their edge cases.
+// The workflows' shell steps, run here with stand-ins for the tools they call.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -8,28 +7,10 @@ import path from 'node:path';
 import { test } from 'node:test';
 import yaml from 'js-yaml';
 
-const scope = fs.readFileSync('.github/workflows/scope.yml', 'utf8');
 const siteText = fs.readFileSync('.github/workflows/site.yml', 'utf8');
 const site = yaml.load(siteText);
 
-test('retargeting a pull request to main triggers scope and site checks, but other edits do not rebuild', () => {
-  for (const workflow of [scope, siteText]) {
-    assert.match(workflow, /types: \[[^\]]*\bedited\b[^\]]*\]/);
-    assert.match(workflow, /github\.event\.action != 'edited' \|\| github\.event\.changes\.base != null/);
-  }
-  // The no-op run from a title/body edit must not share the running build's concurrency group.
-  assert.match(siteText, /github\.event\.action == 'edited' && github\.event\.changes\.base == null && '-noop'/);
-});
 
-test('the required build context is posted by the main-run Preview workflow, not a PR job check', () => {
-  assert.notEqual(site.jobs.build.name, 'build');
-  const preview = yaml.load(fs.readFileSync('.github/workflows/preview.yml', 'utf8'));
-  const job = preview.jobs['build-status'];
-  assert.ok(job);
-  assert.match(job.if, /github\.event\.workflow_run\.conclusion == 'success'/);
-  assert.match(job.if, /github\.event\.workflow_run\.conclusion == 'failure'/);
-  assert.match(job.steps[0].with.script, /context: 'build'/);
-});
 
 test('delete-preview fails visibly when Firebase cannot list channels', () => {
   const preview = yaml.load(fs.readFileSync('.github/workflows/preview.yml', 'utf8'));

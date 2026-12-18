@@ -9,11 +9,9 @@ import { defineCollection, reference } from 'astro:content';
 import { glob, file } from 'astro/loaders';
 import { z } from 'astro/zod';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import yaml from 'js-yaml';
-import * as toml from 'smol-toml';
-import { TomlDate } from 'smol-toml';
 import { attendanceProblems, withAttendance } from './lib/attendance';
-import { FORMATS, checkPart, frontmatterOf, impossibleDate, overlappingParts, regularSessions, repeatsForever } from './lib/schedule';
+import { frontmatterProblem } from './lib/content-checks';
+import { FORMATS, checkPart, impossibleDate, overlappingParts, regularSessions, repeatsForever } from './lib/schedule';
 import { curlQuotes } from './lib/text';
 
 /** The three program areas that organise Programs and the archive. */
@@ -58,52 +56,19 @@ const isDay = (v: string) => {
   const d = new Date(`${v}T00:00:00Z`);
   return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(+d) && d.toISOString().startsWith(v);
 };
-const dateObjectIsDay = (d: Date): boolean => {
-  if (Number.isNaN(d.getTime())) return false;
-  // A TOML date is a TomlDate whose toISOString() is just YYYY-MM-DD; a TOML
-  // date-time has a time part and is not a calendar-day field.
-  if (d instanceof TomlDate) return /^\d{4}-\d{2}-\d{2}$/.test(d.toISOString());
-  return d.toISOString().endsWith('T00:00:00.000Z');
-};
 const day = z
-  .union([z.date().refine(dateObjectIsDay, DAY_FORM), z.string().refine(isDay, DAY_FORM)], { error: DAY_FORM })
-  // Normalize TOML dates (Date subclasses) to plain UTC-midnight Dates.
-  .transform((v) => (typeof v === 'string' ? new Date(`${v}T00:00:00Z`) : new Date(v.getTime())));
+  .union([z.date(), z.string().refine(isDay, DAY_FORM)], { error: DAY_FORM })
+  .transform((v) => (typeof v === 'string' ? new Date(`${v}T00:00:00Z`) : v))
+  .refine((d) => d.toISOString().endsWith('T00:00:00.000Z'), DAY_FORM);
 
-/**
- * Malformed YAML in a program's front matter fails with a message naming the
- * file and line and what to change, before Astro's loader reports js-yaml's
- * bare error. A one-line `registration: zeffy: name` is the usual cause.
- */
+/** Every program's front matter reads as YAML, or the build stops naming the file and line. */
 const PROGRAM_DIR = 'src/content/programs';
 function checkProgramYaml(): void {
   for (const entry of readdirSync(PROGRAM_DIR, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
     const file = `${PROGRAM_DIR}/${entry.name}/index.md`;
-    if (!existsSync(file)) continue;
-    const frontmatter = frontmatterOf(readFileSync(file, 'utf8'));
-    if (!frontmatter) continue;
-    try {
-      if (frontmatter.kind === 'toml') toml.parse(frontmatter.raw);
-      else yaml.load(frontmatter.raw);
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      const mark = (error as { mark?: { line?: number }; line?: number }).mark;
-      const tomlLine = (error as { line?: number }).line;
-      const lines =
-        frontmatter.kind === 'yaml'
-          ? typeof mark?.line === 'number'
-            ? frontmatter.line + mark.line
-            : undefined
-          : typeof tomlLine === 'number'
-            ? frontmatter.line + tomlLine - 1
-            : undefined;
-      const hint =
-        frontmatter.kind === 'yaml'
-          ? ' In YAML, a line whose value contains ": " must be in quotes, and a field with lines under it puts them on the next line, indented (see Fields in AGENTS.md).'
-          : ' Check the TOML front matter against Fields in AGENTS.md.';
-      throw new Error(`${file}${lines ? ` line ${lines}` : ''}: ${reason.split('\n')[0]}.${hint}`);
-    }
+    if (!entry.isDirectory() || !existsSync(file)) continue;
+    const problem = frontmatterProblem(file, readFileSync(file, 'utf8'));
+    if (problem) throw new Error(problem);
   }
 }
 
@@ -245,7 +210,7 @@ const programs = defineCollection({
          * shows in place of its dates ("2 years · Starts 2027").
          */
         card: z.union([text, z.array(text).min(1).max(2)]).optional(),
-        /** One to eight things students will learn. */
+        /** Three to five things students will learn. */
         outcomes: z.array(text).min(1).max(8).optional(),
         instructors: z.array(instructor).min(1).optional(),
         /** Teaching format, activities, homework, parent role, participation, and anything to bring or know first; Markdown without headings. */

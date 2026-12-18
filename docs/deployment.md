@@ -26,21 +26,15 @@ flowchart TB
 ```
 
 - `.github/workflows/site.yml` builds every pull request and every push to
-  `main` (a title or body edit to a pull request does not rebuild, but
-  retargeting it to `main` does). Its build job is named `Site build`; the
-  required `build` context is a commit status posted by `preview.yml` from
-  the Site run's outcome, so a no-op edited run cannot replace a failed build
-  with a skipped check. Only pushes to `main` run its `deploy-live` job. For
-  pull requests, its `visual-diff` job compares screenshots of the changed
-  pages with `main` (see [Visual comparison](#visual-comparison)). A pull
-  request's build also stops on a current program whose last session was
-  more than 30 days ago; the push build, which the visual comparison also
-  uses as `main`, sets `CHECK_PROGRAM_DATES: false`, so the date never stops
-  a deploy.
+  `main`. Only pushes to `main` run its `deploy-live` job. For pull requests,
+  its `visual-diff` job compares screenshots of the changed pages with `main`
+  (see [Visual comparison](#visual-comparison)). A pull request's build also
+  stops on a current program whose last session was more than 30 days ago;
+  the push build, which the visual comparison also uses as `main`, sets
+  `CHECK_PROGRAM_DATES: false`, so the date never stops a deploy.
 - `.github/workflows/preview.yml` runs after a pull request's Site workflow
-  finishes. GitHub runs it from `main` (a `workflow_run` trigger), so a pull
+  succeeds. GitHub runs it from `main` (a `workflow_run` trigger), so a pull
   request cannot change what it does. It never runs pull-request code: it
-  records the `build` commit status from the Site run's success or failure,
   downloads the built `dist/` and the visual comparison, keeps only
   `cleanUrls`, `trailingSlash`, `redirects`, and `headers` from the pull
   request's `firebase.json` (the site name comes from `main`'s copy), deploys
@@ -54,8 +48,7 @@ flowchart TB
 - The same workflow's `course-check` job checks the programs a pull request
   changes (see [Course check](#course-check)).
 - `.github/workflows/scope.yml` (Change scope) runs on every pull request
-  into `main` (including one retargeted to `main`), from `main`
-  (`pull_request_target`). `.github/CODEOWNERS`
+  into `main`, from `main` (`pull_request_target`). `.github/CODEOWNERS`
   makes the admin the owner of every file except routine content (listed in
   AGENTS.md, "Routine and structural changes"). A pull request that changes
   an owned file gets the `structural` label, a comment naming those files,
@@ -185,7 +178,7 @@ Settings; repository settings under the repository → Settings.
 | Base permission | Organization → Member privileges → Base permissions | **Write**, so members can push branches, open pull requests, and merge routine ones |
 | Member roles | Organization → People | Invite people as **Member**. Owners are admins on every repository, so they can change its settings and merge any pull request |
 | Security defaults for new repositories | Organization → Code security | Dependabot alerts, secret scanning, and push protection on |
-| Ruleset "Protect main" | Repository → Rules → Rulesets → New branch ruleset | Enforcement **Active**; target **Default branch**; rules **Restrict deletions**; **Require a pull request before merging**, with required approvals **0**, **Dismiss stale pull request approvals when new commits are pushed**, and **Require review from Code Owners**; **Require status checks to pass**, with the checks `build` (posted by the Preview workflow from the Site build), `change scope`, `preview`, and `course check`, each from the source **GitHub Actions**; **Block force pushes**; bypass list **Repository admin**, set to **For pull requests only** |
+| Ruleset "Protect main" | Repository → Rules → Rulesets → New branch ruleset | Enforcement **Active**; target **Default branch**; rules **Restrict deletions**; **Require a pull request before merging**, with required approvals **0**, **Dismiss stale pull request approvals when new commits are pushed**, and **Require review from Code Owners**; **Require status checks to pass**, with the checks `build`, `change scope`, `preview`, and `course check`, each from the source **GitHub Actions**; **Block force pushes**; bypass list **Repository admin**, set to **For pull requests only** |
 | Who can open pull requests | Repository → General → Features → Pull requests | **Collaborators only** |
 | Who can open issues | Repository → General → Features → Issues → Creation allowed by | **Collaborators only** |
 | Wiki, Projects | Repository → General → Features | Off |
@@ -707,8 +700,8 @@ Work through the table in
 
 ### 8. First deploy and a test preview
 
-1. Merge the pull request from step 6. Actions → **Site** shows `Site build`
-   then `deploy-live`; the live URL serves the site.
+1. Merge the pull request from step 6. Actions → **Site** shows `build` then
+   `deploy-live`; the live URL serves the site.
 2. Open a small test pull request. After **Site** finishes, **Preview** runs,
    and a comment with the preview link and a **Visual changes** line appears
    on the pull request. Close it afterwards.

@@ -8,8 +8,6 @@ name: Site
 
 on:
   pull_request:
-    # edited catches retargeting a pull request to main, which must run the checks.
-    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
 
@@ -17,9 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  # A title/body edit is a no-op run: keep it out of the running build's group
-  # so it cannot cancel that build.
-  group: site-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'pull_request' && github.event.action == 'edited' && github.event.changes.base == null && '-noop' || '' }}
+  group: site-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
@@ -31,12 +27,6 @@ env:
 
 jobs:
   build:
-    # The required `build` context is posted by preview.yml from this job's
-    # outcome, so a no-op edited run cannot replace a failed build with a
-    # skipped check.
-    name: Site build
-    # A title or body edit needs no rebuild; a base-branch edit does.
-    if: github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -203,12 +193,6 @@ jobs:
         with:
           workload_identity_provider: projects/215221958617/locations/global/workloadIdentityPools/github/providers/github-oidc
           service_account: github-action-1388459667@oursabeel-website.iam.gserviceaccount.com
-
-      - name: Cache Firebase CLI
-        uses: actions/cache@v4
-        with:
-          path: ~/.npm/_npx
-          key: firebase-tools-15-${{ runner.os }}
 
       - name: Deploy live site
         run: npx --yes "$FIREBASE_TOOLS" deploy --only hosting --non-interactive

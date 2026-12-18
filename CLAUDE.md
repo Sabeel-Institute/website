@@ -79,41 +79,37 @@
   iteration errors. Dates go through the schema's `day`, which takes only
   `YYYY-MM-DD` and holds UTC midnight; `z.coerce.date()` would read
   `2026-9-14` as local midnight. YAML rolls an unquoted impossible date
-  such as `2027-02-29` into the next real day before the schema sees it, and
-  TOML rolls valid-shaped dates the same way (while a day 32 is a TOML parse
-  error); each program's `generateId` therefore parses its front matter
-  (`impossibleDate`: Astro's own front-matter pattern, js-yaml with
-  timestamps kept as text for `---`, TOML date fields outside comments for
-  `+++`; text fields are not scanned) and fails on a date field that is not
-  on the calendar. Malformed front matter (`---` YAML or `+++` TOML) is
-  caught before the loader runs (`checkProgramYaml` in
-  `src/content.config.ts`), naming the file and line (with leading blank
-  lines counted), with the YAML quoting/indentation rule or the TOML check
-  hint. `day` normalizes `Date` subclasses (TOML dates) to plain UTC-midnight
-  `Date`s. An endless rule is
-  followed `COMPARE_DAYS` past its start and skips when checked, so a `start`
-  off it is named as such; `ruleDays` follows endless rules to that window,
-  not just 500 occurrences. A time may end before it starts, or at the
+  such as `2027-02-29` into the next real day before the schema sees it, so
+  each program's `generateId` parses its front matter (`impossibleDate`:
+  Astro's own front-matter pattern, js-yaml with timestamps kept as text;
+  text fields are not scanned) and fails on a date field that is not on the
+  calendar. Before the loader runs, `checkProgramYaml` (`src/content.config.ts`,
+  through `frontmatterProblem` in `src/lib/content-checks.ts`) fails on
+  malformed YAML, naming the file and line (leading blank lines counted) with
+  the quoting and indentation rule, and on TOML front matter (`+++`), which
+  Astro would read but the date check does not. An endless rule is followed
+  `COMPARE_DAYS` (two years) past its start and skips when checked, so a
+  `start` off it is named as such; `ruleDays` follows endless rules to that
+  window, not just 500 occurrences. A time may end before it starts, or at the
   minute it starts, only past midnight (PM to AM) or on a multi-day event.
   The count (“7 sessions”) is given for one part, or for unlabelled parts:
   labelled ones are tracks or activities, blocks of dates one after another
   at different places may be one camp run twice, and a session that starts
   before `NIGHT_ENDS` (6:00 AM) shares the night before with the evening's
   parts. A multi-day event counts as days only beside other days, never as
-  sessions, and overlapping spans share days. Finite rules word their days
-  from the dates that actually meet (COUNT/UNTIL/skips included), but only
-  when no occurrence the wording claims is skipped (a dropped day inside a
-  longer range omits the pattern wording instead of claiming it); monthly
-  day numbers above 28 are not called “of each month”. Open-ended rules use
-  their rule parts. Weekly parts that run side by side (`sideBySide`) are
-  counted whatever their places, and their lines leave out their dates, only
-  when every claimed weekday occurrence in the program's range is present;
-  parts every other week that take turns or start in different weeks keep
-  their dates. Parts with the same start are ordered by a stable key so
-  equivalent schedules word alike. Overlap checks test finite rules against
-  the other rule's dates, and compare endless rules by calendar progressions
-  (CRT for daily/weekly; calendar and month cycles for monthly) rather than a
-  400-day sample. Up to `LIST_SESSIONS`
+  sessions, and overlapping spans share days. A part's days are worded from
+  its rule, and skipped dates are never described: the dates and the count
+  show them, and the calendar lists each session. Finite rules name the
+  weekdays and monthly days their sessions actually fall on (so a rule cut
+  short by COUNT or UNTIL does not name a day it never reaches); monthly day
+  numbers above 28 are not called “of each month”, because the rule skips
+  months without that day. Open-ended rules use their rule parts. Weekly
+  parts that run side by side (`sideBySide`) are counted whatever their
+  places, and their lines leave out their dates, only when each part meets
+  on its weekdays through the program's range (skipped dates aside); parts
+  every other week that take turns or start in different weeks keep their
+  dates. Parts with the same start are ordered by a stable key so
+  equivalent schedules word alike. Up to `LIST_SESSIONS`
   (4) sessions in one year, not all on consecutive days, are listed by date
   (“Nov 1 & Nov 8”), without a count, whatever their labels or places,
   because “Nov 1–8 · 2 sessions” reads as every day between. `programLocation`
@@ -128,8 +124,11 @@
   code reads `format` and `venue` from either without asking where they were
   written. A list in `venue` is only for a completed program whose record does
   not say which sessions met where. `overlappingParts` (`src/lib/schedule.ts`)
-  compares parts that have a clock time, an endless one up to `COMPARE_DAYS`
-  past the latest start. `NOT_A_LABEL` holds the patterns a label is refused
+  compares parts that have a clock time, sweeping their sessions in time
+  order: a finite part's every session, an endless one's up to
+  `COMPARE_DAYS` past the latest start, end, or skip any part names. Two
+  endless parts that first clash later than that are not found; the check
+  runs again whenever the schedule is edited. `NOT_A_LABEL` holds the patterns a label is refused
   for; places are checked in `assertProgramPlaces` (`src/lib/content.ts`),
   because the schema cannot read `venues.yaml`.
 - `expect` and `policies` are Markdown, rendered by `renderCardText`
@@ -315,10 +314,10 @@
   out the same.
 - `engine/before.cjs` sets reduced motion, a fixed clock, and a seeded
   `Math.random` before each page loads. `run.mjs`'s local server rewrites
-  lazy `<img loading="lazy">` tags to eager before parsing HTML, and the
-  program page's sticky flyer figure uses `will-change-transform` so Chromium
-  does not rasterize its fractional sticky layer one pixel differently
-  between identical concurrent captures. `engine/ready.cjs` waits for the
+  lazy `<img loading="lazy">` tags to eager before the browser parses the
+  HTML, and gives sticky elements `will-change: transform`, so Chromium does
+  not draw a sticky flyer figure one pixel differently between identical
+  captures; the live pages are unchanged. `engine/ready.cjs` waits for the
   page's load event, for every visible image to be `complete` (`img.decode()`
   alone can reject before an image has loaded, for example when its request
   is replaced), and for fonts, each for at most 10 seconds; its budget uses
@@ -423,8 +422,10 @@
   any other rather than misjudge. It reports through a commit status on the
   pull request's head commit, and its own job passes either way, so a
   structural pull request does not send its author a failed-run email. A
-  pull request it has not judged has no status and cannot be merged until a
-  push, or closing and reopening it, runs the workflow. The list under
+  pull request it has not judged, such as one moved onto `main` from another
+  base branch, has no status and cannot be merged until a push, or closing
+  and reopening it, runs the workflow, which also runs every other check
+  against `main` again. The list under
   "Routine and structural changes" in AGENTS.md and the comment's
   description of routine content must match CODEOWNERS.
 - `scope.yml` and `preview.yml`'s `delete-preview` run on
@@ -436,14 +437,9 @@
   closing and reopening the pull request starts new runs. Because an
   applicable policy exists, GitHub's default block no longer covers other
   workflow files, so a new `pull_request_target` workflow needs the same
-  review as these two. `site.yml` and `scope.yml` also listen for a pull
-  request's `edited` action, guarded on `changes.base`, so retargeting a pull
-  request to `main` runs the checks while a title or body edit does not;
-  the no-op run uses its own concurrency group so it cannot cancel the
-  running build. `find-pr` fails visibly when GitHub's pull request lookup
-  errors instead of treating the empty answer as a closed pull request. The
-  Firebase CLI is cached from main runs into preview and delete-preview; the
-  Playwright browser cache is keyed by the visual-diff lockfile but is scoped
+  review as these two. `find-pr` fails visibly when GitHub's pull request
+  lookup errors instead of treating the empty answer as a closed pull
+  request. The Playwright browser cache is keyed by the visual-diff lockfile but is scoped
   to each pull request's merge ref, so it helps repeated runs of a pull
   request, not a new pull request. Every visual-diff step has a time limit
   and their sum fits inside the job's limit.
@@ -455,12 +451,6 @@
   access token the auth step mints. `delete-preview` fails if Firebase cannot
   list channels or returns malformed JSON; only a clean list with no matching
   channel reports “No preview channel”.
-- The required `build` context is a commit status posted by preview.yml's
-  `build-status` job from the Site workflow_run's success or failure, not the
-  Site build job's check run (renamed `Site build`); a title/body-only edit
-  creates an all-skipped Site run whose conclusion is `skipped`, so it does
-  not overwrite an earlier failed build status while `build-status` still
-  runs from main with only `statuses: write`.
 - `preview.yml` treats the `visual-diff` artifact as untrusted: it publishes
   only static files, drops the report if it is over 50 MB, and reads nothing
   from it except the five whole-number counts in `summary.json`, which must

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { duplicateId } from '../src/lib/content-checks.ts';
+import { duplicateId, frontmatterProblem } from '../src/lib/content-checks.ts';
 import { excerpt } from '../src/lib/text.ts';
 
 test('a repeated, missing, or unparseable id in a YAML content list fails the build', () => {
@@ -18,4 +18,12 @@ test('a team bio excerpt has curly quotes, no Markdown markers, and a word limit
   const text = excerpt(`Test's "straight" quotes and a **bold** word.\n\n- item one\n- item two`, 40);
   assert.equal(text, 'Test’s “straight” quotes and a bold word. item one item two');
   assert.equal(excerpt('one two three four', 2), 'one two…');
+});
+
+test('program front matter must be YAML between --- lines; a YAML mistake names the line', () => {
+  const file = 'src/content/programs/x/index.md';
+  assert.equal(frontmatterProblem(file, '---\nstatus: open\ntitle: X\n---\nBody\n'), undefined);
+  assert.match(frontmatterProblem(file, '+++\nstatus = "open"\n+++\n'), /x\/index\.md: the fields start with "\+\+\+"\. Write them in YAML/);
+  assert.match(frontmatterProblem(file, '---\nstatus: open\nregistration: zeffy: camp\n---\n'), /x\/index\.md line 3: .*must be in quotes/);
+  assert.match(frontmatterProblem(file, '\n\n---\nstatus: open\nregistration: zeffy: camp\n---\n'), /line 5:/);
 });
