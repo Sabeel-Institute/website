@@ -193,7 +193,10 @@ links keep working.
 
 The build of a pull request stops on a program that is not `completed` and
 whose last session was more than 30 days ago, naming it: if it has ended, set
-it to `completed`; if not, its dates are in the wrong year.
+it to `completed`; if not, its dates are in the wrong year. It also stops on a
+`completed` program whose schedule has a session after today: a program that
+ended early has its rule end at its last session (`UNTIL`, or a smaller
+`COUNT`), so its schedule says which sessions were held.
 
 ### Format and place
 
@@ -397,18 +400,17 @@ the home page shows.
 
 The calendar, `/calendar/`, shows every session of each program that has a
 `schedule`: open, ongoing, closed, and coming-soon programs alike, and a
-completed program's sessions before it was completed, dimmed. It shows the
-visitor's month and at least the next three (`CALENDAR_AHEAD` in
-`src/lib/content.ts`), and further when a schedule with an end meets later:
-through the month of its last session. A repeat with no end, and a completed
-program's later dates, do not make it longer. Each session sits on its day
-with its start time, coloured by area, and links to its program's page. The
-areas' colours are raspberry for Women's Learning, sage for Youth & Children,
-and gold for Hikam Foundations. A part that meets on days in a row, such as a
-four-day camp or a weekend trip (`end`), is one bar across those days. On a
-large screen, pointing at a session or focusing it shows its area, status,
-days, time, place, and audience. On smaller screens, a small month, with a
-dot for each area that meets on a day, leads to a list of the month's
+completed program's sessions, dimmed. It shows the visitor's month and at
+least the next three (`CALENDAR_AHEAD` in `src/lib/content.ts`), and further
+when a schedule with an end meets later: through the month of its last
+session. A repeat with no end does not make it longer. Each session sits on
+its day with its start time, coloured by area, and links to its program's
+page. The areas' colours are raspberry for Women's Learning, sage for Youth &
+Children, and gold for Hikam Foundations. A part that meets on days in a row,
+such as a four-day camp or a weekend trip (`end`), is one bar across those
+days. On a large screen, pointing at a session or focusing it shows its area,
+status, days, time, place, and audience. On smaller screens, a small month,
+with a dot for each area that meets on a day, leads to a list of the month's
 sessions, where days in a row are one entry that says when they end. Visitors
 can hide an area's sessions.
 
@@ -426,8 +428,7 @@ venue say (see Format and place).
 The site is built with at least six months, from the month it is built in
 (Houston time), and each visitor's browser picks their own month and those
 after it, and marks today. A build therefore stays right for two months;
-after that, until the site is next built, visitors see fewer months ahead. A
-completed program's sessions are those before the day the site was built.
+after that, until the site is next built, visitors see fewer months ahead.
 
 ### Standard and bespoke pages
 
@@ -693,8 +694,9 @@ and its error says what to change.
    pull request. Text follows the Writing conventions: curly quotes and
    apostrophes, no emoji (build), dates without a leading zero (`Nov 7`).
 7. `image.webp` has nothing touching its edges (see Program images).
-8. `status` fits today: `completed` only after the last session; a program
-   that ended more than 30 days ago is `completed` (build).
+8. `status` fits today: `completed` only after the last session, and a
+   program that ended early has its rule end there; a program that ended
+   more than 30 days ago is `completed` (build).
 9. `npm run build` ends with `0 errors`. Then
    `npm run --silent facts -- <folder>` prints what the program's page
    says: compare it with the flyer line by line, and paste its output,
@@ -708,8 +710,9 @@ and its error says what to change.
 still running, change only `status` to `closed`.
 
 **Retire a program.** After its last session, change `status` to
-`completed` and keep every other field. A gathering that repeats with no end also gets `UNTIL`, its last day,
-in its rule.
+`completed` and keep every other field. A gathering that repeats with no end
+also gets `UNTIL`, its last day, in its rule, and so does one that ended
+before its schedule did.
 
 **Keep a program off the site.** Add `draft: true`; remove it to publish the
 program. Everything else about it stays as it is. If a redirect in

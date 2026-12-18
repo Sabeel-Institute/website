@@ -344,29 +344,38 @@ export function assertProgramText(programs: Program[]): void {
 const ENDED_DAYS = 30;
 
 /**
- * A program that is not completed has sessions within the last
- * `ENDED_DAYS` days or later: one that ended earlier has dates in the wrong
- * year, or needs `status: completed`. Pull request and local builds check
- * it; the live site's build sets CHECK_PROGRAM_DATES=false, so a merged
- * change deploys whatever the date (see `.github/workflows/site.yml`).
+ * A program's status fits its dates. One that is not completed has sessions
+ * within the last `ENDED_DAYS` days or later: one that ended earlier has
+ * dates in the wrong year, or needs `status: completed`. A completed one has
+ * none after today, so its schedule is the record of the sessions held (the
+ * calendar shows them all). Pull request and local builds check it; the
+ * live site's build sets CHECK_PROGRAM_DATES=false, so a merged change
+ * deploys whatever the date (see `.github/workflows/site.yml`).
  */
 export function assertProgramDates(programs: Program[], now = new Date()): void {
   if (process.env.CHECK_PROGRAM_DATES === 'false') return;
   // Today in Houston, held as UTC midnight like the schedule's days.
   const today = new Date(`${now.toLocaleDateString('en-CA', { timeZone: 'America/Chicago' })}T00:00:00Z`);
-  const ended = programs.flatMap((p) => {
-    const last = p.data.status !== 'completed' && p.data.schedule ? lastDay(p.data.schedule) : undefined;
-    return last && (+today - +last) / 86_400_000 > ENDED_DAYS ? [{ p, last }] : [];
+  const when = new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeZone: 'UTC' });
+  const problems = programs.flatMap((p) => {
+    const last = p.data.schedule && lastDay(p.data.schedule);
+    if (!last) return [];
+    if (p.data.status === 'completed') {
+      return last > today
+        ? [
+            `Program "${p.id}" is completed, but its schedule has sessions until ${when.format(last)}, after today. ` +
+              'If it ended early, end its rule at its last session (UNTIL, or a smaller COUNT); if not, it is not completed yet (see Status in AGENTS.md).',
+          ]
+        : [];
+    }
+    return (+today - +last) / 86_400_000 > ENDED_DAYS
+      ? [
+          `Program "${p.id}" is ${p.data.status}, but its last session was ${when.format(last)}, more than ${ENDED_DAYS} days ago. ` +
+            'If it has ended, set its status to completed; if not, check the year of its dates (see Status in AGENTS.md).',
+        ]
+      : [];
   });
-  if (ended.length) {
-    const when = new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeZone: 'UTC' });
-    throw new Error(
-      ended
-        .map(({ p, last }) => `Program "${p.id}" is ${p.data.status}, but its last session was ${when.format(last)}, more than ${ENDED_DAYS} days ago.`)
-        .join('\n') +
-        '\nIf a program has ended, set its status to completed; if not, check the year of its dates (see Status in AGENTS.md).',
-    );
-  }
+  if (problems.length) throw new Error(problems.join('\n'));
 }
 
 /* ---------- Calendar ---------- */
@@ -392,23 +401,20 @@ const CALENDAR_SPARE = 2;
 
 /**
  * The calendar, from this month in Houston: its months, each as its first
- * day, through the last day a schedule with an end meets (in a program that
- * is not completed), and at least
+ * day, through the last day a schedule with an end meets, and at least
  * `CALENDAR_AHEAD + CALENDAR_SPARE` months after this one; that last day
  * (`ends`), from which visitors' browsers pick how far to show; and the runs
- * of sessions in those months, in order of first day and time. Completed
- * programs give their sessions before the day it is built, the days they
- * were held. Programs with only `date` have none.
+ * of sessions in those months, in order of first day and time. A completed
+ * program's are the sessions it held (`assertProgramDates`). Programs with
+ * only `date` have none.
  */
 export async function getCalendar(): Promise<{ months: Date[]; ends?: Date; runs: Run[] }> {
-  const [year, month, day] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' })
+  const [year, month] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' })
     .format(new Date())
     .split('-')
     .map(Number);
-  const built = new Date(Date.UTC(year!, month! - 1, day!));
   const programs = await withStatus(['open', 'ongoing', 'closed', 'upcoming', 'completed']);
-  // A completed program's later dates are not shown, so they do not lengthen the calendar.
-  const parts = programs.flatMap((program) => (program.data.status === 'completed' ? [] : (program.data.schedule ?? [])));
+  const parts = programs.flatMap((program) => program.data.schedule ?? []);
   const ends = parts.reduce<Date | undefined>((last, part) => {
     const end = lastDay([part]);
     return end && (!last || end > last) ? end : last;
@@ -422,9 +428,7 @@ export async function getCalendar(): Promise<{ months: Date[]; ends?: Date; runs
   const sessions: Session[] = programs.flatMap((program) =>
     (program.data.schedule ?? []).flatMap((part, index) => {
       const place = attendance(part.format, part.venue && venues.get(part.venue.id)!.name);
-      return meetings(part, from, to)
-        .filter((m) => program.data.status !== 'completed' || m.day < built)
-        .map((m) => ({ ...m, program, part: index, label: part.label, place }));
+      return meetings(part, from, to).map((m) => ({ ...m, program, part: index, label: part.label, place }));
     }),
   );
   sessions.sort(
