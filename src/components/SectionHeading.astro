@@ -1,5 +1,8 @@
 ---
-/** Eyebrow, serif heading, and gold divider; optional aside text on the right. */
+/**
+ * Eyebrow, serif heading, and gold divider; optional aside text on the right,
+ * or a `link` slot: one link at the right end on wide screens.
+ */
 import Divider from './Divider.astro';
 
 interface Props {
@@ -12,11 +15,12 @@ interface Props {
 }
 const { eyebrow, title, id, align = 'start', level: Tag = 'h2', class: className = '' } = Astro.props;
 const hasAside = Astro.slots.has('default');
+const hasLink = Astro.slots.has('link');
 ---
 
 <div
   class:list={[
-    align === 'center' ? 'text-center' : hasAside && 'grid gap-4 md:grid-cols-2 md:items-end md:gap-12',
+    align === 'center' ? 'text-center' : (hasAside || hasLink) && 'grid gap-4 md:grid-cols-2 md:items-end md:gap-12',
     className,
   ]}
 >
@@ -26,4 +30,5 @@ const hasAside = Astro.slots.has('default');
     <Divider align={align} class="mt-4" />
   </div>
   {hasAside && <div class="max-w-[36rem] leading-[1.8] text-ink-soft md:pb-1"><slot /></div>}
+  {hasLink && <div class="md:justify-self-end md:pb-1"><slot name="link" /></div>}
 </div>
