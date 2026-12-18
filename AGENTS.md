@@ -428,7 +428,8 @@ venue say (see Format and place).
 The site is built with at least six months, from the month it is built in
 (Houston time), and each visitor's browser picks their own month and those
 after it, and marks today. A build therefore stays right for two months;
-after that, until the site is next built, visitors see fewer months ahead.
+after that, until the site is next built, visitors see fewer months ahead,
+and once every month built has passed, the last of them, its days all past.
 
 ### Standard and bespoke pages
 

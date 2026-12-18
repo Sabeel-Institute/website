@@ -447,10 +447,20 @@ function details(run: Run) {
         update();
       };
       panel.querySelector('[data-cal-earlier]')!.addEventListener('click', unfold);
-      // A day in the small month leads to its sessions, unfolding them if they have ended.
+      // A day in the small month leads to the first day of the list with a
+      // session shown on it (a run lists its days under its first), unfolding
+      // the list if that day has ended.
       for (const link of panel.querySelectorAll<HTMLAnchorElement>('a[href^="#day-"]')) {
-        link.addEventListener('click', () => {
-          if (document.getElementById(link.hash.slice(1))!.hidden) unfold();
+        link.addEventListener('click', (e) => {
+          const day = link.dataset.day!;
+          const run = [...panel.querySelectorAll<HTMLElement>('[data-run]')].find(
+            (r) => !r.hidden && r.closest<HTMLElement>('[data-list-day]')!.dataset.day! <= day && r.dataset.until! >= day,
+          );
+          if (!run) return;
+          e.preventDefault();
+          const target = run.closest<HTMLElement>('[data-list-day]')!;
+          if (target.hidden) unfold();
+          target.scrollIntoView();
         });
       }
     }
