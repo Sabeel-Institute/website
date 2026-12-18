@@ -187,6 +187,38 @@
   the list item.
   The small month on smaller screens is `aria-hidden`, its links out of the
   tab order: the list under it holds the same sessions.
+- `getCalendarFeed` (`src/lib/content.ts`) and `calendarFeed`
+  (`src/lib/feed.ts`) write the calendar feed, `/calendar.ics`
+  (`src/pages/calendar.ics.ts`). Each schedule part is one event, its rule
+  the RRULE and its skips EXDATEs, so a rule with no end goes on in
+  subscribers' calendars between builds; an event per session would stop at
+  the last day built. Times are Central wall-clock times with
+  `TZID=America/Chicago` and a VTIMEZONE of the rules in force since 2007,
+  before every date in the feed. iCalendar wants UNTIL in UTC when the start
+  has a time zone, so `feedRule` (`src/lib/schedule.ts`) writes it as COUNT,
+  counting skipped days, as RRULE does before EXDATE. A time with no end
+  gives no DTEND (the event ends when it starts), an end earlier than the
+  start is on the next day, an `end` part is one event to its end time on
+  its last day or to the end of that day, and a part without a time is whole
+  days. UIDs are `<folder>-<part number>@oursabeel.com`, so reordering parts
+  makes an app remove one event and add another. Lines are folded at 75
+  bytes, never inside a character. The feed leaves out the status and
+  anything else that changes by date, because subscribers keep it until the
+  next build. REFRESH-INTERVAL and X-PUBLISHED-TTL ask for an hourly fetch,
+  which Apple and Outlook may follow and Google ignores, fetching about once
+  a day; `firebase.json` serves the file with `Cache-Control: no-cache`, so
+  a fetch after a deploy gets the new one (Firebase otherwise lets clients
+  keep a file an hour). `test/feed.test.mjs` parses it with ical.js and
+  compares its occurrences with `meetings`. The sitemap lists pages only, so
+  not the feed. `CalendarSubscribe` links Apple Calendar by `webcal://`,
+  which without JavaScript is the button itself; Google Calendar by
+  `calendar.google.com/calendar/render?cid=<webcal address>`; and
+  Outlook.com by
+  `outlook.live.com/calendar/0/addfromweb?url=<address>&name=<name>`.
+  Neither company documents its link, which subscription buttons widely use.
+  Google's Android app cannot subscribe, so the dialog says to add it on a
+  computer. Where a browser refuses the clipboard, Copy link shows the link
+  in a field, selected, to copy by hand.
 - `src/assets/images/logo.png` is `sabeel-logo.png` from the brand
   repository (`skills/sabeel-brand/logo/`), scaled to 1600 px wide.
   `public/icon-*.png` are its `sabeel-icon.png` design: the calligraphy

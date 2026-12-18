@@ -432,6 +432,15 @@
         ]
       },
       {
+        "source": "/calendar.ics",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
         "source": "/_visual-diff/**",
         "headers": [
           {

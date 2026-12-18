@@ -587,6 +587,19 @@ export function monthWeeks(first: Date): (Date | undefined)[][] {
 }
 
 /**
+ * A part's repeat rule for the calendar feed. A rule's UNTIL is a date, and
+ * iCalendar wants it in UTC when the start has a time zone, so it becomes
+ * COUNT, the number of days the rule gives (skips included, as iCalendar
+ * counts them).
+ */
+export function feedRule(part: SchedulePart): string {
+  const rule = part.repeat!;
+  if (!rule.includes('UNTIL=')) return rule;
+  const count = ruleDays(part, part.start).length;
+  return rule.replace(/UNTIL=\d{8}/, `COUNT=${count}`);
+}
+
+/**
  * The days a part meets on from `from` to `to`, both included: its sessions,
  * or each day of a multi-day event. An endless rule is followed up to `to`.
  */

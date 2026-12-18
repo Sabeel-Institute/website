@@ -3,6 +3,7 @@ import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
 import { satteri } from '@astrojs/markdown-satteri';
 import { readFileSync } from 'node:fs';
 import { site, type AreaId } from '../site.config';
+import { calendarFeed, type FeedEvent } from './feed';
 import { attendance, calendarMonths, describeSchedule, lastDay, meetings, type Meeting, type ScheduleText } from './schedule';
 import { duplicateId } from './content-checks';
 import { EMOJI } from './text';
@@ -340,6 +341,9 @@ export function assertProgramText(programs: Program[]): void {
   }
 }
 
+/** Today in Houston, held as UTC midnight like the schedule's days. */
+const houstonToday = (now: Date) => new Date(`${now.toLocaleDateString('en-CA', { timeZone: 'America/Chicago' })}T00:00:00Z`);
+
 /** Days after its last session that a program can still be listed as current. */
 const ENDED_DAYS = 30;
 
@@ -354,8 +358,7 @@ const ENDED_DAYS = 30;
  */
 export function assertProgramDates(programs: Program[], now = new Date()): void {
   if (process.env.CHECK_PROGRAM_DATES === 'false') return;
-  // Today in Houston, held as UTC midnight like the schedule's days.
-  const today = new Date(`${now.toLocaleDateString('en-CA', { timeZone: 'America/Chicago' })}T00:00:00Z`);
+  const today = houstonToday(now);
   const when = new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeZone: 'UTC' });
   const problems = programs.flatMap((p) => {
     const last = p.data.schedule && lastDay(p.data.schedule);
@@ -394,6 +397,8 @@ export type Session = Meeting & {
 /** A part's sessions on days in a row, in order: one bar or list entry on the calendar. */
 export type Run = Session[];
 
+const ALL_STATUSES = ['open', 'ongoing', 'closed', 'upcoming', 'completed'] as const;
+
 /** Months the calendar shows at least after the visitor's own (see Calendar in AGENTS.md). */
 export const CALENDAR_AHEAD = 3;
 /** Months built beyond those, so a build stays right for that many months after it is made. */
@@ -409,17 +414,14 @@ const CALENDAR_SPARE = 2;
  * only `date` have none.
  */
 export async function getCalendar(): Promise<{ months: Date[]; ends?: Date; runs: Run[] }> {
-  const [year, month] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' })
-    .format(new Date())
-    .split('-')
-    .map(Number);
-  const programs = await withStatus(['open', 'ongoing', 'closed', 'upcoming', 'completed']);
+  const today = houstonToday(new Date());
+  const programs = await withStatus(ALL_STATUSES);
   const parts = programs.flatMap((program) => program.data.schedule ?? []);
   const ends = parts.reduce<Date | undefined>((last, part) => {
     const end = lastDay([part]);
     return end && (!last || end > last) ? end : last;
   }, undefined);
-  const months = calendarMonths(new Date(Date.UTC(year!, month! - 1, 1)), CALENDAR_AHEAD + CALENDAR_SPARE, ends);
+  const months = calendarMonths(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1)), CALENDAR_AHEAD + CALENDAR_SPARE, ends);
   const from = months[0]!;
   const last = months.at(-1)!;
   const to = new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth() + 1, 0));
@@ -446,6 +448,45 @@ export async function getCalendar(): Promise<{ months: Date[]; ends?: Date; runs
     }
   }
   return { months, ends, runs };
+}
+
+/** Days after its last session that a completed program stays in the calendar feed. */
+const FEED_KEEPS_DAYS = 365;
+
+/**
+ * The calendar feed (`calendarFeed`): one event for each schedule part of
+ * every program that is not completed, and of a completed one until
+ * `FEED_KEEPS_DAYS` after its last session. An event has the program's
+ * title, with the part's label; where it meets, with the address; the
+ * summary; and the program's page. Nothing in it changes by date, such as
+ * the status, because subscribers' apps keep it until the site is next
+ * built.
+ */
+export async function getCalendarFeed(origin: URL, now = new Date()): Promise<string> {
+  const today = houstonToday(now);
+  const programs = (await withStatus(ALL_STATUSES))
+    .filter(
+      ({ data: { schedule, status } }) =>
+        schedule && (status !== 'completed' || (+today - +lastDay(schedule)!) / 86_400_000 <= FEED_KEEPS_DAYS),
+    )
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const venues = await venueIndex();
+  const events: FeedEvent[] = programs.flatMap((program) =>
+    program.data.schedule!.map((part, index) => {
+      const url = new URL(programHref(program), origin).href;
+      const venue = part.venue && venues.get(part.venue.id)!;
+      const place = venue && [venue.name, venue.site.address].filter(Boolean).join(', ');
+      return {
+        uid: `${program.id}-${index + 1}@${origin.hostname}`,
+        title: [program.data.title, part.label].filter(Boolean).join(' · '),
+        part,
+        location: attendance(part.format, place),
+        description: [program.data.summary, url].filter(Boolean).join('\n\n'),
+        url,
+      };
+    }),
+  );
+  return calendarFeed(site.name, events, now);
 }
 
 /* ---------- Gallery ---------- */

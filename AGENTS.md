@@ -111,6 +111,7 @@ flowchart LR
 | `src/site.config.ts` | Contact email, social and form links, program areas, navigation |
 | `src/lib/content.ts` | Collection queries and shared helpers (use these; do not re-query ad hoc) |
 | `src/lib/video.ts` | Reads a video's length while the site builds (for `Video`) |
+| `src/lib/feed.ts` | Writes the calendar feed, `/calendar.ics` (see Calendar) |
 | `src/pages/` | Routes. `[slug].astro` files render one page per content entry |
 | `src/components/` | Shared layout pieces (catalogue below) |
 | `src/layouts/BaseLayout.astro` | `<head>`, header, footer, interest-list dialog |
@@ -182,7 +183,7 @@ stateDiagram-v2
 | `ongoing` | A series has begun and people can still join | Ongoing series | Same places, after open programs | The same as `open` |
 | `closed` | Registration has closed; the program is still running | Registration closed | “Registration closed” on Programs and its area page; Home when there is room (see Home page); the calendar | Join the Interest List |
 | `upcoming` | Announced; registration is not open yet | Coming soon | “Coming soon” on Programs and its area page; Home only with `home: always`; the calendar | Join the Interest List |
-| `completed` | The program has ended | Program completed | Past Programs; the calendar, dimmed, for its sessions this month (see Calendar) | Join the Interest List; kept as a record |
+| `completed` | The program has ended | Program completed | Past Programs; the calendar, dimmed, for its sessions this month, and the calendar feed for a year (see Calendar) | Join the Interest List; kept as a record |
 
 Current programs (open and ongoing) are listed open before ongoing, latest
 start date first. When registration closes before a program ends, change only
@@ -418,6 +419,18 @@ Three links lead to it: See the Calendar beside Explore Programs at the top
 of the home page, a button whose small calendar page shows today's date; the
 last item in the Programs menu; and the link beside Current programs on
 Programs. The last two have a calendar icon.
+
+Visitors subscribe to it with Subscribe to the Calendar at the top of its
+page, the only control on the site that adds sessions to a calendar app. Its
+dialog adds the calendar feed, `/calendar.ics`, to Apple Calendar, Google
+Calendar, or Outlook from a link, or copies the link for any other app. The
+feed has every session of each program that is not completed, and of a
+completed one until a year after its last session (`FEED_KEEPS_DAYS` in
+`src/lib/content.ts`): its title and label, time, place with the address,
+summary, and a link to its page; not its status, which changes by date.
+Calendar apps fetch the feed again by themselves, Google about once a day, so
+a change reaches subscribers within a day of its merge, and a repeat with no
+end goes on in their calendars between builds.
 
 It needs no edit of its own: a program appears, moves, or leaves as its
 `schedule` and `status` change, and a skipped date (`skip`) is not shown. A
@@ -969,10 +982,10 @@ asks only for the amount and how often to give.
 
 Routes: `/`, `/about/`, `/programs/`, `/programs/<slug>/`,
 `/programs/womens-learning/`, `/programs/youth-children/`,
-`/hikam-foundations/`, `/calendar/`, `/past-programs/`, `/teachers-and-team/`,
-`/teachers-and-team/<slug>/`, `/support/`, `/contact/`, `/financial-aid/`, the
-404 page, and the unlisted staff guide, `/course-guide-yild5ztlpf/` (see Staff
-guide).
+`/hikam-foundations/`, `/calendar/` and its feed `/calendar.ics`,
+`/past-programs/`, `/teachers-and-team/`, `/teachers-and-team/<slug>/`,
+`/support/`, `/contact/`, `/financial-aid/`, the 404 page, and the unlisted
+staff guide, `/course-guide-yild5ztlpf/` (see Staff guide).
 
 | Component | Use for |
 |---|---|
@@ -990,6 +1003,7 @@ guide).
 | `AreaPage` | A whole program-area page: Women’s Learning |
 | `AreaPrograms` | An area's programs that are not over: open and ongoing ones by format, then Coming soon and Registration closed |
 | `EventCalendar` | The calendar of sessions, a month at a time (see Calendar) |
+| `CalendarSubscribe` | Subscribe to the Calendar on the calendar page, and its dialog of ways to add the calendar feed to a calendar app (see Calendar) |
 | `TeamCard` | A person |
 | `Photo` | A photo slot (`slot=`) or a specific image (`image=`), with the pattern fallback (never for people; see Photos) |
 | `Collage` | Three photo slots side by side, the same size, with captions |
@@ -1004,13 +1018,13 @@ guide).
 Queries and helpers in `src/lib/content.ts`: `getCurrentPrograms(area?)`,
 `getUpcomingPrograms(area?)`, `getClosedPrograms(area?)`,
 `getCompletedPrograms(area?)`, `getHomePrograms()` (see Home page),
-`getCalendar()` (see Calendar), `programHref`, `statusLabel` (a program's
-status as cards and pages show it), `STATUS_LABEL`, `programSchedule` (the
-schedule as cards and pages word it), `programLocation`, `firstDay`,
-`programYear`, `asLines`, `resolveInstructors`, `getGalleryPhotos`,
-`getTeamGroup`, `displayName`, `teamHasPage`, `excerpt`.
+`getCalendar()` and `getCalendarFeed()` (see Calendar), `programHref`,
+`statusLabel` (a program's status as cards and pages show it), `STATUS_LABEL`,
+`programSchedule` (the schedule as cards and pages word it),
+`programLocation`, `firstDay`, `programYear`, `asLines`, `resolveInstructors`,
+`getGalleryPhotos`, `getTeamGroup`, `displayName`, `teamHasPage`, `excerpt`.
 `src/lib/schedule.ts` reads and words schedules, and lists the days a part
-meets for the calendar.
+meets for the calendar; `src/lib/feed.ts` writes them as the calendar feed.
 
 **A new page** is a file in `src/pages/` wrapped in `BaseLayout`, opening with
 `PageHero`, with sections that open with `SectionHeading`, and ending with a

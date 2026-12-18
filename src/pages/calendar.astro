@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHero from '../components/PageHero.astro';
 import EventCalendar from '../components/EventCalendar.astro';
+import CalendarSubscribe from '../components/CalendarSubscribe.astro';
 import CtaBand from '../components/CtaBand.astro';
 import { getCalendar } from '../lib/content';
 
@@ -12,7 +13,9 @@ const { months, ends, runs } = await getCalendar();
   title="Calendar"
   description="Every session of Sabeel Institute’s classes, gatherings, and programs, month by month."
 >
-  <PageHero eyebrow="Calendar" title="What’s on at Sabeel." />
+  <PageHero eyebrow="Calendar" title="What’s on at Sabeel.">
+    <CalendarSubscribe slot="actions" />
+  </PageHero>
 
   <section class="py-14 md:py-16">
     <div class="container-page">
