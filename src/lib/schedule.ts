@@ -379,6 +379,8 @@ const NTH: Record<string, string> = { '1': 'first', '2': 'second', '3': 'third',
 const longFormat = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const longDate = (d: Date) => longFormat.format(d);
 const md = (d: Date) => `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+/** A day as the calendar words it in short: "Thu, Dec 24", "Mon, Sept 14". */
+export const shortDay = (d: Date) => `${DAYS_SHORT[d.getUTCDay()]}, ${md(d)}`;
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const and = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} & ${xs.at(-1)}`);
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;

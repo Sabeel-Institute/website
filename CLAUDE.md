@@ -162,12 +162,18 @@
   built. The visual comparison's fixed clock (2026-01-01, in
   `engine/before.cjs`) is before every month built, so its screenshots show
   the build's month with no day marked.
-- A session's details on the large calendar are a `role="tooltip"` the link
+- The large calendar is a grid per week. Day numbers fill its first row;
+  each run (a part's sessions on days in a row, matched by program and part
+  index) is a bar placed by `col-start` and `col-span`, and
+  `grid-flow-row-dense` puts each in the first row where its days are free.
+  The cells behind are a separate `aria-hidden` grid, so a bar's link says
+  its days in hidden text. A run's details are a `role="tooltip"` the link
   names with `aria-describedby`, shown on hover or focus by CSS; Escape hides
   it until the pointer or focus leaves (WCAG 1.4.13). Which side it opens on
-  comes from the day's column and row. Nothing around it may set `opacity`,
-  `transform`, or `z-index`, which would make a stacking context and put it
-  under the next day's cell, so past days dim the link, not the list item.
+  comes from the bar's columns and the week's row. Nothing around it may set
+  `opacity`, `transform`, or `z-index`, which would make a stacking context
+  and put it under the next week's bars, so an ended run dims its link, not
+  the list item.
   The small month on smaller screens is `aria-hidden`, its links out of the
   tab order: the list under it holds the same sessions.
 - `src/assets/images/logo.png` is `sabeel-logo.png` from the brand

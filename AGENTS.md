@@ -399,17 +399,18 @@ The calendar, `/calendar/` (last in the Programs menu), shows the visitor's
 month and the next, with every session of each program that has a
 `schedule` and is not completed: open, ongoing, closed, and coming-soon
 programs alike. Each session sits on its day with its start time, coloured
-by area, and links to its program's page; on a large screen, pointing at it
-or focusing it shows its area, status, date, time, place, and audience. On
-smaller screens, a small month leads to a list of the month's sessions.
-Visitors can hide an area's sessions.
+by area, and links to its program's page. A part that meets on days in a
+row, such as a four-day camp or a weekend trip (`end`), is one bar across
+those days. On a large screen, pointing at a session or focusing it shows
+its area, status, days, time, place, and audience. On smaller screens, a
+small month leads to a list of the month's sessions, where days in a row are
+one entry that says when they end. Visitors can hide an area's sessions.
 
 It needs no edit of its own: a program appears, moves, or leaves as its
 `schedule` and `status` change, and a skipped date (`skip`) is not shown. A
 program with only `date` has no sessions to show. A part's `label` appears
 with its time, and its place is how and where it meets, as its format and
-venue say (see Format and place). A multi-day event (`end`) shows on each of
-its days.
+venue say (see Format and place).
 
 The site is built with three months, from the month it is built in (Houston
 time), and the visitor's browser picks their month and the next from them

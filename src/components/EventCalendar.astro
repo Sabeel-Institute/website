@@ -1,15 +1,17 @@
 ---
 /**
- * A month calendar of program sessions (see Calendar in AGENTS.md). On a
- * large screen each day lists its sessions, and pointing at or focusing one
- * shows its details; on smaller screens a small month links each day to a
- * list of the month's sessions. Every session links to its program's page.
- * The script shows the visitor's month and the next, marks today and the
- * days before it, and filters by program area.
+ * A month calendar of program sessions (see Calendar in AGENTS.md). A part
+ * that meets on days in a row is one run: a bar across those days on a large
+ * screen, one entry in the list on smaller screens. On a large screen,
+ * pointing at or focusing a run shows its details; smaller screens show a
+ * small month whose days lead to the list. Every run links to its program's
+ * page. The script shows the visitor's month and the next, marks today and
+ * what has ended, and filters by program area.
  */
 import Icon from './Icon.astro';
 import { areas, type AreaId } from '../site.config';
 import { asLines, programHref, statusLabel, type Session } from '../lib/content';
+import { shortDay } from '../lib/schedule';
 
 interface Props {
   /** First day of each month, in order (`getCalendar`). */
@@ -19,60 +21,108 @@ interface Props {
 
 const { months, sessions } = Astro.props;
 
-/** Each area's colour: a session's bar and tint, and its dot. Decoration only; the area is also in words. */
+/** Each area's colour: a run's bar and tint, and its dot. Decoration only; the area is also in words. */
 const TONE: Record<AreaId, { chip: string; dot: string }> = {
   'womens-learning': { chip: 'border-l-raspberry bg-raspberry/[0.07] hover:bg-raspberry/[0.13]', dot: 'bg-raspberry' },
   'youth-children': { chip: 'border-l-sage bg-sage/25 hover:bg-sage/40', dot: 'bg-sage' },
   'hikam-foundations': { chip: 'border-l-gold bg-gold/15 hover:bg-gold/25', dot: 'bg-gold' },
 };
+/** Grid columns by weekday and spans by days, as whole class names for Tailwind. */
+const COL_START = ['col-start-1', 'col-start-2', 'col-start-3', 'col-start-4', 'col-start-5', 'col-start-6', 'col-start-7'];
+const COL_SPAN = ['col-span-1', 'col-span-2', 'col-span-3', 'col-span-4', 'col-span-5', 'col-span-6', 'col-span-7'];
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const DAY_MS = 86_400_000;
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const monthTitle = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const longDay = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
-const count = (n: number) => `${n} ${n === 1 ? 'session' : 'sessions'}`;
 
+/** A part's sessions on days in a row, in order. */
+type Run = Session[];
+const runs: Run[] = [];
+const latest = new Map<string, Run>();
+for (const s of sessions) {
+  const key = `${s.program.id}/${s.part}`;
+  const run = latest.get(key);
+  if (run && +s.day - +run.at(-1)!.day === DAY_MS) run.push(s);
+  else {
+    runs.push([s]);
+    latest.set(key, runs.at(-1)!);
+  }
+}
+
+/** Sessions by day, for the small month's dots. */
 const byDay = new Map<string, Session[]>();
 for (const s of sessions) byDay.set(iso(s.day), [...(byDay.get(iso(s.day)) ?? []), s]);
 /** Areas with sessions; the filter appears when there is more than one. */
 const shownAreas = (Object.keys(areas) as AreaId[]).filter((a) => sessions.some((s) => s.program.data.area === a));
 
+/**
+ * The bars in one week: each run's days in it, from the weekday it starts on
+ * for as many days, and whether the run goes on from the week before or into
+ * the next. The grid stacks each bar in the first row where its days are free.
+ */
+function bars(week: (Date | undefined)[]) {
+  const days = week.filter((d): d is Date => Boolean(d));
+  return runs.flatMap((run) => {
+    const shown = run.filter((s) => s.day >= days[0]! && s.day <= days.at(-1)!);
+    if (!shown.length) return [];
+    const first = shown[0]!;
+    return [
+      {
+        run,
+        first,
+        last: shown.at(-1)!,
+        start: first.day.getUTCDay(),
+        span: shown.length,
+        before: run[0] !== first,
+        after: run.at(-1) !== shown.at(-1),
+      },
+    ];
+  });
+}
+
 const calendar = months.map((first) => {
-  const key = iso(first).slice(0, 7);
-  const length = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  const end = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0));
   const lead = first.getUTCDay();
   /** The month's weeks, Sunday first; days of other months are empty. */
-  const cells = Array.from({ length: Math.ceil((lead + length) / 7) * 7 }, (_, i) => {
-    const n = i - lead;
-    return n >= 0 && n < length ? new Date(+first + n * DAY_MS) : undefined;
+  const cells = Array.from({ length: Math.ceil((lead + end.getUTCDate()) / 7) * 7 }, (_, i) => {
+    const d = new Date(+first + (i - lead) * DAY_MS);
+    return d >= first && d <= end ? d : undefined;
   });
   const weeks = Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
-  const days = cells.flatMap((d) => (d && byDay.has(iso(d)) ? [d] : []));
-  return { key, title: monthTitle.format(first), weeks, days, total: days.reduce((n, d) => n + byDay.get(iso(d))!.length, 0) };
+  /** The list: each run, with its days in this month, under the first of them. */
+  const list = new Map<string, { run: Run; shown: Run }[]>();
+  /** Which day of the list each day's sessions are under. */
+  const listedOn = new Map<string, string>();
+  for (const run of runs) {
+    const shown = run.filter((s) => s.day >= first && s.day <= end);
+    if (!shown.length) continue;
+    const on = iso(shown[0]!.day);
+    list.set(on, [...(list.get(on) ?? []), { run, shown }]);
+    for (const s of shown) if (!listedOn.has(iso(s.day))) listedOn.set(iso(s.day), on);
+  }
+  return { key: iso(first).slice(0, 7), title: monthTitle.format(first), weeks, list: [...list], listedOn };
 });
 
-/** What a session's details say, in order. */
-function details(s: Session) {
+/** What a run's details say, in order. */
+function details(run: Run) {
+  const s = run[0]!;
   const d = s.program.data;
+  const days = run.length === 1 ? longDay.format(s.day) : `${shortDay(s.day)} – ${shortDay(run.at(-1)!.day)}`;
   return [
-    { icon: 'calendar', text: longDay.format(s.day) },
+    { icon: 'calendar', text: days },
     { icon: 'clock', text: [s.label, s.time].filter(Boolean).join(' · ') },
-    { icon: d.format === 'Online' ? 'laptop' : 'map-pin', text: s.place ?? d.format },
+    { icon: s.place === 'Online' ? 'laptop' : 'map-pin', text: s.place },
     { icon: 'users', text: asLines(d.audience).join(' · ') },
   ].filter((x): x is { icon: 'calendar' | 'clock' | 'laptop' | 'map-pin' | 'users'; text: string } => Boolean(x.text));
 }
 ---
 
 <div data-calendar class="rounded-card border border-gold/60 border-t-4 border-t-gold bg-surface p-4 shadow-card sm:p-6 lg:p-8">
-  <div class="flex items-start justify-between gap-4">
-    <div>
-      <h2 data-cal-title class="display-md sm:text-[2.35rem]">{calendar[0]!.title}</h2>
-      <p class="mt-1 text-[15px] text-ink-soft">
-        <span data-cal-count>{count(calendar[0]!.total)}</span> · Times are Central (CT)
-      </p>
-    </div>
-    <div data-cal-nav hidden class="flex shrink-0 gap-2 pt-1 sm:pt-2">
+  <div class="flex items-center justify-between gap-4">
+    <h2 data-cal-title class="display-md sm:text-[2.35rem]">{calendar[0]!.title}</h2>
+    <div data-cal-nav hidden class="flex shrink-0 gap-2">
       {
         [
           { dir: 'prev', icon: 'chevron-left', label: 'Previous month' },
@@ -89,23 +139,19 @@ function details(s: Session) {
       }
     </div>
   </div>
+  <p class="mt-1 text-[15px] text-ink-soft">Times are Central (CT)</p>
 
   {
     shownAreas.length > 1 && (
-      <div data-cal-filter hidden role="group" aria-label="Program areas to show" class="mt-5 flex flex-wrap gap-2">
+      <div data-cal-filter hidden role="group" aria-label="Program areas to show" class="mt-5 flex flex-wrap gap-1.5 sm:gap-2">
         {shownAreas.map((a) => (
           <button
             type="button"
             aria-pressed="true"
             data-cal-area={a}
-            class="group/area inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-canvas px-3.5 text-sm text-ink-soft sm:gap-2.5 sm:px-4 sm:text-[15px] transition-colors hover:border-gold aria-pressed:border-gold/60 aria-pressed:bg-surface aria-pressed:text-ink"
+            class="group/area inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-canvas px-2.5 text-[13px] text-ink-soft transition-colors hover:border-gold aria-pressed:border-gold/60 aria-pressed:bg-surface aria-pressed:text-ink sm:gap-2.5 sm:px-4 sm:text-[15px]"
           >
-            <span
-              class:list={[
-                'size-2.5 rounded-full transition-opacity group-aria-[pressed=false]/area:opacity-30',
-                TONE[a].dot,
-              ]}
-            />
+            <span class:list={['size-2.5 rounded-full transition-opacity group-aria-[pressed=false]/area:opacity-30', TONE[a].dot]} />
             {areas[a].label}
           </button>
         ))}
@@ -116,91 +162,109 @@ function details(s: Session) {
   {
     calendar.map((m, mi) => (
       <div data-cal-month={m.key} data-title={m.title} hidden={mi !== 0} class="mt-6">
-        {/* Large screens: the month with each day's sessions. */}
-        <table class="hidden w-full table-fixed border-collapse lg:table">
-          <caption class="sr-only">{m.title}</caption>
-          <thead>
-            <tr>
-              {WEEKDAYS.map((w) => (
-                <th scope="col" class="px-2.5 pb-3 text-left font-label text-[13px] font-bold tracking-[0.08em] text-gold-text uppercase">
-                  <abbr title={w} class="no-underline">
-                    {w.slice(0, 3)}
-                  </abbr>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {m.weeks.map((week, row) => (
-              <tr>
-                {week.map((day, col) =>
-                  day ? (
-                    <td data-day={iso(day)} class="group/day h-32 border border-border p-1.5 align-top data-today:bg-raspberry/[0.04] xl:p-2">
-                      <time
-                        datetime={iso(day)}
-                        class="ml-0.5 grid size-7 place-items-center rounded-full font-label text-sm font-semibold text-ink group-data-past/day:text-muted group-data-today/day:bg-raspberry group-data-today/day:text-on-raspberry"
-                      >
-                        {day.getUTCDate()}
-                      </time>
-                      {byDay.has(iso(day)) && (
-                        <ul class="mt-1 space-y-1">
-                          {byDay.get(iso(day))!.map((s, i) => {
-                            const id = `cal-${iso(day)}-${i}`;
-                            const d = s.program.data;
-                            return (
-                              <li data-area={d.area} data-tip class="group/ev relative">
-                                <a
-                                  href={programHref(s.program)}
-                                  aria-describedby={id}
-                                  class:list={[
-                                    'block rounded-md border-l-[3px] px-2 py-1.5 transition-colors group-data-past/day:opacity-55',
-                                    TONE[d.area].chip,
-                                  ]}
-                                >
-                                  {s.short && <span class="block font-label text-xs font-semibold text-ink-soft">{s.short}</span>}
-                                  <span class="line-clamp-2 text-[13px] leading-snug font-semibold text-ink">{d.title}</span>
-                                </a>
-                                <div
-                                  id={id}
-                                  role="tooltip"
-                                  class:list={[
-                                    'invisible absolute z-30 w-80 opacity-0 transition-[opacity,visibility] duration-150 group-focus-within/ev:visible group-focus-within/ev:opacity-100 group-hover/ev:visible group-hover/ev:opacity-100',
-                                    col < 4 ? '-left-1' : '-right-1',
-                                    row < 3 ? 'top-full pt-2' : 'bottom-full pb-2',
-                                  ]}
-                                >
-                                  <div class="rounded-card border border-gold/60 border-t-4 border-t-gold bg-surface p-4 shadow-card">
-                                    <p class="text-xs font-bold tracking-[0.06em] text-gold-text uppercase">
-                                      {areas[d.area].label} · {statusLabel(s.program)}
-                                    </p>
-                                    <p class="mt-1.5 font-display text-xl leading-tight font-bold text-raspberry">{d.title}</p>
-                                    <ul class="mt-3 space-y-1.5 text-sm leading-snug text-ink-soft">
-                                      {details(s).map((x) => (
-                                        <li class="flex gap-2.5">
-                                          <Icon name={x.icon} class="mt-px size-4 shrink-0 text-gold-text" />
-                                          {x.text}
-                                        </li>
-                                      ))}
-                                    </ul>
-                                    <p class="mt-3 flex items-center gap-1.5 text-sm font-semibold text-raspberry">
-                                      View program <Icon name="arrow-right" class="size-4" />
-                                    </p>
-                                  </div>
-                                </div>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      )}
-                    </td>
-                  ) : (
-                    <td class="border border-border bg-canvas/60" />
-                  ),
-                )}
-              </tr>
+        {/* Large screens: the month, a week to a row. Weekdays and day numbers are drawn for the eye; each bar's link says its days. */}
+        <div class="hidden lg:block">
+          <div aria-hidden="true" class="grid grid-cols-7">
+            {WEEKDAYS.map((w) => (
+              <span class="px-2.5 pb-3 font-label text-[13px] font-bold tracking-[0.08em] text-gold-text uppercase">{w.slice(0, 3)}</span>
             ))}
-          </tbody>
-        </table>
+          </div>
+          <div class="border-t border-l border-border">
+            {m.weeks.map((week, row) => {
+              const shown = bars(week);
+              return (
+                <div class="relative grid min-h-32 grid-flow-row-dense grid-cols-7 content-start pb-1.5">
+                  {/* The week's cells, behind the bars. */}
+                  <div aria-hidden="true" class="absolute inset-0 grid grid-cols-7">
+                    {week.map((day) => (
+                      <span
+                        data-day={day && iso(day)}
+                        class:list={['border-r border-b border-border data-today:bg-raspberry/[0.05]', !day && 'bg-canvas/70']}
+                      />
+                    ))}
+                  </div>
+                  {week.map(
+                    (day, col) =>
+                      day && (
+                        <span aria-hidden="true" class:list={['relative row-start-1 px-1.5 pt-1.5 pb-1 xl:px-2 xl:pt-2', COL_START[col]]}>
+                          <span
+                            data-day={iso(day)}
+                            class="grid size-7 place-items-center rounded-full font-label text-sm font-semibold text-ink data-past:text-muted data-today:bg-raspberry data-today:text-on-raspberry"
+                          >
+                            {day.getUTCDate()}
+                          </span>
+                        </span>
+                      ),
+                  )}
+                  {shown.length > 0 && (
+                    <ul class="contents">
+                      {shown.map((bar, i) => {
+                        const id = `cal-${m.key}-${row}-${i}`;
+                        const d = bar.first.program.data;
+                        return (
+                          <li
+                            data-area={d.area}
+                            data-tip
+                            data-until={iso(bar.last.day)}
+                            class:list={[
+                              'group/ev relative pb-1',
+                              COL_START[bar.start],
+                              COL_SPAN[bar.span - 1],
+                              bar.before ? 'pl-0' : 'pl-1.5',
+                              bar.after ? 'pr-0' : 'pr-1.5',
+                            ]}
+                          >
+                            <a
+                              href={programHref(bar.first.program)}
+                              aria-describedby={id}
+                              class:list={[
+                                'block h-full px-2 py-1.5 transition-colors group-data-past/ev:opacity-55',
+                                TONE[d.area].chip,
+                                // A bar that goes on from the week before has no start mark; one that goes on into the next is open on its right.
+                                bar.before ? (bar.after ? 'rounded-none' : 'rounded-r-md') : bar.after ? 'rounded-l-md border-l-[3px]' : 'rounded-md border-l-[3px]',
+                              ]}
+                            >
+                              <span class="sr-only">{details(bar.run)[0]!.text}: </span>
+                              {bar.first.short && <span class="block font-label text-xs font-semibold text-ink-soft">{bar.first.short}</span>}{' '}
+                              <span class="line-clamp-2 text-[13px] leading-snug font-semibold text-ink">{d.title}</span>
+                            </a>
+                            <div
+                              id={id}
+                              role="tooltip"
+                              class:list={[
+                                'invisible absolute z-30 w-80 opacity-0 transition-[opacity,visibility] duration-150 group-focus-within/ev:visible group-focus-within/ev:opacity-100 group-hover/ev:visible group-hover/ev:opacity-100',
+                                bar.start + bar.span <= 4 ? 'left-0' : 'right-0',
+                                row < 3 ? 'top-full' : 'bottom-full pb-2',
+                              ]}
+                            >
+                              <div class="rounded-card border border-gold/60 border-t-4 border-t-gold bg-surface p-4 shadow-card">
+                                <p class="text-xs font-bold tracking-[0.06em] text-gold-text uppercase">
+                                  {areas[d.area].label} · {statusLabel(bar.first.program)}
+                                </p>
+                                <p class="mt-1.5 font-display text-xl leading-tight font-bold text-raspberry">{d.title}</p>
+                                <ul class="mt-3 space-y-1.5 text-sm leading-snug text-ink-soft">
+                                  {details(bar.run).map((x) => (
+                                    <li class="flex gap-2.5">
+                                      <Icon name={x.icon} class="mt-px size-4 shrink-0 text-gold-text" />
+                                      {x.text}
+                                    </li>
+                                  ))}
+                                </ul>
+                                <p class="mt-3 flex items-center gap-1.5 text-sm font-semibold text-raspberry">
+                                  View program <Icon name="arrow-right" class="size-4" />
+                                </p>
+                              </div>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
         {/* Smaller screens: a small month whose days lead to the list below it. The list is what assistive technology reads. */}
         <div aria-hidden="true" class="mx-auto max-w-md lg:hidden">
@@ -212,22 +276,22 @@ function details(s: Session) {
           <div class="mt-1 grid grid-cols-7 gap-y-1 text-center">
             {m.weeks.flat().map((day) => {
               if (!day) return <span />;
-              const list = byDay.get(iso(day)) ?? [];
+              const here = byDay.get(iso(day)) ?? [];
               const number = (
                 <span class="grid size-8 place-items-center rounded-full font-label text-[15px] font-semibold group-data-past/day:text-muted group-data-today/day:bg-raspberry group-data-today/day:text-on-raspberry">
                   {day.getUTCDate()}
                 </span>
               );
-              return list.length ? (
+              return here.length ? (
                 <a
-                  href={`#day-${iso(day)}`}
+                  href={`#day-${m.list.some(([on]) => on === iso(day)) ? iso(day) : m.listedOn.get(iso(day))}`}
                   tabindex="-1"
                   data-day={iso(day)}
                   class="group/day flex h-12 flex-col items-center rounded-lg pt-0.5 text-ink transition-colors hover:bg-canvas"
                 >
                   {number}
                   <span class="mt-0.5 flex gap-1">
-                    {list.slice(0, 3).map((s) => (
+                    {here.slice(0, 3).map((s) => (
                       <span data-area={s.program.data.area} class:list={['size-1.5 rounded-full', TONE[s.program.data.area].dot]} />
                     ))}
                   </span>
@@ -252,32 +316,33 @@ function details(s: Session) {
             <span data-cal-earlier-text>Show earlier sessions</span>
           </button>
           <ol class="mt-6 space-y-6">
-            {m.days.map((day) => (
-              <li id={`day-${iso(day)}`} data-day={iso(day)} data-agenda-day class="group/day scroll-mt-6">
+            {m.list.map(([on, listed]) => (
+              <li id={`day-${on}`} data-day={on} data-list-day class="group/day scroll-mt-6">
                 <p class="flex items-center gap-2 font-label text-[13px] font-bold tracking-[0.06em] text-gold-text uppercase group-data-past/day:text-muted">
-                  {longDay.format(day)}
+                  {longDay.format(listed[0]!.shown[0]!.day)}
                   <span class="hidden rounded-full bg-raspberry px-2 py-0.5 text-[11px] tracking-[0.04em] text-on-raspberry group-data-today/day:inline">
                     Today
                   </span>
                 </p>
                 <ul class="mt-2 space-y-2">
-                  {byDay.get(iso(day))!.map((s) => {
+                  {listed.map(({ run, shown }) => {
+                    const s = shown[0]!;
                     const d = s.program.data;
                     return (
-                      <li data-area={d.area} data-session>
+                      <li data-area={d.area} data-run data-count={shown.length} data-until={iso(run.at(-1)!.day)} class="group/run">
                         <a
                           href={programHref(s.program)}
-                          class:list={[
-                            'flex gap-4 rounded-lg border-l-[3px] px-4 py-3 transition-colors group-data-past/day:opacity-60',
-                            TONE[d.area].chip,
-                          ]}
+                          class:list={['flex gap-4 rounded-lg border-l-[3px] px-4 py-3 transition-colors group-data-past/run:opacity-60', TONE[d.area].chip]}
                         >
                           <span class="w-[4.75rem] shrink-0 pt-0.5 font-label text-sm font-semibold text-ink">{s.short}</span>
-                          <span class="min-w-0">
-                            <span class="block leading-snug font-semibold text-raspberry">{d.title}</span>
-                            <span class="mt-0.5 block text-sm leading-snug text-ink-soft">
-                              {[s.label, s.place ?? d.format].filter(Boolean).join(' · ')}
-                            </span>
+                          <span class="min-w-0 text-sm leading-snug text-ink-soft">
+                            <span class="block text-base font-semibold text-raspberry">{d.title}</span>
+                            {(s.label || s !== run.at(-1)) && (
+                              <span class="mt-0.5 block font-medium text-ink">
+                                {[s.label, s !== run.at(-1) && `Through ${shortDay(run.at(-1)!.day)}`].filter(Boolean).join(' · ')}
+                              </span>
+                            )}
+                            {s.place && <span class="mt-0.5 block">{s.place}</span>}
                           </span>
                         </a>
                       </li>
@@ -289,7 +354,7 @@ function details(s: Session) {
           </ol>
         </div>
 
-        <p data-cal-empty hidden={m.total > 0} class="mt-6 rounded-card border border-border bg-canvas p-6 text-center text-ink-soft">
+        <p data-cal-empty hidden={m.list.length > 0} class="mt-6 rounded-card border border-border bg-canvas p-6 text-center text-ink-soft">
           No sessions in {m.title.split(' ')[0]} yet.{' '}
           <a href="/contact/?inquiry=interest-list" data-interest class="font-semibold text-raspberry underline decoration-gold underline-offset-4 hover:decoration-raspberry">
             Join the interest list
@@ -303,10 +368,10 @@ function details(s: Session) {
 
 <script>
   // Shows the visitor's month and the next of the months the site was built
-  // with, marks today and the days before it (in Houston's time), and filters
-  // sessions by area. Without it, the first month shows, unmarked.
+  // with, marks today, the days before it, and the runs that have ended (in
+  // Houston's time), and filters sessions by area. Without it, the first
+  // month shows, unmarked.
   const houston = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' });
-  const plural = (n: number) => `${n} ${n === 1 ? 'session' : 'sessions'}`;
 
   for (const root of document.querySelectorAll<HTMLElement>('[data-calendar]')) {
     const today = houston.format(new Date());
@@ -316,7 +381,6 @@ function details(s: Session) {
     const first = month < keys[0]! ? 0 : month > keys.at(-1)! ? keys.length - 1 : keys.indexOf(month);
     const last = Math.min(first + 1, keys.length - 1);
     const title = root.querySelector<HTMLElement>('[data-cal-title]')!;
-    const total = root.querySelector<HTMLElement>('[data-cal-count]')!;
     const nav = root.querySelector<HTMLElement>('[data-cal-nav]')!;
     const [prev, next] = [...nav.querySelectorAll<HTMLButtonElement>('[data-cal-step]')] as [HTMLButtonElement, HTMLButtonElement];
     const off = new Set<string>();
@@ -328,29 +392,30 @@ function details(s: Session) {
       if (day < today) el.dataset.past = '';
       if (day === today) {
         el.dataset.today = '';
-        if (el.matches('td, li')) el.setAttribute('aria-current', 'date');
+        if (el.matches('[data-list-day]')) el.setAttribute('aria-current', 'date');
       }
+    }
+    for (const el of root.querySelectorAll<HTMLElement>('[data-until]')) {
+      if (el.dataset.until! < today) el.dataset.past = '';
     }
 
     // Applies the area filter, and on smaller screens folds away the days
-    // already past, then updates the month's count and empty note.
+    // whose runs have all ended, then shows each month's empty note.
     const update = () => {
       for (const el of root.querySelectorAll<HTMLElement>('[data-area]')) el.hidden = off.has(el.dataset.area!);
       for (const panel of panels) {
-        const days = [...panel.querySelectorAll<HTMLElement>('[data-agenda-day]')];
-        const sessions = (day: HTMLElement) => [...day.querySelectorAll<HTMLElement>('[data-session]')].filter((s) => !s.hidden).length;
-        const past = days.filter((d) => d.dataset.past !== undefined && sessions(d) > 0);
-        const folded = !earlier.has(panel) && past.length < days.filter((d) => sessions(d) > 0).length;
-        for (const day of days) day.hidden = sessions(day) === 0 || (folded && past.includes(day));
+        const days = [...panel.querySelectorAll<HTMLElement>('[data-list-day]')];
+        const shown = (day: HTMLElement) => [...day.querySelectorAll<HTMLElement>('[data-run]')].filter((r) => !r.hidden);
+        const listed = days.filter((d) => shown(d).length > 0);
+        const ended = listed.filter((d) => shown(d).every((r) => r.dataset.past !== undefined));
+        const folded = !earlier.has(panel) && ended.length < listed.length;
+        for (const day of days) day.hidden = !listed.includes(day) || (folded && ended.includes(day));
+        const count = ended.flatMap(shown).reduce((n, r) => n + Number(r.dataset.count), 0);
         const button = panel.querySelector<HTMLElement>('[data-cal-earlier]')!;
-        const count = past.reduce((n, d) => n + sessions(d), 0);
         button.hidden = !folded || count === 0;
         button.querySelector('[data-cal-earlier-text]')!.textContent = `Show ${count} earlier ${count === 1 ? 'session' : 'sessions'} this month`;
-        const shown = days.reduce((n, d) => n + sessions(d), 0);
-        panel.querySelector<HTMLElement>('[data-cal-empty]')!.hidden = shown > 0;
-        panel.dataset.count = String(shown);
+        panel.querySelector<HTMLElement>('[data-cal-empty]')!.hidden = listed.length > 0;
       }
-      total.textContent = plural(Number(panels[at]!.dataset.count));
     };
 
     const show = (i: number) => {
@@ -359,7 +424,6 @@ function details(s: Session) {
       title.textContent = panels[i]!.dataset.title!;
       prev.disabled = i <= first;
       next.disabled = i >= last;
-      total.textContent = plural(Number(panels[i]!.dataset.count));
     };
 
     for (const button of [prev, next]) {
@@ -385,7 +449,7 @@ function details(s: Session) {
         update();
       };
       panel.querySelector('[data-cal-earlier]')!.addEventListener('click', unfold);
-      // A day in the small month leads to its sessions, unfolding them if they are past.
+      // A day in the small month leads to its sessions, unfolding them if they have ended.
       for (const link of panel.querySelectorAll<HTMLAnchorElement>('a[href^="#day-"]')) {
         link.addEventListener('click', () => {
           if (document.getElementById(link.hash.slice(1))!.hidden) unfold();
@@ -400,8 +464,8 @@ function details(s: Session) {
     title.setAttribute('aria-live', 'polite');
   }
 
-  // Escape hides the details a session shows while pointed at or focused,
-  // until the pointer or focus leaves it (WCAG 1.4.13).
+  // Escape hides the details a run shows while pointed at or focused, until
+  // the pointer or focus leaves it (WCAG 1.4.13).
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     for (const item of document.querySelectorAll<HTMLElement>('[data-tip]:hover, [data-tip]:focus-within')) {
