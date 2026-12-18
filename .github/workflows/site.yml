@@ -31,6 +31,10 @@ env:
 
 jobs:
   build:
+    # The required `build` context is posted by preview.yml from this job's
+    # outcome, so a no-op edited run cannot replace a failed build with a
+    # skipped check.
+    name: Site build
     # A title or body edit needs no rebuild; a base-branch edit does.
     if: github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null
     runs-on: ubuntu-latest

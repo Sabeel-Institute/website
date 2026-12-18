@@ -209,12 +209,12 @@ function cssReferencesFile(text, cssFile, file) {
 /** Whether JS text names a changed file, without matching a longer path's tail. */
 function mentionsFile(text, file) {
   const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const relative = [file, encodeURI(file)];
-  const rooted = ['/' + file, '/' + encodeURI(file)];
-  return (
-    relative.some((name) => new RegExp(`(?<![\\w./-])${escape(name)}(?![\\w./-])`).test(text)) ||
-    rooted.some((name) => new RegExp(`(?<![\\w.-])${escape(name)}(?![\\w./-])`).test(text))
-  );
+  return [file, encodeURI(file)].some((name) => {
+    const escaped = escape(name);
+    const path = new RegExp(`(?<![\\w./-])\\/?${escaped}(?![\\w./-])`);
+    const relative = new RegExp(`(?<![\\w./-])(?:\\.\\.?\\/)+${escaped}(?![\\w./-])`);
+    return path.test(text) || relative.test(text);
+  });
 }
 
 // The page's title up to " | ", which leaves out the site name.

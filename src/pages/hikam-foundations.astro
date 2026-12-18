@@ -14,7 +14,7 @@ const intakes = await getCollection(
   'programs',
   (p) => !p.data.draft && p.data.status === 'upcoming' && p.data.page === '/hikam-foundations/',
 );
-const intake = intakes.sort((a, b) => programYear(b) - programYear(a))[0];
+const intake = intakes.sort((a, b) => programYear(a) - programYear(b) || a.id.localeCompare(b.id))[0];
 // Fonts draw ﷺ small, so it is set larger to read at the size of the text around it.
 const salawat = 'text-[1.35em] leading-none';
 ---

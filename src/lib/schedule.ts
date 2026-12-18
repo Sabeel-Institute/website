@@ -84,8 +84,15 @@ const RULE_FREQS = ['DAILY', 'WEEKLY', 'MONTHLY'];
 /** Enough for any finite schedule, so expanding a mistyped COUNT cannot run away. */
 const MAX_SESSIONS = 500;
 
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-const fromIcal = (t: ICAL.Time) => new Date(`${t.toString().slice(0, 10)}T00:00:00Z`);
+const iso = (d: Date) =>
+  `${String(d.getUTCFullYear()).padStart(4, '0')}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+const utcDate = (year: number, month: number, day: number): Date => {
+  const d = new Date(0);
+  d.setUTCFullYear(year, month, day);
+  d.setUTCHours(0, 0, 0, 0);
+  return d;
+};
+const fromIcal = (t: ICAL.Time) => utcDate(t.year, t.month - 1, t.day);
 
 /**
  * A file's front matter, extracted exactly as Astro's parser finds it: an
@@ -152,36 +159,65 @@ function impossibleValue(value: unknown, seen = new Set<object>(), inDateField =
   return undefined;
 }
 
-/** TOML dates, outside comments, including quoted strings; TOML moves impossible dates like YAML does. */
-function impossibleTomlDate(raw: string): string | undefined {
-  let text = '';
-  for (let i = 0; i < raw.length; i++) {
-    const c = raw[i]!;
-    if (c === '#') {
-      while (i < raw.length && raw[i] !== '\n') i++;
-      text += '\n';
-    } else if (c === '"' || c === "'") {
-      const triple = raw.slice(i, i + 3) === c.repeat(3);
-      const quote = triple ? c.repeat(3) : c;
-      text += quote;
-      i += quote.length;
-      while (i < raw.length && raw.slice(i, i + quote.length) !== quote) {
-        if (c === '"' && !triple && raw[i] === '\\') {
-          text += raw[i]!;
-          i++;
-          if (i < raw.length) text += raw[i]!;
-        } else text += raw[i]!;
-        i++;
-      }
-      if (i < raw.length) text += quote;
-      i += quote.length - 1;
-    } else text += c;
+/** Removes a TOML comment, respecting quoted strings on the line. */
+function stripTomlComment(line: string): string {
+  let quote: string | undefined;
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i]!;
+    if (quote) {
+      if (c === '\\' && quote === '"') i++;
+      else if (c === quote) quote = undefined;
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === '#') return line.slice(0, i);
   }
+  return line;
+}
+
+function bracketBalance(text: string): number {
+  let quote: string | undefined;
+  let balance = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    if (quote) {
+      if (c === '\\' && quote === '"') i++;
+      else if (c === quote) quote = undefined;
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === '[') balance++;
+    else if (c === ']') balance--;
+  }
+  return balance;
+}
+
+function dateTokensIn(text: string): string | undefined {
   for (const match of text.matchAll(/(?<![\d-])(\d{4})-(\d{1,2})-(\d{1,2})(?![0-9])/g)) {
     const bad = invalidDate(match[1]!, match[2]!, match[3]!);
     if (bad) return bad;
   }
   return undefined;
+}
+
+/** TOML dates (only in date fields), outside comments; TOML moves impossible dates like YAML does. */
+function impossibleTomlDate(raw: string): string | undefined {
+  let collecting = false;
+  let value = '';
+  for (const line of raw.split(/\r?\n/)) {
+    const cleaned = stripTomlComment(line);
+    if (!collecting) {
+      const match = /^\s*(date|start|end|skip)\s*=\s*(.*)$/.exec(cleaned);
+      if (!match) continue;
+      value = match[2]!;
+      collecting = bracketBalance(value) > 0;
+    } else {
+      value += `\n${cleaned}`;
+      collecting = bracketBalance(value) > 0;
+    }
+    if (!collecting) {
+      const bad = dateTokensIn(value);
+      if (bad) return bad;
+      value = '';
+    }
+  }
+  return collecting ? dateTokensIn(value) : undefined;
 }
 
 /**
@@ -317,23 +353,32 @@ const NOT_A_LABEL: [string, RegExp, string][] = [
 ];
 
 /**
- * A weekday abbreviation ("Mon group", "On Sun", "Wed & Fri") is refused,
- * but ordinary words such as "Fun in the sun", "Thus", or "Sat in the park"
- * are not. Full weekday names are always refused above.
+ * A weekday abbreviation ("Mon group", "On Sun", "Wed & Fri", "Sat.") is
+ * refused, but ordinary words and acronyms such as "Fun in the sun",
+ * "Thus begins", "Sat in the park", or "SAT class" are not. Full weekday
+ * names are always refused above.
  */
 function weekdayAbbreviation(label: string): string | undefined {
-  const matches = [...label.matchAll(/\b(?:sun|mon|tues?|weds?|thu(?:rs?)?|fri|sat)\b/gi)];
+  const matches = [...label.matchAll(/(?<![A-Za-z])(?:sun|mon|tues?|weds?|thu(?:rs?)?|fri|sat)\.?(?![A-Za-z])/gi)];
   if (!matches.length) return undefined;
-  if (matches.length >= 2) return matches[0]![0];
-  const start = matches[0]!.index!;
-  const end = start + matches[0]![0].length;
-  if (/\b(?:on|every|each|starts?|begins?)\s+$/i.test(label.slice(0, start))) return matches[0]![0];
+  if (matches.length >= 2) return matches[0]![0].replace(/\.$/, '');
+  const match = matches[0]!;
+  const text = match[0];
+  const core = text.replace(/\.$/, '');
+  // SAT (test prep) is an acronym, not Saturday.
+  if (core === 'SAT') return undefined;
+  if (text.endsWith('.')) return core;
+  const start = match.index!;
+  const end = start + text.length;
+  const before = label.slice(0, start);
+  const after = label.slice(end);
+  if (/\b(?:on|every|each)\s+(?:(?:other|first|second|third|fourth|fifth|\d+(?:st|nd|rd|th)?)\s+)?$/i.test(before)) return core;
   if (
-    /^\s+(?:group|class|track|session|cohort|circle|section|level|morning|afternoon|evening|night|boys|girls|kids|women|men|teens|youth|adults|only|program|series|part)\b/i.test(
-      label.slice(end),
+    /^\s+(?:groups?|classes?|tracks?|sessions?|cohorts?|circles?|sections?|levels?|mornings?|afternoons?|evenings?|nights?|boys?|girls?|kids?|women|men|teens?|youth|adults?|only|programs?|series|parts?)\b/i.test(
+      after,
     )
   ) {
-    return matches[0]![0];
+    return core;
   }
   return undefined;
 }
@@ -518,7 +563,11 @@ function occursOn(part: SchedulePart, info: RuleInfo, day: number): boolean {
     const bymonthday = info.parts.BYMONTHDAY as number[] | undefined;
     const byday = info.parts.BYDAY as string[] | undefined;
     let dayMatch: boolean | undefined;
-    if (bymonthday?.length) dayMatch = bymonthday.includes(d.getUTCDate());
+    if (bymonthday?.length) {
+      const monthDays = utcDate(d.getUTCFullYear(), d.getUTCMonth() + 1, 0).getUTCDate();
+      const dom = d.getUTCDate();
+      dayMatch = bymonthday.some((n) => (n > 0 ? n === dom : monthDays + n + 1 === dom));
+    }
     let bydayMatch: boolean | undefined;
     if (byday?.length) {
       for (const code of byday) {
@@ -572,16 +621,67 @@ function monthlyHorizonMonths(iter: RuleInfo, other: RuleInfo): number {
   return cycle * (other.interval / gcd(other.interval, weeks));
 }
 
-/** An endless monthly rule's dates up to `end`, in order. */
-function monthlyDates(part: SchedulePart, info: RuleInfo, end: Date): Date[] {
-  const it = info.recur.iterator(ICAL.Time.fromDateString(iso(part.start)));
-  const dates: Date[] = [];
-  for (let t = it.next(), n = 0; t && n < 300000; t = it.next(), n++) {
-    const d = fromIcal(t);
-    if (+d > +end) break;
-    if (!info.skip.has(dayNumber(d))) dates.push(d);
+/** Weekdays a rule can fall on, or null when it can fall on any day. */
+function possibleWeekdays(part: SchedulePart, info: RuleInfo): Set<number> | null {
+  if (info.freq === 'DAILY') return info.interval % 7 === 0 ? new Set([part.start.getUTCDay()]) : null;
+  if (info.freq !== 'WEEKLY' && info.freq !== 'MONTHLY') return null;
+  const codes = (info.parts.BYDAY as string[] | undefined) ?? [];
+  if (!codes.length) return null;
+  const set = new Set<number>();
+  for (const code of codes) {
+    const match = /^(-?\d)?([A-Z]{2})$/.exec(code);
+    const wd = match ? ICAL_DAY[match[2]!] : undefined;
+    if (wd !== undefined) set.add(wd);
   }
-  return dates;
+  return set.size > 0 && set.size < 7 ? set : null;
+}
+
+/** An endless monthly rule's dates up to `end`, in order (arithmetic, without ical iteration). */
+function* monthlyDatesUntil(part: SchedulePart, info: RuleInfo, end: Date): Generator<Date> {
+  const byday = (info.parts.BYDAY as string[] | undefined) ?? [];
+  const bymonthday = (info.parts.BYMONTHDAY as number[] | undefined) ?? [];
+  const startMonth = part.start.getUTCFullYear() * 12 + part.start.getUTCMonth();
+  const endTime = +end;
+  for (let step = 0; step < 100000; step++) {
+    const monthIndex = startMonth + step * info.interval;
+    const y = Math.floor(monthIndex / 12);
+    const m = monthIndex - y * 12;
+    if (y > 275760) break;
+    if (+utcDate(y, m, 1) > endTime) break;
+    const monthDays = utcDate(y, m + 1, 0).getUTCDate();
+    let days: number[] | undefined;
+    if (bymonthday.length) {
+      const set = new Set<number>();
+      for (const n of bymonthday) {
+        const day = n > 0 ? n : monthDays + n + 1;
+        if (day >= 1 && day <= monthDays) set.add(day);
+      }
+      days = [...set];
+    }
+    if (byday.length) {
+      const set = new Set<number>();
+      for (const code of byday) {
+        const match = /^(-?\d)?([A-Z]{2})$/.exec(code);
+        const wd = match ? ICAL_DAY[match[2]!] : undefined;
+        if (wd === undefined) continue;
+        if (match![1]) {
+          const d = dateForOrdinal(y, m, Number(match![1]), wd);
+          if (d) set.add(d.getUTCDate());
+        } else {
+          for (let day = 1; day <= monthDays; day++) if (utcDate(y, m, day).getUTCDay() === wd) set.add(day);
+        }
+      }
+      days = days ? days.filter((d) => set.has(d)) : [...set];
+    }
+    if (!days) days = [part.start.getUTCDate()];
+    days.sort((a, b) => a - b);
+    for (const day of days) {
+      const d = utcDate(y, m, day);
+      if (+d < +part.start || +d > endTime) continue;
+      if (info.skip.has(dayNumber(d))) continue;
+      yield d;
+    }
+  }
 }
 
 type Progression = { anchor: number; step: number; skip: Set<number> };
@@ -629,11 +729,14 @@ function commonMonthlyDay(a: SchedulePart, b: SchedulePart, k: number, infoA: Ru
   const otherPart = iterIsA ? b : a;
   const otherInfo = iterIsA ? infoB : infoA;
   const sign = iterIsA ? k : -k;
-  const months = monthlyHorizonMonths(iterInfo, otherInfo);
+  const months = Math.min(monthlyHorizonMonths(iterInfo, otherInfo), 3_000_000);
   const earliest = Math.max(dayNumber(iterPart.start), dayNumber(otherPart.start) - sign);
   const searchStart = fromDayNumber(earliest);
-  const end = new Date(Date.UTC(searchStart.getUTCFullYear(), searchStart.getUTCMonth() + months, 0));
-  for (const d of monthlyDates(iterPart, iterInfo, end)) {
+  let end = utcDate(searchStart.getUTCFullYear(), searchStart.getUTCMonth() + months, 0);
+  if (!Number.isFinite(+end)) end = new Date(8.64e15);
+  let seen = 0;
+  for (const d of monthlyDatesUntil(iterPart, iterInfo, end)) {
+    if (++seen > 150000) break;
     const e = dayNumber(d);
     if (e < earliest) continue;
     const otherDate = e + sign;
@@ -711,8 +814,20 @@ export function overlappingParts(parts: readonly SchedulePart[]): string[] {
         });
         const mA = minutes(tA);
         const mB = minutes(tB);
+        const daysA = possibleWeekdays(partA, infoA);
+        const daysB = possibleWeekdays(partB, infoB);
         for (const k of [-1, 0, 1]) {
           if (!overlaps(mA, { from: mB.from + k * 1440, to: mB.to + k * 1440 })) continue;
+          if (daysA && daysB) {
+            let possible = false;
+            for (const w of daysA) {
+              if (daysB.has((((w + k) % 7) + 7) % 7)) {
+                possible = true;
+                break;
+              }
+            }
+            if (!possible) continue;
+          }
           const common =
             infoA.freq === 'MONTHLY' || infoB.freq === 'MONTHLY'
               ? commonMonthlyDay(partA, partB, k, infoA, infoB)
@@ -800,6 +915,9 @@ function sideBySide(xs: Expanded[]): boolean {
   const codes = xs.flatMap((x) => (x.recur?.parts.BYDAY as string[] | undefined) ?? []);
   const turns = xs.some((x) => x.recur && x.recur.interval > 1) && new Set(codes).size < codes.length;
   if (xs.length <= 1 || turns) return false;
+  // A finite part beside an open-ended one would lose its end date and read as ongoing too.
+  const anyOpen = xs.some((x) => !x.last);
+  if (anyOpen && !xs.every((x) => !x.last)) return false;
   return xs.every((x) => {
     if (x.recur?.freq !== 'WEEKLY' || !days(x) || x.kind !== 'repeat') return false;
     const interval = x.recur.interval;
@@ -831,24 +949,26 @@ function sideBySide(xs: Expanded[]): boolean {
 /** Whether a date is the nth weekday of its month; -1 is the month's last one. */
 function isNthWeekday(d: Date, weekday: number, n: number): boolean {
   if (d.getUTCDay() !== weekday) return false;
-  if (n === -1) {
-    const next = new Date(+d + 7 * DAY_MS);
-    return next.getUTCMonth() !== d.getUTCMonth() || next.getUTCFullYear() !== d.getUTCFullYear();
+  if (n < 0) {
+    const last = utcDate(d.getUTCFullYear(), d.getUTCMonth() + 1, 0);
+    return Math.floor((last.getUTCDate() - d.getUTCDate()) / 7) + 1 === -n;
   }
   return Math.floor((d.getUTCDate() - 1) / 7) + 1 === n;
 }
 
 /** The date of a month's nth weekday, or undefined when that month has no such day. */
 function dateForOrdinal(year: number, month: number, n: number, weekday: number): Date | undefined {
-  if (n === -1) {
-    const last = new Date(Date.UTC(year, month + 1, 0));
+  if (n < 0) {
+    const last = utcDate(year, month + 1, 0);
     const delta = (last.getUTCDay() - weekday + 7) % 7;
-    return new Date(Date.UTC(year, month, last.getUTCDate() - delta));
+    const day = last.getUTCDate() - delta - 7 * (-n - 1);
+    const result = utcDate(year, month, day);
+    return result.getUTCMonth() === month ? result : undefined;
   }
-  const firstDay = new Date(Date.UTC(year, month, 1));
+  const firstDay = utcDate(year, month, 1);
   const delta = (weekday - firstDay.getUTCDay() + 7) % 7;
   const day = 1 + delta + 7 * (n - 1);
-  const result = new Date(Date.UTC(year, month, day));
+  const result = utcDate(year, month, day);
   return result.getUTCMonth() === month ? result : undefined;
 }
 
@@ -882,7 +1002,7 @@ function matchesMonthlyDays(x: Expanded, numbers: readonly number[]): boolean {
   let matched = 0;
   for (let y = x.dates[0]!.getUTCFullYear(), m = x.dates[0]!.getUTCMonth(); y < endY || (y === endY && m <= endM); ) {
     for (const n of numbers) {
-      const d = new Date(Date.UTC(y, m, n));
+      const d = utcDate(y, m, n);
       if (d.getUTCMonth() !== m || +d < +x.dates[0]! || +d > +x.last) continue;
       if (!actual.has(iso(d))) return false;
       matched++;
@@ -931,6 +1051,8 @@ function days(x: Expanded): string {
   const byday: string[] = x.recur!.parts.BYDAY ?? [];
   const bymonthday: number[] = x.recur!.parts.BYMONTHDAY ?? [];
   const finite = Boolean(x.last);
+  // An endless rule with a skip no longer meets every occurrence its pattern names.
+  if (!finite && x.part.skip?.length) return '';
   if (freq === 'DAILY') {
     if (interval !== 1) return '';
     if (!finite) return 'Daily';

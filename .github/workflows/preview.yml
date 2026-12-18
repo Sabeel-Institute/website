@@ -28,6 +28,37 @@ env:
   FIREBASE_TOOLS: firebase-tools@15
 
 jobs:
+  # The required `build` context, posted from main after the Site run's build
+  # job finishes. A title/body-only edit run has conclusion `skipped` and
+  # does not overwrite the earlier build result with a skipped check.
+  build-status:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure')
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - name: Record the site build result
+        uses: actions/github-script@v9
+        env:
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        with:
+          script: |
+            const state = process.env.CONCLUSION === 'success' ? 'success' : 'failure';
+            await github.rest.repos.createCommitStatus({
+              ...context.repo,
+              sha: process.env.HEAD_SHA,
+              state,
+              context: 'build',
+              description: state === 'success' ? 'Site build passed' : 'Site build failed',
+              target_url: process.env.RUN_URL,
+            });
+
   # The open pull request this Site run built. A pull request that closed
   # before its build finished gets no preview, so delete-preview's work stays
   # done.
@@ -377,8 +408,17 @@ jobs:
           CHANNEL: pr-${{ github.event.pull_request.number }}
         run: |
           site=$(jq -r '.hosting.site' firebase.json)
-          if npx --yes "$FIREBASE_TOOLS" hosting:channel:list --site "$site" --json |
-            jq -e --arg c "/channels/$CHANNEL" '.result.channels[] | select(.name | endswith($c))' > /dev/null; then
+          if ! channels="$(npx --yes "$FIREBASE_TOOLS" hosting:channel:list --site "$site" --json)"; then
+            echo "::error::Could not list Firebase preview channels"
+            printf '%s\n' "$channels" >&2
+            exit 1
+          fi
+          if ! jq -e '.result.channels | type == "array"' > /dev/null <<<"$channels"; then
+            echo "::error::Firebase returned an unexpected preview channel list"
+            printf '%s\n' "$channels" >&2
+            exit 1
+          fi
+          if jq -e --arg c "/channels/$CHANNEL" '.result.channels[] | select(.name | endswith($c))' > /dev/null <<<"$channels"; then
             npx --yes "$FIREBASE_TOOLS" hosting:channel:delete "$CHANNEL" --site "$site" --force
           else
             echo "No preview channel $CHANNEL"

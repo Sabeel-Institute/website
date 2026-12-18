@@ -27,16 +27,20 @@ flowchart TB
 
 - `.github/workflows/site.yml` builds every pull request and every push to
   `main` (a title or body edit to a pull request does not rebuild, but
-  retargeting it to `main` does). Only pushes to `main` run its
-  `deploy-live` job. For pull requests, its `visual-diff` job compares
-  screenshots of the changed pages with `main` (see [Visual comparison](#visual-comparison)).
-  A pull request's build also stops on a current program whose last session
-  was more than 30 days ago; the push build, which the visual comparison also
+  retargeting it to `main` does). Its build job is named `Site build`; the
+  required `build` context is a commit status posted by `preview.yml` from
+  the Site run's outcome, so a no-op edited run cannot replace a failed build
+  with a skipped check. Only pushes to `main` run its `deploy-live` job. For
+  pull requests, its `visual-diff` job compares screenshots of the changed
+  pages with `main` (see [Visual comparison](#visual-comparison)). A pull
+  request's build also stops on a current program whose last session was
+  more than 30 days ago; the push build, which the visual comparison also
   uses as `main`, sets `CHECK_PROGRAM_DATES: false`, so the date never stops
   a deploy.
 - `.github/workflows/preview.yml` runs after a pull request's Site workflow
-  succeeds. GitHub runs it from `main` (a `workflow_run` trigger), so a pull
+  finishes. GitHub runs it from `main` (a `workflow_run` trigger), so a pull
   request cannot change what it does. It never runs pull-request code: it
+  records the `build` commit status from the Site run's success or failure,
   downloads the built `dist/` and the visual comparison, keeps only
   `cleanUrls`, `trailingSlash`, `redirects`, and `headers` from the pull
   request's `firebase.json` (the site name comes from `main`'s copy), deploys
@@ -181,7 +185,7 @@ Settings; repository settings under the repository → Settings.
 | Base permission | Organization → Member privileges → Base permissions | **Write**, so members can push branches, open pull requests, and merge routine ones |
 | Member roles | Organization → People | Invite people as **Member**. Owners are admins on every repository, so they can change its settings and merge any pull request |
 | Security defaults for new repositories | Organization → Code security | Dependabot alerts, secret scanning, and push protection on |
-| Ruleset "Protect main" | Repository → Rules → Rulesets → New branch ruleset | Enforcement **Active**; target **Default branch**; rules **Restrict deletions**; **Require a pull request before merging**, with required approvals **0**, **Dismiss stale pull request approvals when new commits are pushed**, and **Require review from Code Owners**; **Require status checks to pass**, with the checks `build`, `change scope`, `preview`, and `course check`, each from the source **GitHub Actions**; **Block force pushes**; bypass list **Repository admin**, set to **For pull requests only** |
+| Ruleset "Protect main" | Repository → Rules → Rulesets → New branch ruleset | Enforcement **Active**; target **Default branch**; rules **Restrict deletions**; **Require a pull request before merging**, with required approvals **0**, **Dismiss stale pull request approvals when new commits are pushed**, and **Require review from Code Owners**; **Require status checks to pass**, with the checks `build` (posted by the Preview workflow from the Site build), `change scope`, `preview`, and `course check`, each from the source **GitHub Actions**; **Block force pushes**; bypass list **Repository admin**, set to **For pull requests only** |
 | Who can open pull requests | Repository → General → Features → Pull requests | **Collaborators only** |
 | Who can open issues | Repository → General → Features → Issues → Creation allowed by | **Collaborators only** |
 | Wiki, Projects | Repository → General → Features | Off |
@@ -294,8 +298,9 @@ than 10 of them when more changed pages are waiting), then the pages that
 changed most; other changed pages are listed with links. Only the screens on
 which a page changed get screenshots, as WebP images (JPEG for pages taller
 than 16,383 pixels) that load as the reviewer scrolls. A report for a typical change
-to one page is under 1 MB (a very tall page such as the staff guide can be
-about 12 MB); one for a change to every page is about 30 MB.
+to one page is about 1–2 MB, because before, after, and difference images
+are published for both screens (a very tall page such as the staff guide
+can be about 12 MB); one for a change to every page is about 30 MB.
 
 To run it locally (Node 22.12 or later; CI uses Node 24), from the branch to
 compare:

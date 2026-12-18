@@ -59,8 +59,18 @@ const isDay = (v: string) => {
 };
 const day = z
   .union([z.date(), z.string().refine(isDay, DAY_FORM)], { error: DAY_FORM })
-  .transform((v) => (typeof v === 'string' ? new Date(`${v}T00:00:00Z`) : v))
-  .refine((d) => d.toISOString().endsWith('T00:00:00.000Z'), DAY_FORM);
+  // A TOML date is a Date subclass whose toISOString() is just YYYY-MM-DD;
+  // make a plain UTC-midnight Date before checking the time.
+  .transform((v) => (typeof v === 'string' ? new Date(`${v}T00:00:00Z`) : new Date(v.getTime())))
+  .refine(
+    (d) =>
+      !Number.isNaN(d.getTime()) &&
+      d.getUTCHours() === 0 &&
+      d.getUTCMinutes() === 0 &&
+      d.getUTCSeconds() === 0 &&
+      d.getUTCMilliseconds() === 0,
+    DAY_FORM,
+  );
 
 /**
  * Malformed YAML in a program's front matter fails with a message naming the
@@ -80,8 +90,16 @@ function checkProgramYaml(): void {
       else yaml.load(frontmatter.raw);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
-      const mark = (error as { mark?: { line?: number } }).mark;
-      const lines = frontmatter.kind === 'yaml' && typeof mark?.line === 'number' ? frontmatter.line + mark.line : undefined;
+      const mark = (error as { mark?: { line?: number }; line?: number }).mark;
+      const tomlLine = (error as { line?: number }).line;
+      const lines =
+        frontmatter.kind === 'yaml'
+          ? typeof mark?.line === 'number'
+            ? frontmatter.line + mark.line
+            : undefined
+          : typeof tomlLine === 'number'
+            ? frontmatter.line + tomlLine - 1
+            : undefined;
       const hint =
         frontmatter.kind === 'yaml'
           ? ' In YAML, a line whose value contains ": " must be in quotes, and a field with lines under it puts them on the next line, indented (see Fields in AGENTS.md).'

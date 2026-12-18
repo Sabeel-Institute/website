@@ -104,10 +104,12 @@ test('resources of every kind on nested pages and scripts are matched', async ()
     'about/index.html': '<title>About | Sabeel</title><link rel="stylesheet" href="/_astro/site.css"><img src="photo.png"><img data-src="/lazy.png">',
     'about/photo.png': 'photo',
     'lazy.png': 'lazy',
-    'app.js': 'console.log(1)',
+    'app.js': 'const a = "./images/spin.png"; const b = "../images/other.png";',
     'hero.png': 'hero',
     'commented.png': 'commented',
     'images/hero.png': 'images',
+    'images/spin.png': 'spin',
+    'images/other.png': 'other',
     'old/hero.png': 'old',
     '_astro/site.css': 'body { background: url(/old/hero.png) }',
   };
@@ -128,6 +130,8 @@ test('resources of every kind on nested pages and scripts are matched', async ()
     ['lazy.png', { '/': 'unchanged', '/about/': 'changed' }],
     ['commented.png', { '/': 'unchanged', '/about/': 'unchanged' }],
     ['images/hero.png', { '/': 'unchanged', '/about/': 'unchanged' }],
+    ['images/spin.png', { '/': 'changed', '/about/': 'unchanged' }],
+    ['images/other.png', { '/': 'changed', '/about/': 'unchanged' }],
   ]) {
     fs.copyFileSync(path.join(before, file), path.join(after, file));
     fs.appendFileSync(path.join(after, file), '!');

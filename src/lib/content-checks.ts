@@ -18,7 +18,8 @@ export function duplicateId(file: string, source: string, what: string, see: str
   if (!Array.isArray(rows)) return `${file} must be a list of entries starting with "- ".`;
   const seen = new Set<string>();
   for (const [index, row] of rows.entries()) {
-    const id = row && typeof row === 'object' && !Array.isArray(row) && 'id' in row ? String(row.id) : '';
+    const rawId = row && typeof row === 'object' && !Array.isArray(row) && 'id' in row ? row.id : undefined;
+    const id = rawId === null || rawId === undefined ? '' : String(rawId);
     if (!id.trim()) {
       return `${file} entry ${index + 1} has no id: give every ${what} its own id. See ${see} in AGENTS.md.`;
     }

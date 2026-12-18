@@ -21,6 +21,41 @@ test('retargeting a pull request to main triggers scope and site checks, but oth
   assert.match(siteText, /github\.event\.action == 'edited' && github\.event\.changes\.base == null && '-noop'/);
 });
 
+test('the required build context is posted by the main-run Preview workflow, not a PR job check', () => {
+  assert.notEqual(site.jobs.build.name, 'build');
+  const preview = yaml.load(fs.readFileSync('.github/workflows/preview.yml', 'utf8'));
+  const job = preview.jobs['build-status'];
+  assert.ok(job);
+  assert.match(job.if, /github\.event\.workflow_run\.conclusion == 'success'/);
+  assert.match(job.if, /github\.event\.workflow_run\.conclusion == 'failure'/);
+  assert.match(job.steps[0].with.script, /context: 'build'/);
+});
+
+test('delete-preview fails visibly when Firebase cannot list channels', () => {
+  const preview = yaml.load(fs.readFileSync('.github/workflows/preview.yml', 'utf8'));
+  const step = preview.jobs['delete-preview'].steps.find((s) => s.name === 'Delete preview channel');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'delete-preview-'));
+  const bin = path.join(dir, 'bin');
+  fs.mkdirSync(bin);
+  fs.writeFileSync(
+    path.join(bin, 'jq'),
+    '#!/usr/bin/env bash\ninput="$(cat)"\nif [ "$input" = "not json" ]; then exit 1; fi\nprintf \'%s\\n\' "$input"\n',
+    { mode: 0o755 },
+  );
+  fs.writeFileSync(path.join(dir, 'firebase.json'), '{"hosting":{"site":"oursabeel-website"}}');
+  const npx = (body) => fs.writeFileSync(path.join(bin, 'npx'), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 });
+  const run = () =>
+    execFileSync('bash', ['-eo', 'pipefail', '-c', step.run], {
+      cwd: dir,
+      env: { PATH: `${bin}:${process.env.PATH}`, CHANNEL: 'pr-7' },
+      stdio: 'pipe',
+    });
+  npx('echo "Error: Failed to list channels: HTTP 403" >&2; exit 1');
+  assert.throws(run);
+  npx('echo "not json"; exit 0');
+  assert.throws(run);
+});
+
 test('every visual-diff job step has a time limit, and they fit inside the job limit', () => {
   const job = site.jobs['visual-diff'];
   assert.ok(job['timeout-minutes'] > 0);

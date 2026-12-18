@@ -237,12 +237,61 @@ test('endless rules are followed past 500 occurrences to their comparison window
 });
 
 test('weekday abbreviations in labels are refused whatever their case; ordinary words are allowed', () => {
-  for (const label of ['Sun group', 'Weds group', 'mon group', 'Tue group', 'Thurs group', 'On Sun', 'Mon & Wed']) {
+  for (const label of [
+    'Sun group',
+    'Weds group',
+    'mon group',
+    'Tue group',
+    'Thurs group',
+    'On Sun',
+    'Mon & Wed',
+    'Sat. group',
+    'Weds. class',
+    'Mon. session',
+    'Every other Sat',
+    'Every second Sat',
+    'Sat mornings',
+    'Mon classes',
+    'Sat sessions',
+    'Sat.',
+    'Weds.',
+  ]) {
     assert.deepEqual(fields(checkPart(part({ label }))), ['label'], label);
   }
-  for (const label of ['Fun in the sun', 'Thus begins', 'Sat in the park']) {
+  for (const label of ['Fun in the sun', 'Thus begins', 'Sat in the park', 'Sunrise', 'SAT class', 'SAT morning', 'SAT prep']) {
     assert.deepEqual(checkPart(part({ label })), [], label);
   }
+});
+
+test('an endless rule with a skip does not claim its pattern wording', () => {
+  for (const item of [
+    { start: '2027-01-05', time: '6:00 PM', repeat: 'FREQ=WEEKLY;BYDAY=TU', skip: [day('2027-01-12')] },
+    { start: '2027-01-15', time: '6:00 PM', repeat: 'FREQ=MONTHLY;BYMONTHDAY=15', skip: [day('2027-02-15')] },
+    { start: '2027-01-03', time: '9:00 AM', repeat: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=SU', skip: [day('2027-01-17')] },
+    { start: '2027-01-05', time: '6:00 PM', repeat: 'FREQ=DAILY', skip: [day('2027-01-12')] },
+  ]) {
+    assert.deepEqual(words([{ ...item, start: day(item.start) }]).cardLines, [`${item.time} CT`]);
+  }
+});
+
+test('mixed endless and finite weekly parts keep the finite part dates', () => {
+  const open = { start: day('2027-01-04'), time: '6:00–7:30 PM', repeat: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO' };
+  const block = { start: day('2027-01-05'), time: '9:00–10:00 AM', repeat: 'FREQ=WEEKLY;BYDAY=TU,WE;COUNT=4' };
+  const mixed = words([open, block]);
+  assert.match(mixed.cardLines[0], /^From Jan 4: Every other Monday/);
+  assert.match(mixed.cardLines[1], /^Jan 5–13: Tuesdays & Wednesdays/);
+});
+
+test('negative weekday ordinals and negative monthdays are found in overlaps', () => {
+  const ordinal = { start: day('2027-01-20'), time: '6:00 PM', repeat: 'FREQ=MONTHLY;BYDAY=-2WE' };
+  assert.equal(overlappingParts([ordinal, { ...ordinal }]).length, 1);
+  const monthday = { start: day('2027-01-31'), time: '6:00 PM', repeat: 'FREQ=MONTHLY;BYMONTHDAY=-1' };
+  assert.equal(overlappingParts([monthday, { ...monthday }]).length, 1);
+});
+
+test('extreme four-digit years do not crash the schedule check', () => {
+  assert.doesNotThrow(() => checkPart({ start: new Date('0001-01-01T00:00:00Z'), time: '6:00 PM', repeat: 'FREQ=DAILY;COUNT=2' }));
+  assert.doesNotThrow(() => checkPart({ start: new Date('9999-12-31T00:00:00Z'), time: '6:00 PM', repeat: 'FREQ=DAILY;COUNT=2' }));
 });
 
 test('a skipped day that recurs later is not hidden by pattern wording', () => {
@@ -299,6 +348,13 @@ test('impossible date check ignores text fields that merely start with a date-li
   assert.equal(impossibleDate('---\nexpect: |\n  2027-02-30 was a Monday\n---\n'), undefined);
   assert.equal(impossibleDate('---\ntitle: "2027-02-30 planning"\n---\n'), undefined);
   assert.equal(impossibleDate('---\ndate: 2027-02-30\n---\n'), '2027-02-30');
+});
+
+test('TOML impossible date check only looks at date fields, not title or text', () => {
+  assert.equal(impossibleDate('+++\ntitle = "2027-02-29 planning"\ndate = 2027-03-01\n+++\n'), undefined);
+  assert.equal(impossibleDate('+++\nexpect = "2027-02-29 was a Monday"\ndate = "2027-03-01"\n+++\n'), undefined);
+  assert.equal(impossibleDate('+++\ntitle = "ok"\ndate = 2027-02-29\n+++\n'), '2027-02-29');
+  assert.equal(impossibleDate('+++\nskip = [2027-01-01, 2027-02-30]\n+++\n'), '2027-02-30');
 });
 
 test('the last day of a schedule, and none for a rule with no end', () => {

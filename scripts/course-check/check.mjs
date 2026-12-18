@@ -51,10 +51,12 @@ const isDate = (description, match, offset) => {
   if (month < 1 || month > 12 || day < 1 || day > 31) return false;
   if (year !== undefined && day > 31) return false;
   const before = description.slice(Math.max(0, offset - 24), offset);
-  const after = description.slice(offset + match.length, offset + match.length + 28);
+  const after = description.slice(offset + match.length, offset + match.length + 40);
   if (/\b(?:grades?|ages?|levels?|parts?|chapters?|juz|verses?|ayat|surahs?)\s*$/i.test(before)) return false;
+  if (/^[\s-]*of\s+an?\s+(?:hour|minute|day|week|month|year)\b/i.test(after)) return false;
+  if (/^[\s-]*%/.test(after)) return false;
   if (
-    /^[\s-]*(?:hours?|hrs?|minutes?|mins?|seconds?|secs?|days?|weeks?|months?|years?|cups?|tsp|tbsp|percent|%|of\s+an?\s+(?:hour|minute|day|week|month|year))\b/i.test(
+    /^[\s–-]*(?:\d+(?:\.\d+)?\s*)?(?:percent\b|hours?|hrs?|minutes?|mins?|seconds?|secs?|days?|weeks?|months?|years?|cups?|teaspoons?|tablespoons?|tbsp|tsp|inch(?:es)?|feet|foot|ft|miles?|kilometers?|kilometres?|km|centimeters?|centimetres?|cm|millimeters?|millimetres?|mm|meters?|metres?|ounces?|oz|pounds?|lbs?|grams?|kilograms?|kg|degrees?)\b/i.test(
       after,
     )
   ) {

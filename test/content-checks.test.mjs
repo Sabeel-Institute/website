@@ -9,6 +9,8 @@ test('a repeated, missing, or unparseable id in a YAML content list fails the bu
   assert.equal(duplicateId('src/content/venues.yaml', '- id: a\n  name: A\n- id: b\n  name: B\n', 'venue', 'Venues'), undefined);
   assert.match(duplicateId('src/content/venues.yaml', 'not: yaml: at: all: [', 'venue', 'Venues'), /not valid YAML/);
   assert.match(duplicateId('src/content/venues.yaml', '- name: No Id\n', 'venue', 'Venues'), /entry 1 has no id/);
+  assert.match(duplicateId('src/content/venues.yaml', '- id:\n  name: Null Venue\n', 'venue', 'Venues'), /entry 1 has no id/);
+  assert.match(duplicateId('src/content/venues.yaml', '- id: null\n  name: Null Venue\n', 'venue', 'Venues'), /entry 1 has no id/);
   assert.match(duplicateId('src/content/venues.yaml', '', 'venue', 'Venues'), /must be a list/);
 });
 

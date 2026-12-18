@@ -78,16 +78,19 @@
   iterated, so `ruleProblem` checks whole numbers and `checkPart` catches
   iteration errors. Dates go through the schema's `day`, which takes only
   `YYYY-MM-DD` and holds UTC midnight; `z.coerce.date()` would read
-  `2026-9-14` as local midnight. YAML and TOML turn an unquoted date that
-  is not on the calendar into the next real one (`2027-02-29` into March 1)
-  before the schema sees it, so each program's `generateId` parses its front
-  matter (`impossibleDate`: Astro's own front-matter pattern, js-yaml with
-  timestamps kept as text for `---`, TOML date literals outside comments for
+  `2026-9-14` as local midnight. YAML rolls an unquoted impossible date
+  such as `2027-02-29` into the next real day before the schema sees it, and
+  TOML rolls valid-shaped dates the same way (while a day 32 is a TOML parse
+  error); each program's `generateId` therefore parses its front matter
+  (`impossibleDate`: Astro's own front-matter pattern, js-yaml with
+  timestamps kept as text for `---`, TOML date fields outside comments for
   `+++`; text fields are not scanned) and fails on a date field that is not
   on the calendar. Malformed front matter (`---` YAML or `+++` TOML) is
   caught before the loader runs (`checkProgramYaml` in
-  `src/content.config.ts`), naming the file, line (with leading blank lines
-  counted), and the quoting or indentation rule to fix. An endless rule is
+  `src/content.config.ts`), naming the file and line (with leading blank
+  lines counted), with the YAML quoting/indentation rule or the TOML check
+  hint. `day` normalizes `Date` subclasses (TOML dates) to plain UTC-midnight
+  `Date`s. An endless rule is
   followed `COMPARE_DAYS` past its start and skips when checked, so a `start`
   off it is named as such; `ruleDays` follows endless rules to that window,
   not just 500 occurrences. A time may end before it starts, or at the
@@ -312,9 +315,10 @@
   out the same.
 - `engine/before.cjs` sets reduced motion, a fixed clock, and a seeded
   `Math.random` before each page loads. `run.mjs`'s local server rewrites
-  lazy `<img loading="lazy">` tags to eager before parsing HTML: flipping
-  the attribute after load leaves sticky flyer figures occasionally one
-  pixel off between identical captures. `engine/ready.cjs` waits for the
+  lazy `<img loading="lazy">` tags to eager before parsing HTML, and the
+  program page's sticky flyer figure uses `will-change-transform` so Chromium
+  does not rasterize its fractional sticky layer one pixel differently
+  between identical concurrent captures. `engine/ready.cjs` waits for the
   page's load event, for every visible image to be `complete` (`img.decode()`
   alone can reject before an image has loaded, for example when its request
   is replaced), and for fonts, each for at most 10 seconds; its budget uses
@@ -448,7 +452,15 @@
   pool's condition accepts it. It checks out only `main`'s Firebase settings
   and must never check out or run pull-request code. `deploy-preview` sets its
   channel's `retainedReleaseCount` to 1 through the Hosting API, with the
-  access token the auth step mints.
+  access token the auth step mints. `delete-preview` fails if Firebase cannot
+  list channels or returns malformed JSON; only a clean list with no matching
+  channel reports “No preview channel”.
+- The required `build` context is a commit status posted by preview.yml's
+  `build-status` job from the Site workflow_run's success or failure, not the
+  Site build job's check run (renamed `Site build`); a title/body-only edit
+  creates an all-skipped Site run whose conclusion is `skipped`, so it does
+  not overwrite an earlier failed build status while `build-status` still
+  runs from main with only `statuses: write`.
 - `preview.yml` treats the `visual-diff` artifact as untrusted: it publishes
   only static files, drops the report if it is over 50 MB, and reads nothing
   from it except the five whole-number counts in `summary.json`, which must
