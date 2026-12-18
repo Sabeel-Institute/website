@@ -411,9 +411,10 @@ audience. On smaller screens, a small month leads to a list of the month's
 sessions, where days in a row are one entry that says when they end. Visitors
 can hide an area's sessions.
 
-Three links lead to it, each with a calendar icon: the last item in the
-Programs menu, and the links beside Current programs on the home page and on
-Programs.
+Three links lead to it: See the Calendar beside Explore Programs at the top
+of the home page, a button whose small calendar page shows today's date; the
+last item in the Programs menu; and the link beside Current programs on
+Programs. The last two have a calendar icon.
 
 It needs no edit of its own: a program appears, moves, or leaves as its
 `schedule` and `status` change, and a skipped date (`skip`) is not shown. A

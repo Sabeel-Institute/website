@@ -165,9 +165,13 @@
   day, so a cancelled program's remaining dates never show. `meetings`
   follows an endless rule only up to the last day built. The calendar is
   only on its own page: the home page and Programs link to it, and render
-  none of it. The visual comparison's fixed clock (2026-01-01, in
-  `engine/before.cjs`) is before every month built, so its screenshots show
-  the build's month with no day marked.
+  none of it. The home page's See the Calendar button shows today's day in
+  Houston on its small calendar page, set by an `is:inline` script right
+  after it, which runs as the page is read, so the button never shows
+  another day first (a module script runs after the first paint). The
+  visual comparison's fixed clock (2026-01-01, in `engine/before.cjs`) is
+  before every month built, so its screenshots show the build's month with
+  no day marked.
 - The large calendar is a grid per week. Day numbers fill its first row;
   each run (a part's sessions on days in a row, matched by program and part
   index) is a bar placed by `col-start` and `col-span`, and
