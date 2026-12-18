@@ -11,6 +11,7 @@ import { z } from 'astro/zod';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import yaml from 'js-yaml';
 import * as toml from 'smol-toml';
+import { TomlDate } from 'smol-toml';
 import { attendanceProblems, withAttendance } from './lib/attendance';
 import { FORMATS, checkPart, frontmatterOf, impossibleDate, overlappingParts, regularSessions, repeatsForever } from './lib/schedule';
 import { curlQuotes } from './lib/text';
@@ -57,20 +58,17 @@ const isDay = (v: string) => {
   const d = new Date(`${v}T00:00:00Z`);
   return /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(+d) && d.toISOString().startsWith(v);
 };
+const dateObjectIsDay = (d: Date): boolean => {
+  if (Number.isNaN(d.getTime())) return false;
+  // A TOML date is a TomlDate whose toISOString() is just YYYY-MM-DD; a TOML
+  // date-time has a time part and is not a calendar-day field.
+  if (d instanceof TomlDate) return /^\d{4}-\d{2}-\d{2}$/.test(d.toISOString());
+  return d.toISOString().endsWith('T00:00:00.000Z');
+};
 const day = z
-  .union([z.date(), z.string().refine(isDay, DAY_FORM)], { error: DAY_FORM })
-  // A TOML date is a Date subclass whose toISOString() is just YYYY-MM-DD;
-  // make a plain UTC-midnight Date before checking the time.
-  .transform((v) => (typeof v === 'string' ? new Date(`${v}T00:00:00Z`) : new Date(v.getTime())))
-  .refine(
-    (d) =>
-      !Number.isNaN(d.getTime()) &&
-      d.getUTCHours() === 0 &&
-      d.getUTCMinutes() === 0 &&
-      d.getUTCSeconds() === 0 &&
-      d.getUTCMilliseconds() === 0,
-    DAY_FORM,
-  );
+  .union([z.date().refine(dateObjectIsDay, DAY_FORM), z.string().refine(isDay, DAY_FORM)], { error: DAY_FORM })
+  // Normalize TOML dates (Date subclasses) to plain UTC-midnight Dates.
+  .transform((v) => (typeof v === 'string' ? new Date(`${v}T00:00:00Z`) : new Date(v.getTime())));
 
 /**
  * Malformed YAML in a program's front matter fails with a message naming the

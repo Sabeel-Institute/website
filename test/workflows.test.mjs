@@ -37,11 +37,6 @@ test('delete-preview fails visibly when Firebase cannot list channels', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'delete-preview-'));
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
-  fs.writeFileSync(
-    path.join(bin, 'jq'),
-    '#!/usr/bin/env bash\ninput="$(cat)"\nif [ "$input" = "not json" ]; then exit 1; fi\nprintf \'%s\\n\' "$input"\n',
-    { mode: 0o755 },
-  );
   fs.writeFileSync(path.join(dir, 'firebase.json'), '{"hosting":{"site":"oursabeel-website"}}');
   const npx = (body) => fs.writeFileSync(path.join(bin, 'npx'), `#!/usr/bin/env bash\n${body}\n`, { mode: 0o755 });
   const run = () =>
@@ -54,6 +49,12 @@ test('delete-preview fails visibly when Firebase cannot list channels', () => {
   assert.throws(run);
   npx('echo "not json"; exit 0');
   assert.throws(run);
+  for (const bad of ['{"result":{"channels":[{}]}}', '{"result":{"channels":[null]}}', '{"result":{"channels":[{"name":42}]}}']) {
+    npx(`printf '%s\\n' '${bad}'`);
+    assert.throws(run, undefined, bad);
+  }
+  npx('printf \'%s\\n\' \'{"result":{"channels":[{"name":"/channels/pr-8"}]}}\'');
+  assert.doesNotThrow(run);
 });
 
 test('every visual-diff job step has a time limit, and they fit inside the job limit', () => {

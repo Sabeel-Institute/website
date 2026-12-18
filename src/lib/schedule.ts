@@ -159,33 +159,45 @@ function impossibleValue(value: unknown, seen = new Set<object>(), inDateField =
   return undefined;
 }
 
-/** Removes a TOML comment, respecting quoted strings on the line. */
-function stripTomlComment(line: string): string {
-  let quote: string | undefined;
-  for (let i = 0; i < line.length; i++) {
-    const c = line[i]!;
-    if (quote) {
-      if (c === '\\' && quote === '"') i++;
-      else if (c === quote) quote = undefined;
-    } else if (c === '"' || c === "'") quote = c;
-    else if (c === '#') return line.slice(0, i);
+/** Reads a TOML string at `start`, returning its content and the index after it. */
+function readTomlString(raw: string, start: number): { end: number; content: string } {
+  const quote = raw[start]!;
+  const triple = raw.slice(start, start + 3) === quote.repeat(3);
+  const open = triple ? quote.repeat(3) : quote;
+  let i = start + open.length;
+  let content = '';
+  while (i < raw.length) {
+    if (triple && raw.slice(i, i + open.length) === open) return { end: i + open.length, content };
+    if (!triple && raw[i] === quote) return { end: i + 1, content };
+    if (quote === '"' && raw[i] === '\\') {
+      content += raw[i]!;
+      i++;
+      if (i < raw.length) {
+        content += raw[i]!;
+        i++;
+      }
+      continue;
+    }
+    content += raw[i]!;
+    i++;
   }
-  return line;
+  return { end: raw.length, content };
 }
 
-function bracketBalance(text: string): number {
-  let quote: string | undefined;
-  let balance = 0;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]!;
-    if (quote) {
-      if (c === '\\' && quote === '"') i++;
-      else if (c === quote) quote = undefined;
-    } else if (c === '"' || c === "'") quote = c;
-    else if (c === '[') balance++;
-    else if (c === ']') balance--;
+function skipTomlTrivia(raw: string, i: number): number {
+  while (i < raw.length) {
+    const c = raw[i]!;
+    if (c === ' ' || c === '\t' || c === '\r' || c === '\n') {
+      i++;
+      continue;
+    }
+    if (c === '#') {
+      while (i < raw.length && raw[i] !== '\n') i++;
+      continue;
+    }
+    break;
   }
-  return balance;
+  return i;
 }
 
 function dateTokensIn(text: string): string | undefined {
@@ -196,28 +208,89 @@ function dateTokensIn(text: string): string | undefined {
   return undefined;
 }
 
-/** TOML dates (only in date fields), outside comments; TOML moves impossible dates like YAML does. */
+/**
+ * TOML dates in date fields, including fields inside inline tables and arrays;
+ * comments and text strings are skipped, and triple-quoted strings are skipped
+ * whole. TOML moves impossible dates like YAML does.
+ */
 function impossibleTomlDate(raw: string): string | undefined {
-  let collecting = false;
-  let value = '';
-  for (const line of raw.split(/\r?\n/)) {
-    const cleaned = stripTomlComment(line);
-    if (!collecting) {
-      const match = /^\s*(date|start|end|skip)\s*=\s*(.*)$/.exec(cleaned);
-      if (!match) continue;
-      value = match[2]!;
-      collecting = bracketBalance(value) > 0;
-    } else {
-      value += `\n${cleaned}`;
-      collecting = bracketBalance(value) > 0;
+  let i = 0;
+  while (i < raw.length) {
+    const c = raw[i]!;
+    if (c === ' ' || c === '\t' || c === '\r' || c === '\n') {
+      i++;
+      continue;
     }
-    if (!collecting) {
-      const bad = dateTokensIn(value);
+    if (c === '#') {
+      while (i < raw.length && raw[i] !== '\n') i++;
+      continue;
+    }
+    if (c === '"' || c === "'") {
+      i = readTomlString(raw, i).end;
+      continue;
+    }
+    if (/[A-Za-z_]/.test(c)) {
+      let j = i + 1;
+      while (j < raw.length && /[\w-]/.test(raw[j]!)) j++;
+      const key = raw.slice(i, j);
+      i = j;
+      if (!DATE_KEYS.has(key)) continue;
+      let k = skipTomlTrivia(raw, i);
+      if (raw[k] !== '=') continue;
+      k = skipTomlTrivia(raw, k + 1);
+      const valueStart = k;
+      const ch = raw[k];
+      if (ch === '[') {
+        let depth = 0;
+        let content = '';
+        while (k < raw.length) {
+          const c2 = raw[k]!;
+          if (c2 === '"' || c2 === "'") {
+            const str = readTomlString(raw, k);
+            content += str.content;
+            k = str.end;
+            continue;
+          }
+          if (c2 === '#') {
+            while (k < raw.length && raw[k] !== '\n') k++;
+            continue;
+          }
+          if (c2 === '[') {
+            depth++;
+            k++;
+            continue;
+          }
+          if (c2 === ']') {
+            depth--;
+            k++;
+            if (depth === 0) break;
+            continue;
+          }
+          content += c2;
+          k++;
+        }
+        const bad = dateTokensIn(content);
+        if (bad) return bad;
+        i = k;
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        const str = readTomlString(raw, k);
+        const bad = dateTokensIn(str.content);
+        if (bad) return bad;
+        i = str.end;
+        continue;
+      }
+      let end = valueStart;
+      while (end < raw.length && !/[\s,\]}]/.test(raw[end]!)) end++;
+      const bad = dateTokensIn(raw.slice(valueStart, end));
       if (bad) return bad;
-      value = '';
+      i = end;
+      continue;
     }
+    i++;
   }
-  return collecting ? dateTokensIn(value) : undefined;
+  return undefined;
 }
 
 /**
@@ -361,18 +434,19 @@ const NOT_A_LABEL: [string, RegExp, string][] = [
 function weekdayAbbreviation(label: string): string | undefined {
   const matches = [...label.matchAll(/(?<![A-Za-z])(?:sun|mon|tues?|weds?|thu(?:rs?)?|fri|sat)\.?(?![A-Za-z])/gi)];
   if (!matches.length) return undefined;
-  if (matches.length >= 2) return matches[0]![0].replace(/\.$/, '');
-  const match = matches[0]!;
+  const coreOf = (match: RegExpExecArray) => match[0].replace(/\.$/, '');
+  const nonSat = matches.filter((match) => coreOf(match) !== 'SAT');
+  if (!nonSat.length) return undefined; // SAT (test prep) is an acronym, not Saturday.
+  if (matches.length >= 2) return coreOf(nonSat[0]!);
+  const match = nonSat[0]!;
   const text = match[0];
-  const core = text.replace(/\.$/, '');
-  // SAT (test prep) is an acronym, not Saturday.
-  if (core === 'SAT') return undefined;
+  const core = coreOf(match);
   if (text.endsWith('.')) return core;
   const start = match.index!;
   const end = start + text.length;
   const before = label.slice(0, start);
   const after = label.slice(end);
-  if (/\b(?:on|every|each)\s+(?:(?:other|first|second|third|fourth|fifth|\d+(?:st|nd|rd|th)?)\s+)?$/i.test(before)) return core;
+  if (/\b(?:(?:on|every|each)\s+(?:(?:other|first|second|third|fourth|fifth|\d+(?:st|nd|rd|th)?)\s+)?|(?:starts?|begins?)\s+)$/i.test(before)) return core;
   if (
     /^\s+(?:groups?|classes?|tracks?|sessions?|cohorts?|circles?|sections?|levels?|mornings?|afternoons?|evenings?|nights?|boys?|girls?|kids?|women|men|teens?|youth|adults?|only|programs?|series|parts?)\b/i.test(
       after,
@@ -673,7 +747,10 @@ function* monthlyDatesUntil(part: SchedulePart, info: RuleInfo, end: Date): Gene
       }
       days = days ? days.filter((d) => set.has(d)) : [...set];
     }
-    if (!days) days = [part.start.getUTCDate()];
+    if (!days) {
+      const startDay = part.start.getUTCDate();
+      days = startDay <= monthDays ? [startDay] : [];
+    }
     days.sort((a, b) => a - b);
     for (const day of days) {
       const d = utcDate(y, m, day);

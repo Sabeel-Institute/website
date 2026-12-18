@@ -255,11 +255,16 @@ test('weekday abbreviations in labels are refused whatever their case; ordinary 
     'Sat sessions',
     'Sat.',
     'Weds.',
+    'Starts Sat',
+    'Begins Wed',
   ]) {
     assert.deepEqual(fields(checkPart(part({ label }))), ['label'], label);
   }
-  for (const label of ['Fun in the sun', 'Thus begins', 'Sat in the park', 'Sunrise', 'SAT class', 'SAT morning', 'SAT prep']) {
+  for (const label of ['Fun in the sun', 'Thus begins', 'Sat in the park', 'Sunrise', 'SAT class', 'SAT morning', 'SAT prep', 'SAT prep & SAT math']) {
     assert.deepEqual(checkPart(part({ label })), [], label);
+  }
+  for (const label of ['SAT & Sun', 'SAT & Mon group']) {
+    assert.deepEqual(fields(checkPart(part({ label }))), ['label'], label);
   }
 });
 
@@ -287,6 +292,14 @@ test('negative weekday ordinals and negative monthdays are found in overlaps', (
   assert.equal(overlappingParts([ordinal, { ...ordinal }]).length, 1);
   const monthday = { start: day('2027-01-31'), time: '6:00 PM', repeat: 'FREQ=MONTHLY;BYMONTHDAY=-1' };
   assert.equal(overlappingParts([monthday, { ...monthday }]).length, 1);
+});
+
+test('a plain monthly rule skips months without its start day, without rolling into the next month', () => {
+  const day31 = { start: day('2027-01-31'), time: '6:00 PM', repeat: 'FREQ=MONTHLY;INTERVAL=2' };
+  const first = { start: day('2027-01-01'), time: '6:00 PM', repeat: 'FREQ=MONTHLY;BYMONTHDAY=1' };
+  assert.deepEqual(overlappingParts([day31, first]), []);
+  const also31 = { start: day('2027-01-31'), time: '6:00 PM', repeat: 'FREQ=MONTHLY;BYMONTHDAY=31' };
+  assert.equal(overlappingParts([day31, also31]).length, 1);
 });
 
 test('extreme four-digit years do not crash the schedule check', () => {
@@ -355,6 +368,8 @@ test('TOML impossible date check only looks at date fields, not title or text', 
   assert.equal(impossibleDate('+++\nexpect = "2027-02-29 was a Monday"\ndate = "2027-03-01"\n+++\n'), undefined);
   assert.equal(impossibleDate('+++\ntitle = "ok"\ndate = 2027-02-29\n+++\n'), '2027-02-29');
   assert.equal(impossibleDate('+++\nskip = [2027-01-01, 2027-02-30]\n+++\n'), '2027-02-30');
+  assert.equal(impossibleDate('+++\nschedule = [{ start = 2027-02-29, time = "6:00 PM" }]\n+++\n'), '2027-02-29');
+  assert.equal(impossibleDate('+++\ndate = 2027-03-01\nexpect = """\ndate = 2027-02-29\n"""\n+++\n'), undefined);
 });
 
 test('the last day of a schedule, and none for a rule with no end', () => {

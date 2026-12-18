@@ -413,7 +413,7 @@ jobs:
             printf '%s\n' "$channels" >&2
             exit 1
           fi
-          if ! jq -e '.result.channels | type == "array"' > /dev/null <<<"$channels"; then
+          if ! jq -e '.result.channels | type == "array" and all(.[]; (.name | type) == "string")' > /dev/null <<<"$channels"; then
             echo "::error::Firebase returned an unexpected preview channel list"
             printf '%s\n' "$channels" >&2
             exit 1

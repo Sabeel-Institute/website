@@ -707,8 +707,8 @@ Work through the table in
 
 ### 8. First deploy and a test preview
 
-1. Merge the pull request from step 6. Actions → **Site** shows `build` then
-   `deploy-live`; the live URL serves the site.
+1. Merge the pull request from step 6. Actions → **Site** shows `Site build`
+   then `deploy-live`; the live URL serves the site.
 2. Open a small test pull request. After **Site** finishes, **Preview** runs,
    and a comment with the preview link and a **Visual changes** line appears
    on the pull request. Close it afterwards.
