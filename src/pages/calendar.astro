@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHero from '../components/PageHero.astro';
 import EventCalendar from '../components/EventCalendar.astro';
+import CalendarSubscribe from '../components/CalendarSubscribe.astro';
 import CtaBand from '../components/CtaBand.astro';
 import { getCalendar } from '../lib/content';
 
@@ -17,6 +18,7 @@ const { months, ends, runs } = await getCalendar();
       Every session of our classes, gatherings, and programs, from this month on. Choose one to open its program’s
       page.
     </p>
+    <CalendarSubscribe slot="actions" />
   </PageHero>
 
   <section class="py-14 md:py-16">
