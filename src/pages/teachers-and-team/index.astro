@@ -1,5 +1,4 @@
 ---
-import { getEntry } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PageHero from '../../components/PageHero.astro';
 import SectionHeading from '../../components/SectionHeading.astro';
@@ -7,9 +6,9 @@ import Divider from '../../components/Divider.astro';
 import Icon from '../../components/Icon.astro';
 import TeamCard from '../../components/TeamCard.astro';
 import CtaBand from '../../components/CtaBand.astro';
-import { displayName, getTeamGroup } from '../../lib/content';
+import { displayName, getTeamGroup, teamHasPage } from '../../lib/content';
 
-const founder = (await getEntry('team', 'sameera-shah'))!;
+const [founder] = await getTeamGroup('founder');
 const board = await getTeamGroup('board');
 const teachers = await getTeamGroup('teachers');
 
@@ -48,25 +47,31 @@ const serviceAreas = [
   </PageHero>
 
   <!-- Founder -->
-  <section id="founder" class="scroll-mt-6 bg-sage-mist py-14 md:py-16" aria-labelledby="founder-heading">
-    <div class="container-page">
-      <div class="mx-auto max-w-[44rem] text-center">
-        <p class="eyebrow">{founder.data.role}</p>
-        {founder.data.sub && <p class="mt-1 text-sm font-medium text-ink">{founder.data.sub}</p>}
-        <h2 id="founder-heading" class="display-md mt-2 sm:text-[2.4rem]">Meet {displayName(founder)}.</h2>
-        <Divider align="center" class="mt-4" />
-        <p class="mt-5 text-[17px] leading-[1.85] text-ink">
-          Sameera Shah leads Sabeel’s educational vision. She earned a B.Sc. (Honors) in
-          Economics from LUMS, completed her ‘Alimiyyah credential through Wifaq ul Madaris in 2009, and later
-          completed certification in Advanced Qur’an Study and Tafsir and in Advanced Islamic Jurisprudence through
-          Whitethread Institute.
-        </p>
-        <a href={`/teachers-and-team/${founder.id}/`} class="link-arrow mt-5 text-lg">
-          Read Sameera’s bio <Icon name="arrow-right" class="size-5" />
-        </a>
-      </div>
-    </div>
-  </section>
+  {
+    founder && (
+      <section id="founder" class="scroll-mt-6 bg-sage-mist py-14 md:py-16" aria-labelledby="founder-heading">
+        <div class="container-page">
+          <div class="mx-auto max-w-[44rem] text-center">
+            <p class="eyebrow">{founder.data.role}</p>
+            {founder.data.sub && <p class="mt-1 text-sm font-medium text-ink">{founder.data.sub}</p>}
+            <h2 id="founder-heading" class="display-md mt-2 sm:text-[2.4rem]">Meet {displayName(founder)}.</h2>
+            <Divider align="center" class="mt-4" />
+            <p class="mt-5 text-[17px] leading-[1.85] text-ink">
+              Sameera Shah leads Sabeel’s educational vision. She earned a B.Sc. (Honors) in
+              Economics from LUMS, completed her ‘Alimiyyah credential through Wifaq ul Madaris in 2009, and later
+              completed certification in Advanced Qur’an Study and Tafsir and in Advanced Islamic Jurisprudence through
+              Whitethread Institute.
+            </p>
+            {teamHasPage(founder) && (
+              <a href={`/teachers-and-team/${founder.id}/`} class="link-arrow mt-5 text-lg">
+                Read Sameera’s bio <Icon name="arrow-right" class="size-5" />
+              </a>
+            )}
+          </div>
+        </div>
+      </section>
+    )
+  }
 
   <!-- Board -->
   <section id="board" class="scroll-mt-6 py-14 md:py-16" aria-labelledby="board-heading">

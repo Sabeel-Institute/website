@@ -22,8 +22,10 @@ import {
   assertBespokePages,
   assertProgramDates,
   assertProgramImages,
+  assertProgramInstructors,
   assertProgramPlaces,
   assertProgramText,
+  assertUniqueIds,
   programLocation,
   programSchedule,
   renderCardText,
@@ -34,11 +36,14 @@ import {
 } from '../../lib/content';
 
 export const getStaticPaths = (async () => {
-  const programs = (await getCollection('programs')).filter((p) => !p.data.draft);
+  const all = await getCollection('programs');
+  assertUniqueIds();
+  await assertProgramInstructors(all);
+  await assertProgramPlaces(all);
+  const programs = all.filter((p) => !p.data.draft);
   assertBespokePages(programs);
   assertProgramImages(programs);
   assertProgramText(programs);
-  await assertProgramPlaces(programs);
   assertProgramDates(programs);
   return programs.filter((p) => !p.data.page).map((program) => ({ params: { slug: program.id }, props: { program } }));
 }) satisfies GetStaticPaths;
@@ -78,7 +83,7 @@ const laterNote = completed
   : 'Registration for this program has closed. Join the interest list to hear when it is offered again.';
 const { Content } = await render(program);
 const body = program.body?.trim();
-const instructors = await resolveInstructors(d.instructors);
+const instructors = await resolveInstructors(program);
 const flyerFull = d.flyer ? await getImage({ src: d.flyer, width: 1600 }) : undefined;
 const when = await programSchedule(program);
 const location = await programLocation(program);

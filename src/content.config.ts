@@ -8,9 +8,10 @@
 import { defineCollection, reference } from 'astro:content';
 import { glob, file } from 'astro/loaders';
 import { z } from 'astro/zod';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import yaml from 'js-yaml';
 import { attendanceProblems, withAttendance } from './lib/attendance';
-import { FORMATS, checkPart, impossibleDate, overlappingParts, regularSessions, repeatsForever } from './lib/schedule';
+import { FORMATS, checkPart, frontmatterText, impossibleDate, overlappingParts, regularSessions, repeatsForever } from './lib/schedule';
 import { curlQuotes } from './lib/text';
 
 /** The three program areas that organise Programs and the archive. */
@@ -60,24 +61,59 @@ const day = z
   .transform((v) => (typeof v === 'string' ? new Date(`${v}T00:00:00Z`) : v))
   .refine((d) => d.toISOString().endsWith('T00:00:00.000Z'), DAY_FORM);
 
+/**
+ * Malformed YAML in a program's front matter fails with a message naming the
+ * file and line and what to change, before Astro's loader reports js-yaml's
+ * bare error. A one-line `registration: zeffy: name` is the usual cause.
+ */
+const PROGRAM_DIR = 'src/content/programs';
+function checkProgramYaml(): void {
+  for (const entry of readdirSync(PROGRAM_DIR, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const file = `${PROGRAM_DIR}/${entry.name}/index.md`;
+    if (!existsSync(file)) continue;
+    const raw = frontmatterText(readFileSync(file, 'utf8'));
+    if (raw === undefined) continue;
+    try {
+      yaml.load(raw);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      const mark = (error as { mark?: { line?: number } }).mark;
+      const line = typeof mark?.line === 'number' ? mark.line + 1 : undefined;
+      throw new Error(
+        `${file}${line ? ` line ${line}` : ''}: ${reason.split('\n')[0]}. ` +
+          'In YAML, a line whose value contains ": " must be in quotes, and a field with lines under it puts them on the next line, indented (see Fields in AGENTS.md).',
+      );
+    }
+  }
+}
+
+const programFiles = glob({
+  pattern: '*/index.md',
+  base: './src/content/programs',
+  generateId: ({ entry, base }) => {
+    const id = entry.split('/')[0]!;
+    if (!slugPattern.test(id)) {
+      throw new Error(`Program folder "${id}" must be lowercase words joined by hyphens, e.g. "mommy-burnout-2026".`);
+    }
+    if (RESERVED_SLUGS.has(id)) {
+      throw new Error(`Program folder "${id}" is reserved for a program-area page; choose another name.`);
+    }
+    // Here, because the schema only sees the date YAML made of it.
+    const date = impossibleDate(readFileSync(new URL(`./${entry}`, base), 'utf8'));
+    if (date) throw new Error(`src/content/programs/${entry}: ${date} is not a date on the calendar (see Schedule in AGENTS.md).`);
+    return id;
+  },
+});
+
 const programs = defineCollection({
-  loader: glob({
-    pattern: '*/index.md',
-    base: './src/content/programs',
-    generateId: ({ entry, base }) => {
-      const id = entry.split('/')[0]!;
-      if (!slugPattern.test(id)) {
-        throw new Error(`Program folder "${id}" must be lowercase words joined by hyphens, e.g. "mommy-burnout-2026".`);
-      }
-      if (RESERVED_SLUGS.has(id)) {
-        throw new Error(`Program folder "${id}" is reserved for a program-area page; choose another name.`);
-      }
-      // Here, because the schema only sees the date YAML made of it.
-      const date = impossibleDate(readFileSync(new URL(`./${entry}`, base), 'utf8'));
-      if (date) throw new Error(`src/content/programs/${entry}: ${date} is not a date on the calendar (see Schedule in AGENTS.md).`);
-      return id;
+  loader: {
+    name: programFiles.name,
+    load: async (context) => {
+      checkProgramYaml();
+      return programFiles.load(context);
     },
-  }),
+  },
   schema: ({ image }) => {
     /** A team member id (file name in src/content/team) or a guest written inline. */
     const instructor = z.union([
@@ -190,7 +226,7 @@ const programs = defineCollection({
          * shows in place of its dates ("2 years · Starts 2027").
          */
         card: z.union([text, z.array(text).min(1).max(2)]).optional(),
-        /** Three to five things students will learn. */
+        /** One to eight things students will learn. */
         outcomes: z.array(text).min(1).max(8).optional(),
         instructors: z.array(instructor).min(1).optional(),
         /** Teaching format, activities, homework, parent role, participation, and anything to bring or know first; Markdown without headings. */

@@ -24,3 +24,21 @@ export function curlQuotes(text: string): string {
  * default, and symbols made emoji by the variation selector (✂️).
  */
 export const EMOJI = /\p{Regional_Indicator}{2}|\p{Emoji_Presentation}|\p{Extended_Pictographic}️/gu;
+
+/** First `words` words of a Markdown body as plain text, with curly quotes. */
+export function excerpt(markdown: string | undefined, words = 22): string {
+  const text = curlQuotes(
+    (markdown ?? '')
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/^\s{0,3}(?:#{1,6}|>|[-*+]|\d+\.)\s+/gm, '')
+      .replace(/[*_~]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  );
+  const parts = text.split(' ');
+  return parts.length <= words ? text : `${parts.slice(0, words).join(' ')}…`;
+}

@@ -27,20 +27,44 @@ import { followLink, registrationMismatch } from './registration.mjs';
 /** An hour on a 12-hour clock. */
 const HOUR = String.raw`(?:1[0-2]|0?[1-9])`;
 
-/** A clock time or range, a month and day, or a weekday. */
+/**
+ * A clock time or range, a month and day, a slash date, or a weekday. A
+ * clock time has AM/PM (or is part of a range), so scripture references such
+ * as "2:25" are not read as times; a slash date is checked by the context
+ * around it, so grades such as "Grades 3/4" and fractions are not dates.
+ */
 const TYPED = new RegExp(
   [
     String.raw`${HOUR}(?::\d{2})? ?(?:[ap]\.?m\.?)? ?[–-] ?${HOUR}(?::\d{2})? ?[ap]\.?m\b`,
-    String.raw`${HOUR}:[0-5]\d(?: ?[ap]\.?m)?\b`,
-    String.raw`${HOUR} ?[ap]\.?m\b`,
+    String.raw`${HOUR}:[0-5]\d ?(?:a|p)\.?m\.?\b`,
+    String.raw`${HOUR} ?(?:a|p)\.?m\.?\b`,
     String.raw`(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)(?:uary|ruary|ch|il|ust|ember|tember|ober)?\.? \d{1,2}(?:st|nd|rd|th)?\b`,
+    String.raw`\d{1,2}\/\d{1,2}(?:\/\d{2,4})?`,
     String.raw`(?:sun|mon|tues|wednes|thurs|fri|satur)days?\b`,
   ].map((p) => `\\b${p}`).join('|'),
   'gi',
 );
 
+/** Whether a slash date is really a date, not a grade, an age, a fraction, or a measurement. */
+const isDate = (description, match, offset) => {
+  const [month, day, year] = match.split('/').map(Number);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  if (year !== undefined && day > 31) return false;
+  const before = description.slice(Math.max(0, offset - 24), offset);
+  const after = description.slice(offset + match.length, offset + match.length + 20);
+  if (/\b(?:grades?|ages?|levels?|parts?|chapters?|juz|verses?|ayat|surahs?)\s*$/i.test(before)) return false;
+  if (/^\s*(?:hours?|hrs?|minutes?|mins?|seconds?|secs?|cups?|percent|%|of\s+a\s+(?:hour|day|week|month|year))\b/i.test(after)) return false;
+  return true;
+};
+
 /** The days, dates, and times a description gives, each once. */
-export const typedDates = (description) => [...new Set(description.match(TYPED) ?? [])];
+export const typedDates = (description) => [
+  ...new Set(
+    [...description.matchAll(TYPED)]
+      .filter((m) => !/\d\/\d/.test(m[0]) || isDate(description, m[0], m.index))
+      .map((m) => m[0]),
+  ),
+];
 
 const shorten = (s, max) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 
@@ -53,7 +77,7 @@ const shorten = (s, max) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}�
 const plain = (s) =>
   shorten(s.replace(/\s+/g, ' ').trim(), 220)
     .replace(/[\\`*_[\]<>|~&]/g, '\\$&')
-    .replace(/[@#]|:\/\/|\bwww\.|\bgh-/gi, (m) => `${m[0]}\u2060${m.slice(1)}`);
+    .replace(/[@#]|:\/\/|(?<![A-Za-z0-9])www\.|(?<![A-Za-z0-9])gh-/gi, (m) => `${m[0]}\u2060${m.slice(1)}`);
 const quote = (s) => `“${plain(s.replace(/^["“]+|["”]+$/g, ''))}”`;
 const sentence = (s) => (s ? ` ${plain(s.replace(/[.\s]*$/, '.'))}` : '');
 

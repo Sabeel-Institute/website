@@ -1,9 +1,13 @@
 import type { ImageMetadata } from 'astro';
 import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
 import { satteri } from '@astrojs/markdown-satteri';
+import { readFileSync } from 'node:fs';
 import { site, type AreaId } from '../site.config';
 import { attendance, describeSchedule, lastDay, type ScheduleText } from './schedule';
+import { duplicateId } from './content-checks';
 import { EMOJI } from './text';
+
+export { excerpt } from './text';
 
 export type Program = CollectionEntry<'programs'>;
 export type TeamMember = CollectionEntry<'team'>;
@@ -129,6 +133,8 @@ export async function programSchedule(program: Program): Promise<ScheduleText> {
 }
 
 type Venue = {
+  /** Just the place or room's own name, as written in venues.yaml. */
+  ownName: string;
   /** As pages name it: a room with the place it is in, "Sabeel Classroom at Masjid Istiqlal". */
   name: string;
   /** The place itself, for a room the one it is in. */
@@ -140,7 +146,7 @@ async function venueIndex(): Promise<Map<string, Venue>> {
   const all = new Map((await getCollection('venues')).map((v) => [v.id, v.data]));
   return new Map(
     [...all].map(([id, v]) => {
-      if (!v.at) return [id, { name: v.name, site: v }];
+      if (!v.at) return [id, { ownName: v.name, name: v.name, site: v }];
       const site = all.get(v.at.id);
       if (!site || site.at) {
         throw new Error(
@@ -148,7 +154,7 @@ async function venueIndex(): Promise<Map<string, Venue>> {
             'at is the id of the building or park the room is in (see Venues in AGENTS.md).',
         );
       }
-      return [id, { name: `${v.name} at ${site.name}`, site }];
+      return [id, { ownName: v.name, name: `${v.name} at ${site.name}`, site }];
     }),
   );
 }
@@ -164,7 +170,7 @@ const venueIds = ({ data: { venue, schedule } }: Program): string[] => [
  */
 export async function assertProgramPlaces(programs: Program[]): Promise<void> {
   const venues = await venueIndex();
-  const names = [...venues.values()].flatMap((v) => [v.name, v.site.name]);
+  const names = [...new Set([...venues.values()].flatMap((v) => [v.ownName, v.name, v.site.name]))].sort((a, b) => b.length - a.length);
   for (const p of programs) {
     const unknown = venueIds(p).filter((id) => !venues.has(id));
     if (unknown.length) {
@@ -220,13 +226,54 @@ export function programYear(program: Program): number {
   return firstDay(program).getUTCFullYear();
 }
 
+/**
+ * Every program's `instructors` names a team file that exists, so a missing
+ * reference fails with the program and field rather than a TypeError later.
+ */
+export async function assertProgramInstructors(programs: Program[]): Promise<void> {
+  for (const p of programs) {
+    for (const item of p.data.instructors ?? []) {
+      if ('name' in item) continue;
+      const member = await getEntry(item);
+      if (!member) {
+        throw new Error(
+          `Program "${p.id}" lists the instructor "${item.id}", but src/content/team/${item.id}.md does not exist. ` +
+            'Correct the file name, or add the person under src/content/team/ (see Team in AGENTS.md).',
+        );
+      }
+    }
+  }
+}
+
+/**
+ * Every venue and testimonial id is unique. Astro's file loader keeps the
+ * last entry with a repeated id and only warns, so this fails the build.
+ */
+export function assertUniqueIds(): void {
+  const files: [string, string, string][] = [
+    ['src/content/venues.yaml', 'venue', 'Venues'],
+    ['src/content/testimonials.yaml', 'testimonial', 'Testimonials'],
+  ];
+  for (const [file, what, see] of files) {
+    const error = duplicateId(file, readFileSync(file, 'utf8'), what, see);
+    if (error) throw new Error(error);
+  }
+}
+
 /** Team references become linked names; inline guests pass through. */
-export async function resolveInstructors(list: Program['data']['instructors']): Promise<Instructor[]> {
+export async function resolveInstructors(program: Program): Promise<Instructor[]> {
+  const list = program.data.instructors;
   if (!list) return [];
   return Promise.all(
     list.map(async (item) => {
       if ('name' in item) return item;
-      const member = (await getEntry(item))!;
+      const member = await getEntry(item);
+      if (!member) {
+        throw new Error(
+          `Program "${program.id}" lists the instructor "${item.id}", but src/content/team/${item.id}.md does not exist. ` +
+            'Correct the file name, or add the person under src/content/team/ (see Team in AGENTS.md).',
+        );
+      }
       return {
         name: displayName(member),
         role: member.data.role,
@@ -350,7 +397,13 @@ export async function getGalleryPhotos(): Promise<GalleryPhoto[]> {
         );
       }
       if (!ref) return { image, alt };
-      const program = (await getEntry(ref))!;
+      const program = await getEntry(ref);
+      if (!program) {
+        throw new Error(
+          `The gallery photo "${alt}" names program "${ref.id}", which is not a program in src/content/programs/. ` +
+            'Correct the photo’s program field, or remove it.',
+        );
+      }
       if (program.data.draft) {
         throw new Error(
           `The gallery photo "${alt}" names program "${program.id}", which is a draft and not on the site. ` +
@@ -375,15 +428,4 @@ export function teamHasPage(member: TeamMember): boolean {
 
 export function displayName(member: TeamMember): string {
   return `${member.data.honorific} ${member.data.name}`;
-}
-
-/** First `words` words of a Markdown body as plain text. */
-export function excerpt(markdown: string | undefined, words = 22): string {
-  const text = (markdown ?? '')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/[#*_>`]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const parts = text.split(' ');
-  return parts.length <= words ? text : `${parts.slice(0, words).join(' ')}…`;
 }

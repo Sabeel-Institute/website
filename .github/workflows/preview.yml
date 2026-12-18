@@ -59,7 +59,11 @@ jobs:
             echo "No pull request found for $HEAD_SHA, so no preview"
             exit 0
           fi
-          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" -q .state)" != open ]]; then
+          if ! state="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" -q .state)"; then
+            echo "::error::Could not read pull request #$number from GitHub"
+            exit 1
+          fi
+          if [[ "$state" != open ]]; then
             echo "Pull request #$number is closed, so no preview"
             exit 0
           fi
@@ -143,6 +147,12 @@ jobs:
           workload_identity_provider: projects/215221958617/locations/global/workloadIdentityPools/github/providers/github-oidc
           service_account: github-action-1388459667@oursabeel-website.iam.gserviceaccount.com
           token_format: access_token
+
+      - name: Cache Firebase CLI
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm/_npx
+          key: firebase-tools-15-${{ runner.os }}
 
       - name: Deploy preview channel
         id: preview
@@ -355,6 +365,12 @@ jobs:
         with:
           workload_identity_provider: projects/215221958617/locations/global/workloadIdentityPools/github/providers/github-oidc
           service_account: github-action-1388459667@oursabeel-website.iam.gserviceaccount.com
+
+      - name: Cache Firebase CLI
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm/_npx
+          key: firebase-tools-15-${{ runner.os }}
 
       - name: Delete preview channel
         env:

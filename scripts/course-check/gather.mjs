@@ -66,13 +66,19 @@ export async function pullRequest({ number, sha, site, codes: codesFile }) {
     if (batch.length < 100) break;
   }
   const programs = new Map();
-  /** Files this pull request deletes: a program without them has none, not main's. */
+  /** Files this pull request deletes or renames away: the program has none, not main's. */
   const removed = new Set();
+  const markRemoved = (path) => {
+    const [, folder, name] = /^src\/content\/programs\/([a-z0-9-]+)\/(.+)$/.exec(path) ?? [];
+    if (folder) removed.add(`${folder}/${name}`);
+  };
   for (const f of files) {
     const [, folder, name] = /^src\/content\/programs\/([a-z0-9-]+)\/(.+)$/.exec(f.filename) ?? [];
     if (!folder) continue;
-    if (f.status === 'removed') removed.add(`${folder}/${name}`);
+    if (f.status === 'removed') markRemoved(f.filename);
     else programs.set(folder, [...(programs.get(folder) ?? []), name]);
+    // GitHub lists a rename or copy as one file; its old path is gone too.
+    if (f.previous_filename) markRemoved(f.previous_filename);
   }
 
   const changes = [];

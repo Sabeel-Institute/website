@@ -1,18 +1,18 @@
 // Which pages of the site the visual comparison screenshots (see run.mjs).
 //
 // A page whose HTML is identical in both builds renders identically as long
-// as every file it loads is identical. Astro names the files it generates
-// under _astro/ after a hash, so a page that loads changed styles, scripts,
-// fonts or images has changed HTML. Any other file that differs (a file from
-// public/, or a generated file that kept its name) is looked for by name:
-// the pages whose HTML names it are compared, and every page is when a style
-// or script names it. A file nothing names, such as the sitemap, changes no
-// page.
+// as every file it shows or styles itself with is identical. Astro names the
+// files it generates under _astro/ after a hash, so a page that loads changed
+// styles, scripts, fonts or images has changed HTML. Any other file that
+// differs (a file from public/, or a generated file that kept its name) is
+// matched to the pages whose rendered resources name it; a style or script
+// counts for the pages that load it. Files that only appear in metadata, such
+// as the favicon or a link preview, are not screenshotted, and a file nothing
+// names (the sitemap) changes no page.
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-/** Every page in both builds, with its route, title, and status: added, removed, changed, or unchanged. */
 export async function classifyPages(before, after) {
   const beforeFiles = await listFiles(before);
   const afterFiles = await listFiles(after);
@@ -22,37 +22,64 @@ export async function classifyPages(before, after) {
 
   // A file under _astro/ that only one build has is covered by the HTML check:
   // its name is new, so only pages whose HTML changed load it.
-  const changedNames = [];
+  const changedFiles = [];
   for (const file of all) {
     if (file.endsWith('.html')) continue;
     const inBoth = beforeFiles.has(file) && afterFiles.has(file);
     if (inBoth ? await same(file) : file.startsWith('_astro/')) continue;
-    changedNames.push(path.posix.basename(file));
-  }
-  const namesChanged = (text) => changedNames.find((name) => text.includes(name));
-  const read = (root, file) => fs.readFile(path.join(root, file), 'utf8');
-  // A style or script may load a file on any page.
-  let everyPage = false;
-  for (const [root, files] of changedNames.length ? [[before, beforeFiles], [after, afterFiles]] : []) {
-    for (const file of [...files].filter((name) => /\.(css|js)$/.test(name))) {
-      const name = namesChanged(await read(root, file));
-      if (name) {
-        console.log(`${name} differs and ${file} names it, so every page is compared`);
-        everyPage = true;
-        break;
-      }
-    }
-    if (everyPage) break;
+    changedFiles.push(file);
   }
 
+  const read = (root, file) => fs.readFile(path.join(root, file), 'utf8');
   const pages = [];
-  for (const file of all.filter((name) => name.endsWith('.html'))) {
+  const htmlFiles = all.filter((file) => file.endsWith('.html'));
+  const pageAssetRefs = new Map();
+  const assetPages = new Map(); // asset path -> Set of page routes loading it
+
+  const addAsset = (route, asset) => {
+    if (!asset) return;
+    let refs = pageAssetRefs.get(route);
+    if (!refs) pageAssetRefs.set(route, (refs = new Set()));
+    refs.add(asset);
+    let routes = assetPages.get(asset);
+    if (!routes) assetPages.set(asset, (routes = new Set()));
+    routes.add(route);
+  };
+
+  for (const file of htmlFiles) {
+    const inAfter = afterFiles.has(file);
+    const route = routeOf(file);
+    const html = await read(inAfter ? after : before, file);
+    const baseDir = path.posix.dirname(file === 'index.html' ? '' : route.replace(/^\//, ''));
+    for (const asset of resourcesIn(html, baseDir === '.' ? '' : baseDir)) addAsset(route, asset);
+  }
+
+  // Pages whose rendered resources changed, directly or through a changed CSS
+  // or JS file their pages load.
+  const pagesToCompare = new Set();
+  for (const file of changedFiles) {
+    for (const route of assetPages.get(file) ?? []) pagesToCompare.add(route);
+    const names = nameVariants(file);
+    for (const [root, files] of [
+      [before, beforeFiles],
+      [after, afterFiles],
+    ]) {
+      for (const asset of files) {
+        if (!/\.(css|js)$/.test(asset)) continue;
+        const text = await read(root, asset);
+        if (!names.some((name) => text.includes(name))) continue;
+        for (const route of assetPages.get(asset) ?? []) pagesToCompare.add(route);
+      }
+    }
+  }
+
+  for (const file of htmlFiles) {
     const inAfter = afterFiles.has(file);
     let status;
     if (!beforeFiles.has(file)) status = 'added';
     else if (!inAfter) status = 'removed';
-    else if (everyPage || !(await same(file))) status = 'changed';
-    else status = changedNames.length && namesChanged(await read(after, file)) ? 'changed' : 'unchanged';
+    else if (!(await same(file))) status = 'changed';
+    else status = pagesToCompare.has(routeOf(file)) ? 'changed' : 'unchanged';
     const html = await fs.readFile(path.join(inAfter ? after : before, file), 'utf8');
     pages.push({ route: routeOf(file), title: titleOf(html), status, inAfter });
   }
@@ -74,14 +101,91 @@ function routeOf(file) {
   return `/${file}`;
 }
 
-const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
-// The page's title up to " | ", which leaves out the site name.
-function titleOf(html) {
-  const raw = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1].split(' | ')[0].trim() ?? '';
-  return raw.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (entity, name) => {
+function decodeEntities(text) {
+  return text.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (entity, name) => {
     if (name[0] !== '#') return ENTITIES[name.toLowerCase()] ?? entity;
     const code = name[1].toLowerCase() === 'x' ? parseInt(name.slice(2), 16) : Number(name.slice(1));
     return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
   });
+}
+
+/** A URL as a file path relative to the build root, or undefined for an external or data URL. */
+function assetPath(ref, baseDir) {
+  const clean = decodeEntities(ref.trim()).replace(/[?#].*$/, '');
+  if (!clean || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(clean)) return undefined;
+  let decoded;
+  try {
+    decoded = decodeURIComponent(clean);
+  } catch {
+    decoded = clean;
+  }
+  if (decoded.startsWith('/')) return decoded.slice(1);
+  if (decoded.startsWith('./')) decoded = decoded.slice(2);
+  const joined = baseDir ? path.posix.join(baseDir, decoded) : decoded;
+  const normalized = path.posix.normalize(joined);
+  return normalized.startsWith('..') ? undefined : normalized;
+}
+
+const ATTRS = /([:\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g;
+function attrsOf(tag) {
+  const attrs = {};
+  for (const m of tag.matchAll(ATTRS)) attrs[m[1].toLowerCase()] = m[2] ?? m[3] ?? m[4] ?? '';
+  return attrs;
+}
+
+function srcsetPaths(srcset, baseDir) {
+  return srcset
+    .split(',')
+    .map((candidate) => candidate.trim().split(/\s+/)[0])
+    .map((ref) => assetPath(ref, baseDir))
+    .filter(Boolean);
+}
+
+/** The local files a page's rendered elements load. */
+function resourcesIn(html, baseDir) {
+  const assets = new Set();
+  const add = (asset) => asset && assets.add(asset);
+  const withoutCode = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+  for (const tag of withoutCode.matchAll(/<(link|script|img|source|video|audio|embed|object|input)\b([^>]*)>/gi)) {
+    const name = tag[1].toLowerCase();
+    const attrs = attrsOf(tag[2]);
+    if (name === 'link') {
+      const rel = (attrs.rel ?? '').toLowerCase().split(/\s+/);
+      if (rel.includes('stylesheet') || (rel.includes('preload') && !['icon', 'favicon'].some((r) => rel.includes(r)))) {
+        add(assetPath(attrs.href ?? '', baseDir));
+      }
+    } else if (name === 'script') {
+      add(assetPath(attrs.src ?? '', baseDir));
+    } else if (name === 'input') {
+      if ((attrs.type ?? '').toLowerCase() === 'image') add(assetPath(attrs.src ?? '', baseDir));
+    } else {
+      add(assetPath(attrs.src ?? '', baseDir));
+      if (attrs.poster) add(assetPath(attrs.poster, baseDir));
+      if (attrs.srcset) for (const asset of srcsetPaths(attrs.srcset, baseDir)) add(asset);
+      if (attrs.data) add(assetPath(attrs.data, baseDir));
+    }
+    if (attrs.style) for (const ref of cssUrls(attrs.style)) add(assetPath(ref, baseDir));
+  }
+  for (const style of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
+    for (const ref of cssUrls(style[1])) add(assetPath(ref, baseDir));
+  }
+  return assets;
+}
+
+function cssUrls(text) {
+  return [...text.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^'")]+))\s*\)/gi)].map((m) => m[1] ?? m[2] ?? m[3]);
+}
+
+/** The forms a file name can take when written in HTML, CSS, or a URL. */
+function nameVariants(file) {
+  const base = path.posix.basename(file);
+  return [...new Set([file, `/${file}`, base, encodeURIComponent(base), encodeURIComponent(file)])];
+}
+
+// The page's title up to " | ", which leaves out the site name.
+function titleOf(html) {
+  const raw = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1].split(' | ')[0].trim() ?? '';
+  return decodeEntities(raw);
 }

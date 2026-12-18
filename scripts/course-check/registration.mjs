@@ -76,7 +76,9 @@ export async function registrationMismatch(codes, register, follow = followLink)
     const to = (await follow(href)) ?? href;
     page = formOf(to) ?? { kind: 'other', host: new URL(to).hostname };
   }
-  if (page && scanned.some((s) => same(s.form, page))) return undefined;
-  const { code, form } = scanned[0];
-  return { code, flyer: form, page };
+  // Every registration QR code on the flyer must agree with Register: one
+  // matching code does not excuse another that leads somewhere else.
+  const wrong = page ? scanned.find((s) => !same(s.form, page)) : scanned[0];
+  if (!wrong) return undefined;
+  return { code: wrong.code, flyer: wrong.form, page };
 }

@@ -399,13 +399,15 @@ Every program gets a page in one of two ways:
   from the fields, in a fixed order:
   1. Status and area label, title, summary, `highlight`, Register and Ask a
      Question buttons, photo.
-  2. The facts: Audience, Dates, Schedule, Location, Fee (with the Financial
-     aid link under it while people can join), and Registration deadline.
+  2. The facts: Audience, Dates, Schedule, Location, Fee (omitted from a
+     completed program's record; with the Financial aid link under it while
+     people can join), and Registration deadline.
   3. “About this program”. A program with `outcomes` or a Markdown body
-     shows “What students will learn” (or the body as “What to know”), then
-     the Instructor, What to expect, and Policies cards, then the body as
-     “Program details”, with the original flyer pinned beside them. A
-     program with neither shows its flyer with the cards beside it.
+     shows “What students will learn” (or the body as “What to know”, or
+     “About the program” for a completed program), then the Instructor, What
+     to expect, and Policies cards, then the body as “Program details”, with
+     the original flyer pinned beside them. A program with neither shows its
+     flyer with the cards beside it.
   4. A closing band (“Ready to join?”; “Registration opens soon.”, or
      “Coming soon.” without registration; or “Interested in a future
      offering?”, by status).
@@ -454,7 +456,7 @@ on-site, `venue`. Everything else is optional. The build stops on a field that i
 | `deadline` | Registration deadline text | `Register by Wednesday, October 7` |
 | `highlight` | A short line above the Register button: an early-bird price, limited seats, a new date. Shown until registration closes | `Register by October 20 and save $5.` |
 | `card` | Only without a schedule: one or two lines a card, or a Programs list, shows in place of its year; see Cards | `2 years · Starts 2027` |
-| `outcomes` | Three to five things students will learn (list) | |
+| `outcomes` | One to eight things students will learn (list) | |
 | `instructors` | Team file names and/or inline guests `{ name, role, highlights }` | `sameera-shah` |
 | `expect` | Teaching format, activities, participation, and anything to bring or know first; Markdown without headings (see below) | |
 | `policies` | Attendance, refunds, recording, safeguarding; Markdown without headings (see below) | |
@@ -715,10 +717,13 @@ under the role), `highlights`, and `listed` (`false` hides the person).
 Each person has a short bio and a long one, both as the organisation writes
 them. The short bio is `highlights`: up to three short lines of studies and
 degrees, never roles or jobs (`Sabeel Graduate`, `‘Alimiyyah`,
-`BS Biochemistry`), shown under the name and `role` on the Teachers & Team
-page. The long bio is the Markdown body, shown on the person's own page,
-`/teachers-and-team/<name>/`, which every listed person with a body gets.
-Refer to people in programs by file name under `instructors`.
+`BS Biochemistry`), shown under the name and `role` on their Teachers & Team
+card and on their own page (the founder's section on Teachers & Team shows
+her role, sub line, and bio link instead). The long bio is the Markdown
+body, shown on the person's own page, `/teachers-and-team/<name>/`, which
+every listed person with a body gets.
+Refer to people in programs by file name under `instructors`; the build stops
+on an instructor file name that does not exist.
 
 - **Add a person:** create `src/content/team/<name>.md`, where `<name>` is
   their name in lowercase words joined by hyphens (`sameera-shah`). Give it an
@@ -753,13 +758,14 @@ Istiqlal”) and link that place's address.
 
 Programs name one by its `id` in `venue`, or in a part of their `schedule`.
 Look for the place here first, under any spelling, and add it only if it is
-new. The build stops on a venue that is not in this file.
+new. The build stops on a venue that is not in this file, or on a repeated
+id.
 
 ### Testimonials (`src/content/testimonials.yaml`)
 
-`id` (unique), `program` (the program the quote is about, as the student or
-parent names it), and `quote` (their words, exactly as given). No page shows
-testimonials at the moment.
+`id` (unique; the build stops on a repeated id), `program` (the program the
+quote is about, as the student or parent names it), and `quote` (their words,
+exactly as given). No page shows testimonials at the moment.
 
 ### Photos (`src/assets/photos/<slot>.jpg`)
 

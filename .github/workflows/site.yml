@@ -8,6 +8,8 @@ name: Site
 
 on:
   pull_request:
+    # edited catches retargeting a pull request to main, which must run the checks.
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
 
@@ -27,6 +29,8 @@ env:
 
 jobs:
   build:
+    # A title or body edit needs no rebuild; a base-branch edit does.
+    if: github.event_name != 'pull_request' || github.event.action != 'edited' || github.event.changes.base != null
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -97,16 +101,26 @@ jobs:
       # running, failed, or older than its artifact's 7 days).
       - name: Find main's build
         id: main
+        timeout-minutes: 5
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha="$(git rev-parse HEAD^1)"
-          run="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow site.yml --event push --commit "$sha" --status success --limit 1 --json databaseId -q '.[0].databaseId')"
+          # The build job's artifact is usable even while deploy-live is still
+          # running or if it failed, so do not require the run to have succeeded.
+          line="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow site.yml --event push --commit "$sha" --limit 1 --json databaseId,createdAt -q '.[0] | "\(.databaseId) \(.createdAt)"')"
+          run="${line%% *}"
+          created="${line#* }"
+          year="$(date -u +%Y)"
+          # The footer prints the build year: rebuild main if its artifact was
+          # built in another year, or when there is no usable push run.
+          if [[ -z "$run" || "$run" == "$line" || "${created:0:4}" != "$year" ]]; then run=""; fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
       - name: Download main's build
         id: download
         if: steps.main.outputs.run != ''
+        timeout-minutes: 5
         continue-on-error: true
         uses: actions/download-artifact@v8
         with:
@@ -127,10 +141,18 @@ jobs:
           npm ci
           npx astro build
 
-      - uses: actions/download-artifact@v8
+      - name: Download the pull request's build
+        timeout-minutes: 5
+        uses: actions/download-artifact@v8
         with:
           name: site
           path: ${{ runner.temp }}/pr
+
+      - name: Cache Playwright's browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('scripts/visual-diff/package-lock.json') }}
 
       - name: Install comparison tools
         timeout-minutes: 5
@@ -143,7 +165,9 @@ jobs:
         timeout-minutes: 15
         run: node scripts/visual-diff/run.mjs --before "$RUNNER_TEMP/main/dist" --after "$RUNNER_TEMP/pr/dist" --out "$RUNNER_TEMP/visual-diff"
 
-      - uses: actions/upload-artifact@v7
+      - name: Upload visual comparison
+        timeout-minutes: 5
+        uses: actions/upload-artifact@v7
         with:
           name: visual-diff
           path: ${{ runner.temp }}/visual-diff
@@ -169,6 +193,12 @@ jobs:
         with:
           workload_identity_provider: projects/215221958617/locations/global/workloadIdentityPools/github/providers/github-oidc
           service_account: github-action-1388459667@oursabeel-website.iam.gserviceaccount.com
+
+      - name: Cache Firebase CLI
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm/_npx
+          key: firebase-tools-15-${{ runner.os }}
 
       - name: Deploy live site
         run: npx --yes "$FIREBASE_TOOLS" deploy --only hosting --non-interactive

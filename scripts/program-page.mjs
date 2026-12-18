@@ -13,9 +13,9 @@ const decode = (s) =>
 /** The text of an HTML fragment: tags removed, entities decoded, spaces collapsed. */
 export const textOf = (html) => decode(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 
-/** The same, with a line for each paragraph, heading, list item, and link. */
+/** The same, with a line for each paragraph, heading, list item, and block; links stay inline. */
 const linesOf = (html) =>
-  decode(html.replace(/\s+/g, ' ').replace(/<\/?(?:p|h[1-6]|li|ul|ol|div|section|a|br|table|tr|blockquote)\b[^>]*>/g, '\n').replace(/<[^>]+>/g, ''))
+  decode(html.replace(/\s+/g, ' ').replace(/<\/?(?:p|h[1-6]|li|ul|ol|div|section|br|table|tr|blockquote)\b[^>]*>/g, '\n').replace(/<[^>]+>/g, ''))
     .split('\n')
     .map((l) => l.replace(/\s+/g, ' ').trim())
     .filter(Boolean)
@@ -41,8 +41,11 @@ export function readProgramPage(html) {
     ],
   }));
 
-  // The first Register button, in the opening of the page.
-  const button = /(<a [^>]*>)\s*Register\b/.exec(html.slice(h1));
+  // The first Register button in the opening, before the facts: a link in
+  // the program's text that happens to say "Register" is not the button.
+  const factsStart = html.indexOf('<dl', h1);
+  const opening = html.slice(h1, factsStart > h1 ? factsStart : undefined);
+  const button = /(<a\b[^>]*\bclass="[^"]*\bbtn\b[^"]*"[^>]*>)\s*Register\b/.exec(opening);
 
   // Everything else people read: the main part without the breadcrumb, the
   // facts, the flyer, and the closing band, which repeats the facts.
@@ -58,8 +61,11 @@ export function readProgramPage(html) {
     title,
     status,
     completed: status.startsWith('Program completed'),
-    /** People can join: the page has a Register button, or needs no registration. */
-    joinable: Boolean(button) || status.startsWith('No registration needed'),
+    /** People can join: open or ongoing, with a Register button or no registration needed. */
+    joinable:
+      status.startsWith('Registration open') ||
+      status.startsWith('Ongoing series') ||
+      status.startsWith('No registration needed'),
     facts,
     register: button && attrs(button[1]),
     imageAlt: picture ? (attrs(picture[0]).alt ?? '') : undefined,

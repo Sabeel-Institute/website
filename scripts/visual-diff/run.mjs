@@ -146,8 +146,22 @@ async function compareAndPublish(pages, { before, after, work, out }) {
   }
   const shown = pick(pages);
   await fs.mkdir(path.join(out, 'images'), { recursive: true });
-  for (const [index, page] of shown.entries()) page.images = await publishImages(page, index, out);
+  await eachLimit(shown, Math.max(1, Math.min(os.availableParallelism(), 4)), async (page, index) => {
+    page.images = await publishImages(page, index, out);
+  });
   return shown;
+}
+
+/** Runs `fn` over `items`, at most `limit` at a time, keeping their order. */
+async function eachLimit(items, limit, fn) {
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next++;
+      await fn(items[index], index);
+    }
+  });
+  await Promise.all(workers);
 }
 
 // Screenshots the pages in both builds into dir and sets each page's status:
@@ -155,7 +169,7 @@ async function compareAndPublish(pages, { before, after, work, out }) {
 // different or same once the screenshots of a changed page are compared.
 async function assess(pages, before, after, dir) {
   const shots = await capture(pages, before, after, dir);
-  for (const page of pages) {
+  await eachLimit(pages, Math.max(1, Math.min(os.availableParallelism(), 4)), async (page) => {
     page.shots = shots.get(page.route);
     page.failures = Object.entries(page.shots).flatMap(([label, shot]) => shot.failed.map((side) => `${side} on a ${label}`));
     if (page.failures.length) page.status = 'failed';
@@ -166,7 +180,7 @@ async function assess(pages, before, after, dir) {
       }
       page.status = Object.values(page.shots).some((shot) => shot.differs) ? 'different' : 'same';
     }
-  }
+  });
 }
 
 // The pages the report shows screenshots of: new and removed pages, then the
@@ -237,6 +251,7 @@ async function capture(pages, before, after, dir) {
   }
 
   const results = new Map();
+  const missing = [];
   for (const [index, page] of pages.entries()) {
     const shots = {};
     for (const viewport of VIEWPORTS) {
@@ -244,13 +259,22 @@ async function capture(pages, before, after, dir) {
       const failed = [];
       for (const [side, file] of [['before', before], ['after', after]]) {
         const metadata = await sharp(file).metadata().catch(() => null);
-        if (!metadata) throw new Error(`Screenshots failed: ${failure ?? `${file} is missing`}`);
+        if (!metadata) {
+          // A browser crash can leave the remaining screenshots unwritten;
+          // mark those pages not captured and keep the rest of the report.
+          failed.push(side);
+          missing.push(`${side} ${page.route} (${viewport.label})`);
+          continue;
+        }
         // BackstopJS puts a small placeholder image in place of a failed one.
         if (metadata.width < viewport.width) failed.push(side);
       }
       shots[viewport.label] = { index, before, after, failed };
     }
     results.set(page.route, shots);
+  }
+  if (missing.length) {
+    console.warn(`Missing screenshots (${failure ?? 'browser did not write them'}): ${missing.slice(0, 4).join(', ')}${missing.length > 4 ? `, and ${missing.length - 4} more` : ''}`);
   }
   return results;
 }

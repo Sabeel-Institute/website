@@ -8,6 +8,7 @@ import { beforeEach, test } from 'node:test';
 import { spent } from '../scripts/course-check/ai.mjs';
 import { checkProgram, report, typedDates } from '../scripts/course-check/check.mjs';
 import { pullRequest } from '../scripts/course-check/gather.mjs';
+import { registrationMismatch } from '../scripts/course-check/registration.mjs';
 import { readProgramPage } from '../scripts/program-page.mjs';
 
 // The AI is retried after a pause; the tests need no pause.
@@ -119,8 +120,72 @@ test('nothing about a completed program holds up a pull request', async () => {
   assert.equal(r.look.length, 1);
 });
 
-test('verses and 24-hour numbers are not times', () => {
+test('verses and 24-hour numbers are not times, and slash dates are dates only in date context', () => {
   assert.deepEqual(typedDates('Ayat al-Kursi (2:255) and Surah Ar-Ra‘d 13:28 at 7:30 p.m.'), ['7:30 p.m']);
+  assert.deepEqual(typedDates('Study Surah Al-Baqarah 2:25 and 3:45.'), []);
+  assert.deepEqual(typedDates('Register by 11/14.'), ['11/14']);
+  assert.deepEqual(typedDates('Grades 3/4 and ages 5/6; 1/2 hour; on 11/14/26.'), ['11/14/26']);
+});
+
+test('every registration QR code must agree with Register, not just one of them', async () => {
+  const right = 'https://www.zeffy.com/en-US/ticketing/right';
+  const wrong = 'https://www.zeffy.com/en-US/ticketing/wrong';
+  const follow = async (u) => u;
+  const page = { href: right };
+  let r = await registrationMismatch([right, wrong], page, follow);
+  assert.equal(r.code, wrong);
+  r = await registrationMismatch([wrong, right], page, follow);
+  assert.equal(r.code, wrong);
+  const google = { href: 'https://docs.google.com/forms/d/e/ABC/viewform' };
+  const googleCode = 'https://docs.google.com/forms/d/e/ABC/viewform';
+  assert.equal(await registrationMismatch([googleCode, googleCode], google, follow), undefined);
+  assert.equal((await registrationMismatch([googleCode, wrong], google, follow)).code, wrong);
+});
+
+test('a page body link saying Register is not the Register button, and ongoing no-registration pages are joinable', () => {
+  const closed = readProgramPage(
+    '<main><p class="eyebrow">Registration closed · Women’s Learning</p><h1>Old Program</h1>' +
+      '<p><a href="https://example.org/register">Register here</a></p>' +
+      '<dl><dt>Dates</dt><dd><span class="block">Jan 1, 2027</span></dd></dl><section>Interested?</section></main>',
+  );
+  assert.equal(closed.joinable, false);
+  assert.ok(!closed.register);
+  const ongoing = readProgramPage(
+    '<main><p class="eyebrow">Ongoing series · Women’s Learning</p><h1>Ongoing</h1>' +
+      '<a href="/contact/" class="btn btn-primary">Ask a Question</a>' +
+      '<dl><dt>Dates</dt><dd><span class="block">Jan 1, 2027</span></dd></dl><section>Ready?</section></main>',
+  );
+  assert.equal(ongoing.joinable, true);
+  assert.ok(!ongoing.register);
+  const open = readProgramPage(
+    '<main><p class="eyebrow">Registration open · Women’s Learning</p><h1>Open</h1>' +
+      '<a href="https://www.zeffy.com/en-US/ticketing/x" class="btn btn-primary">Register</a>' +
+      '<dl><dt>Dates</dt><dd><span class="block">Jan 1, 2027</span></dd></dl><section>Ready?</section></main>',
+  );
+  assert.equal(open.joinable, true);
+  assert.equal(open.register.href, 'https://www.zeffy.com/en-US/ticketing/x');
+});
+
+test('a finding whose quote crosses an inline link is still already live', async () => {
+  const html =
+    '<main><p class="eyebrow">Registration open · Women’s Learning</p><h1>Surviving the Well</h1>' +
+    '<p class="prose">Taught by <a href="/teachers-and-team/x/">Ustadhah Sameer Shah</a>.</p>' +
+    '<dl><dt>Dates</dt><dd><span class="block">Jan 1, 2027</span></dd></dl><section>Ready?</section></main>';
+  const read = readProgramPage(html);
+  assert.ok(read.writeup.includes('Taught by Ustadhah Sameer Shah.'));
+  ask([fact({ fact: 'teacher', flyer: 'Ustadhah Sameer Shah', page: '', writeup: 'Taught by Ustadhah Sameer Shah' })], [
+    fact({ fact: 'teacher', flyer: 'Ustadhah Sameer Shah', page: '', writeup: 'Taught by Ustadhah Sameer Shah' }),
+  ]);
+  const r = await checkProgram({ folder: 'surviving-the-well-2026', page: read, live: read, flyer, changed: {}, key: KEY });
+  assert.equal(r.fix.length, 0);
+  assert.ok(r.look.some((l) => l.includes('on the site already')));
+});
+
+test('a web address after an underscore is defused in the comment', async () => {
+  const r = await check({ key: '', misnamed: ['_www.evil.com'] });
+  const { body } = report([r]);
+  assert.match(body, /w\u2060ww\./);
+  assert.doesNotMatch(body, /www\./);
 });
 
 test('an AI that cannot answer never blocks, and the key never reaches the comment', async () => {
@@ -238,51 +303,60 @@ test('a QR code is named plainly in the comment', async () => {
 
 // A pull request, with GitHub, the live site, and DeepSeek faked: main's files
 // and the built page are in a folder of their own.
-test('a flyer the pull request deletes is not compared', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'course-check-'));
-  const folder = 'gather-and-grow-2026';
-  const at = (...p) => join(dir, ...p);
-  mkdirSync(at('src/content/programs', folder), { recursive: true });
-  mkdirSync(at('src/content/team'), { recursive: true });
-  mkdirSync(at('site/programs', folder), { recursive: true });
-  writeFileSync(at('src/content/programs', folder, 'index.md'), '---\ntitle: Gather & Grow\n---\n');
-  writeFileSync(at('src/content/programs', folder, 'flyer.webp'), flyer);
-  writeFileSync(at('src/content/team/a.md'), '---\nname: A\n---\n');
-  writeFileSync(
-    at('site/programs', folder, 'index.html'),
-    '<main><p class="eyebrow">Registration open · Women’s Learning</p><h1>Gather &amp; Grow</h1>' +
-      '<a href="https://www.zeffy.com/en-US/ticketing/gg">Register</a>' +
-      '<dl><dt>Dates</dt><dd><span class="block">Jan 21, 2027</span></dd></dl><section>Ready to join?</section></main>',
-  );
-  assert.equal(readProgramPage(await (await import('node:fs/promises')).readFile(at('site/programs', folder, 'index.html'), 'utf8')).facts.length, 1);
-  const sent = [];
-  globalThis.fetch = async (url, init = {}) => {
-    const u = new URL(url);
-    if (u.hostname === 'oursabeel.com') return { ok: false, status: 404 };
-    if (u.hostname === 'api.deepseek.com') {
-      sent.push(init.body.includes('image_url'));
-      return { ok: true, json: async () => ({ usage: { prompt_tokens: 1, completion_tokens: 1 }, choices: [{ message: { content: '{"facts":[],"slips":[]}' } }] }) };
+test('a flyer the pull request deletes or renames away is not compared', async () => {
+  for (const removedFile of [
+    { filename: 'flyer.webp', status: 'removed' },
+    { filename: 'flyer-renamed.webp', status: 'renamed', previous_filename: 'flyer.webp' },
+  ]) {
+    const dir = mkdtempSync(join(tmpdir(), 'course-check-'));
+    const folder = 'gather-and-grow-2026';
+    const at = (...p) => join(dir, ...p);
+    mkdirSync(at('src/content/programs', folder), { recursive: true });
+    mkdirSync(at('src/content/team'), { recursive: true });
+    mkdirSync(at('site/programs', folder), { recursive: true });
+    writeFileSync(at('src/content/programs', folder, 'index.md'), '---\ntitle: Gather & Grow\n---\n');
+    writeFileSync(at('src/content/programs', folder, 'flyer.webp'), flyer);
+    writeFileSync(at('src/content/team/a.md'), '---\nname: A\n---\n');
+    writeFileSync(
+      at('site/programs', folder, 'index.html'),
+      '<main><p class="eyebrow">Registration open · Women’s Learning</p><h1>Gather &amp; Grow</h1>' +
+        '<a href="https://www.zeffy.com/en-US/ticketing/gg" class="btn btn-primary">Register</a>' +
+        '<dl><dt>Dates</dt><dd><span class="block">Jan 21, 2027</span></dd></dl><section>Ready to join?</section></main>',
+    );
+    assert.equal(readProgramPage(await (await import('node:fs/promises')).readFile(at('site/programs', folder, 'index.html'), 'utf8')).facts.length, 1);
+    const sent = [];
+    globalThis.fetch = async (url, init = {}) => {
+      const u = new URL(url);
+      if (u.hostname === 'oursabeel.com') return { ok: false, status: 404 };
+      if (u.hostname === 'api.deepseek.com') {
+        sent.push(init.body.includes('image_url'));
+        return { ok: true, json: async () => ({ usage: { prompt_tokens: 1, completion_tokens: 1 }, choices: [{ message: { content: '{"facts":[],"slips":[]}' } }] }) };
+      }
+      assert.equal(u.hostname, 'api.github.com');
+      if (u.pathname.endsWith('/pulls/7/files')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [{ filename: `src/content/programs/${folder}/index.md`, status: 'modified' }, { ...removedFile, filename: `src/content/programs/${folder}/${removedFile.filename}`, previous_filename: removedFile.previous_filename && `src/content/programs/${folder}/${removedFile.previous_filename}` }],
+        };
+      }
+      if (u.pathname.endsWith('/index.md')) {
+        return { ok: true, status: 200, arrayBuffer: async () => Buffer.from('---\ntitle: Gather & Grow\ndate: 2027-01-21\n---\n') };
+      }
+      assert.match(u.pathname, /\.webp$/);
+      return { ok: true, status: 200, arrayBuffer: async () => flyer };
+    };
+    const cwd = process.cwd();
+    process.env.GITHUB_REPOSITORY = 'org/repo';
+    process.env.DEEPSEEK_API_KEY = KEY;
+    try {
+      process.chdir(dir);
+      const result = await pullRequest({ number: '7', sha: 'a'.repeat(40), site: 'site' });
+      assert.equal(result.state, removedFile.status === 'removed' ? 'success' : 'failure');
+      assert.ok(sent.length > 0 && !sent.includes(true), 'no picture is sent');
+    } finally {
+      process.chdir(cwd);
+      delete process.env.DEEPSEEK_API_KEY;
     }
-    assert.equal(u.hostname, 'api.github.com');
-    if (u.pathname.endsWith('/pulls/7/files')) {
-      return { ok: true, status: 200, json: async () => [
-        { filename: `src/content/programs/${folder}/index.md`, status: 'modified' },
-        { filename: `src/content/programs/${folder}/flyer.webp`, status: 'removed' },
-      ] };
-    }
-    assert.match(u.pathname, /index\.md$/);
-    return { ok: true, status: 200, arrayBuffer: async () => Buffer.from('---\ntitle: Gather & Grow\ndate: 2027-01-21\n---\n') };
-  };
-  const cwd = process.cwd();
-  process.env.GITHUB_REPOSITORY = 'org/repo';
-  process.env.DEEPSEEK_API_KEY = KEY;
-  try {
-    process.chdir(dir);
-    const result = await pullRequest({ number: '7', sha: 'a'.repeat(40), site: 'site' });
-    assert.equal(result.state, 'success');
-    assert.ok(sent.length > 0 && !sent.includes(true), 'no picture is sent');
-  } finally {
-    process.chdir(cwd);
-    delete process.env.DEEPSEEK_API_KEY;
   }
 });

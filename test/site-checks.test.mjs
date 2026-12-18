@@ -25,15 +25,23 @@ test('a redirect must lead to a page or a file of the site', () => {
 });
 
 test('a redirect must not hide a page, though it may send a file to its page', () => {
-  const from = (source) => redirectProblems([{ source, destination: '/' }], served);
+  const from = (source) => redirectProblems([{ source, destination: '/' }], served, ['/support/']);
   assert.match(from('/support{,/}')[0], /can never be seen/);
   assert.deepEqual(from('/index.html'), []);
   assert.deepEqual(from('/donate{,/}'), []);
   assert.deepEqual(from('/my-courses/:rest*'), []);
+  // A wildcard alternative does not excuse the literal alternative that hides a page.
+  assert.match(redirectProblems([{ source: '/testimonials{,/**}', destination: '/' }], served, ['/testimonials/', '/'])[0], /can never be seen/);
+  assert.match(from('/support/**')[0], /can never be seen/);
 });
 
 test('straight quotes in text people read are found; code and scripts are not text', () => {
   assert.deepEqual(straightQuotes('<p>(Qur&#39;an 20:114)</p><p>Qur’an</p>'), ['(Qur\'an 20:114)']);
   assert.deepEqual(straightQuotes('<img alt="a course\'s form">'), ["a course's form"]);
   assert.deepEqual(straightQuotes('<a href="/x/" class="link">“Quoted”</a><code>time: "6:00 PM"</code><script>a = "b"</script>'), []);
+  assert.deepEqual(straightQuotes('<input placeholder="What\'s your email?" /><button aria-label="Don\'t share">Go</button>'), [
+    "What's your email?",
+    "Don't share",
+  ]);
+  assert.deepEqual(straightQuotes('<p>Read "<em>Surviving the Well</em>" today.</p>'), ['Read "Surviving the Well" today.']);
 });

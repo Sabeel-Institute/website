@@ -144,6 +144,93 @@ test('a date that is not on the calendar is found before YAML moves it', () => {
   assert.equal(impossibleDate(file('    skip:\n      - 2027-06-31 # moved')), '2027-06-31');
   assert.equal(impossibleDate(file('date: 2027-13-01')), '2027-13-01');
   assert.equal(impossibleDate(file('start: 2028-02-29\nregistration:\n  zeffy: camp-2027-02-30')), undefined);
+  assert.equal(impossibleDate('\uFEFF---\ndate: 2027-12-32\n---\n'), '2027-12-32');
+  assert.equal(impossibleDate('\n---\ndate: 2027-12-32\n---\n'), '2027-12-32');
+  assert.equal(impossibleDate('--- \ndate: 2027-12-32\n---\n'), '2027-12-32');
+  assert.equal(impossibleDate('---\nschedule: [{ start: 2027-12-32 }]\n---\n'), '2027-12-32');
+  assert.equal(impossibleDate('---\ndate: 2027-12-32T00:00:00Z\n---\n'), '2027-12-32');
+  assert.equal(impossibleDate('---\n# example start: 2027-02-29\nschedule:\n  - start: 2027-01-04\n---\n'), undefined);
+  assert.equal(impossibleDate('---\nexpect: |\n  No class: 2027-02-30\n---\n'), undefined);
+});
+
+test('wording names the days that actually meet when a rule is cut short or skipped', () => {
+  const rule = (start, repeat, skip) => words([{ start: day(start), time: '9:00 AM', repeat, ...(skip ? { skip } : {}) }]);
+  assert.deepEqual(rule('2027-01-04', 'FREQ=WEEKLY;BYDAY=MO,TU,WE;COUNT=2').cardLines, ['Mondays & Tuesdays · 9:00 AM CT']);
+  assert.deepEqual(rule('2027-01-04', 'FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=3', [day('2027-01-08')]).cardLines, ['Mondays & Wednesdays · 9:00 AM CT']);
+  assert.deepEqual(rule('2027-01-01', 'FREQ=MONTHLY;BYMONTHDAY=1,10,20;COUNT=2').cardLines, ['The 1st & 10th of each month · 9:00 AM CT']);
+  assert.deepEqual(rule('2027-01-04', 'FREQ=MONTHLY;BYDAY=1MO,3MO;COUNT=3', [day('2027-01-18')]).cardLines, ['First Monday of each month · 9:00 AM CT']);
+});
+
+test('a daily part longer than a week with skipped days is not called Daily', () => {
+  const camp = words([
+    {
+      start: day('2027-07-05'),
+      time: '9:00 AM–12:00 PM',
+      repeat: 'FREQ=DAILY;COUNT=14',
+      skip: [day('2027-07-10'), day('2027-07-11'), day('2027-07-17'), day('2027-07-18')],
+    },
+  ]);
+  assert.equal(camp.length, '10 days');
+  assert.deepEqual(camp.cardLines, ['Mon–Fri · 9:00 AM–12:00 PM CT']);
+});
+
+test('duplicate calendar days with a gap are sessions, not days', () => {
+  const mixed = words([
+    { start: day('2027-01-01'), time: '1:00 AM', repeat: 'FREQ=DAILY;COUNT=2' },
+    { start: day('2027-01-02'), time: '9:00 AM' },
+    { start: day('2027-01-04'), time: '9:00 AM', repeat: 'FREQ=DAILY;COUNT=3' },
+  ]);
+  assert.equal(mixed.length, '6 sessions');
+  assert.equal(mixed.cardDates, 'Jan 1–6 · 6 sessions');
+});
+
+test('monthly day numbers and ordinals read the same in any rule order', () => {
+  assert.deepEqual(
+    words([{ start: day('2027-01-15'), time: '9:00 AM', repeat: 'FREQ=MONTHLY;BYMONTHDAY=15,1;COUNT=4' }]).cardLines,
+    words([{ start: day('2027-01-01'), time: '9:00 AM', repeat: 'FREQ=MONTHLY;BYMONTHDAY=1,15;COUNT=4' }]).cardLines,
+  );
+  assert.match(
+    words([{ start: day('2027-03-01'), time: '9:00 AM', repeat: 'FREQ=MONTHLY;BYDAY=3MO,1MO;COUNT=4' }]).cardLines[0],
+    /^First & third Mondays of each month/,
+  );
+});
+
+test('every-other-week parts in different weeks each show their dates', () => {
+  const offset = words([
+    { start: day('2027-01-04'), time: '9:00 AM', repeat: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO;COUNT=3' },
+    { start: day('2027-01-12'), time: '6:00 PM', repeat: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=TU;COUNT=2' },
+  ]);
+  assert.match(offset.cardLines[0], /^Jan 4 – Feb 1: Every other Monday/);
+  assert.match(offset.cardLines[1], /^Jan 12–26: Every other Tuesday/);
+});
+
+test('overlapping multi-day events share days, so they get no day count', () => {
+  const overlapping = words([
+    { start: day('2027-07-01'), end: day('2027-07-05') },
+    { start: day('2027-07-03'), end: day('2027-07-07') },
+  ]);
+  assert.equal(overlapping.length, undefined);
+  assert.equal(overlapping.cardDates, 'July 1–7');
+});
+
+test('a timed multi-day event with only a start time overlaps days inside it, and names the clashing day', () => {
+  const clash = overlappingParts([
+    { start: day('2027-07-09'), end: day('2027-07-11'), time: '9:00 AM' },
+    { start: day('2027-07-10'), time: '10:00 AM' },
+  ]);
+  assert.equal(clash.length, 1);
+  assert.match(clash[0], /Saturday, July 10, 2027/);
+});
+
+test('endless rules are followed past 500 occurrences to their comparison window', () => {
+  assert.equal(overlappingParts([{ start: day('2027-01-04'), time: '6:00 PM', repeat: 'FREQ=DAILY' }, { start: day('2028-09-04'), time: '6:00 PM' }]).length, 1);
+  assert.deepEqual(checkPart({ start: day('2027-01-04'), time: '6:00 PM', repeat: 'FREQ=DAILY', skip: [day('2028-09-04')] }), []);
+});
+
+test('weekday abbreviations in labels are refused whatever their case', () => {
+  for (const label of ['Sun group', 'Weds group', 'mon group', 'Tue group', 'Thurs group']) {
+    assert.deepEqual(fields(checkPart(part({ label }))), ['label'], label);
+  }
 });
 
 test('the last day of a schedule, and none for a rule with no end', () => {

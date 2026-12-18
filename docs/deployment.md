@@ -26,12 +26,14 @@ flowchart TB
 ```
 
 - `.github/workflows/site.yml` builds every pull request and every push to
-  `main`. Only pushes to `main` run its `deploy-live` job. For pull requests,
-  its `visual-diff` job compares screenshots of the changed pages with `main`
-  (see [Visual comparison](#visual-comparison)). A pull request's build also
-  stops on a current program whose last session was more than 30 days ago;
-  the push build, which the visual comparison also uses as `main`, sets
-  `CHECK_PROGRAM_DATES: false`, so the date never stops a deploy.
+  `main` (a title or body edit to a pull request does not rebuild, but
+  retargeting it to `main` does). Only pushes to `main` run its
+  `deploy-live` job. For pull requests, its `visual-diff` job compares
+  screenshots of the changed pages with `main` (see [Visual comparison](#visual-comparison)).
+  A pull request's build also stops on a current program whose last session
+  was more than 30 days ago; the push build, which the visual comparison also
+  uses as `main`, sets `CHECK_PROGRAM_DATES: false`, so the date never stops
+  a deploy.
 - `.github/workflows/preview.yml` runs after a pull request's Site workflow
   succeeds. GitHub runs it from `main` (a `workflow_run` trigger), so a pull
   request cannot change what it does. It never runs pull-request code: it
@@ -48,7 +50,8 @@ flowchart TB
 - The same workflow's `course-check` job checks the programs a pull request
   changes (see [Course check](#course-check)).
 - `.github/workflows/scope.yml` (Change scope) runs on every pull request
-  into `main`, from `main` (`pull_request_target`). `.github/CODEOWNERS`
+  into `main` (including one retargeted to `main`), from `main`
+  (`pull_request_target`). `.github/CODEOWNERS`
   makes the admin the owner of every file except routine content (listed in
   AGENTS.md, "Routine and structural changes"). A pull request that changes
   an owned file gets the `structural` label, a comment naming those files,
@@ -240,11 +243,13 @@ flowchart LR
 - The `visual-diff` job in `site.yml` runs for pull requests, after `build`.
   GitHub checks out the merge of the pull request into `main` that it made
   for the run. For that merge's first parent (`main` as of that merge), the
-  job downloads the `site` artifact of the push that built it, and builds it
-  only when that artifact is not available: the push is still running or
-  failed, or its artifact is past its 7 days. It downloads the pull
-  request's `site` artifact too, so it compares exactly the files the
-  preview serves.
+  job downloads the `site` artifact of the push that built it (without
+  waiting for `deploy-live` to succeed), and builds it only when that
+  artifact is not available: the push has not uploaded it yet, failed to
+  build it, its artifact is past its 7 days, or the push run is from an
+  earlier year than today (the footer prints the build year). It downloads
+  the pull request's `site` artifact too, so it compares exactly the files
+  the preview serves.
 - `scripts/visual-diff/run.mjs` serves both builds on local ports and skips
   every page that cannot look different (`pages.mjs`). Astro names the
   files it generates under `_astro/` after a hash, so a page that loads a

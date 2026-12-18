@@ -50,14 +50,70 @@ test('a changed file is compared on the pages that name it', async () => {
   assert.deepEqual(result, { '/': 'unchanged', '/about/': 'unchanged', '/programs/a/': 'changed' });
 });
 
-test('every page is compared when a file every page names changes', async () => {
+test('a changed favicon, which no screenshot shows, compares no page', async () => {
   const result = await statuses((dir) => fs.appendFileSync(path.join(dir, 'icon-32.png'), '!'));
+  assert.deepEqual(Object.values(result), ['unchanged', 'unchanged', 'unchanged']);
+});
+
+test('every page is compared when a file a shared stylesheet names changes', async () => {
+  const result = await statuses((dir) => fs.appendFileSync(path.join(dir, 'decor.png'), '!'));
   assert.deepEqual(Object.values(result), ['changed', 'changed', 'changed']);
 });
 
-test('every page is compared when a file a stylesheet names changes', async () => {
-  const result = await statuses((dir) => fs.appendFileSync(path.join(dir, 'decor.png'), '!'));
-  assert.deepEqual(Object.values(result), ['changed', 'changed', 'changed']);
+test('a file named only in one page stylesheet compares only the pages loading that stylesheet', async () => {
+  const result = await statuses((dir) => {
+    fs.mkdirSync(path.join(dir, 'guide'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'guide/index.html'), '<title>Guide | Sabeel</title><link rel="stylesheet" href="/_astro/guide.abc.css">');
+    fs.writeFileSync(path.join(dir, '_astro/guide.abc.css'), 'body { background: url(/guide-photo.png) }');
+    fs.writeFileSync(path.join(dir, 'guide-photo.png'), 'photo');
+  });
+  // A second change after the new page exists: only the guide loads its stylesheet.
+  const { before, after } = (() => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-'));
+    const a = path.join(root, 'before');
+    const b = path.join(root, 'after');
+    for (const [file, text] of Object.entries({
+      'index.html': '<title>Home | Sabeel</title><link rel="stylesheet" href="/_astro/site.abc.css">',
+      'guide/index.html': '<title>Guide | Sabeel</title><link rel="stylesheet" href="/_astro/guide.abc.css">',
+      '_astro/site.abc.css': 'body { color: black }',
+      '_astro/guide.abc.css': 'body { background: url(/guide-photo.png) }',
+      'guide-photo.png': 'photo',
+    })) {
+      fs.mkdirSync(path.dirname(path.join(a, file)), { recursive: true });
+      fs.writeFileSync(path.join(a, file), text);
+    }
+    fs.cpSync(a, b, { recursive: true });
+    fs.appendFileSync(path.join(b, 'guide-photo.png'), '!');
+    return { before: a, after: b };
+  })();
+  assert.deepEqual(
+    Object.fromEntries((await classifyPages(before, after)).map((p) => [p.route, p.status])),
+    { '/': 'unchanged', '/guide/': 'changed' },
+  );
+  assert.deepEqual(result, { '/': 'unchanged', '/about/': 'unchanged', '/programs/a/': 'unchanged', '/guide/': 'added' });
+});
+
+test('a changed file whose name is URL-encoded in a page compares that page', async () => {
+  const { before, after } = (() => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-'));
+    const a = path.join(root, 'before');
+    const b = path.join(root, 'after');
+    for (const [file, text] of Object.entries({
+      'index.html': '<title>Home | Sabeel</title><link rel="stylesheet" href="/_astro/site.abc.css"><img src="/my%20photo.png">',
+      '_astro/site.abc.css': 'body { color: black }',
+      'my photo.png': 'photo',
+    })) {
+      fs.mkdirSync(path.dirname(path.join(a, file)), { recursive: true });
+      fs.writeFileSync(path.join(a, file), text);
+    }
+    fs.cpSync(a, b, { recursive: true });
+    fs.appendFileSync(path.join(b, 'my photo.png'), '!');
+    return { before: a, after: b };
+  })();
+  assert.deepEqual(
+    Object.fromEntries((await classifyPages(before, after)).map((p) => [p.route, p.status])),
+    { '/': 'changed' },
+  );
 });
 
 test('a page whose HTML changed is compared, and a removed page is reported', async () => {

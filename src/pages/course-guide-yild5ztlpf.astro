@@ -128,7 +128,7 @@ function shot(name: string) {
           <div class="stage"><p class="eyebrow">No registration needed</p><p>An open course anyone can just come to. <b>Shows in</b> the same places.</p><p><b>Main button:</b> Ask a Question.</p></div>
           <div class="stage"><p class="eyebrow">Ongoing series</p><p>Already started, still taking people. <b>Shows</b> after the open courses.</p><p><b>Buttons:</b> Register and Ask a Question.</p></div>
           <div class="stage"><p class="eyebrow">Registration closed</p><p>Still running, no longer taking people. <b>Shows in</b> the Registration closed list, and on the home page when there is room.</p><p><b>Main button:</b> Join the Interest List.</p></div>
-          <div class="stage"><p class="eyebrow">Program completed</p><p>Finished. <b>Moves to</b> Past Programs. The page stays as a record, and shared links keep working.</p><p><b>Main button:</b> Join the Interest List.</p></div>
+          <div class="stage"><p class="eyebrow">Program completed</p><p>Finished. <b>Moves to</b> Past Programs. The page stays as a record, and shared links keep working. Its record leaves out the Fee, and a longer write-up with no points is headed “About the program”.</p><p><b>Main button:</b> Join the Interest List.</p></div>
         </div>
         <div class="say">
           <div class="tag"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg> Tell your agent</div>
@@ -277,7 +277,7 @@ function shot(name: string) {
                 <li><span class="num">2</span><div><b>Dates</b>, with how many sessions or days. <span class="auto">Automatic</span></div></li>
                 <li><span class="num">3</span><div><b>Schedule</b>: days and time, one line for each part. <span class="auto">Automatic</span></div></li>
                 <li><span class="num">4</span><div><b>Location</b>, from the place you choose and whether people can join online, with the address linked to a map (see <a href="#place">Where it meets</a>). <span class="auto">Automatic</span></div></li>
-                <li><span class="num">5</span><div><b>Fee</b>, one line or several, with “Need help with the fee? Financial aid” under it while people can join (see <a href="#fees">Prices</a>). <span class="opt">Optional</span></div></li>
+                <li><span class="num">5</span><div><b>Fee</b>, one line or several, with “Need help with the fee? Financial aid” under it while people can join (see <a href="#fees">Prices</a>). A completed program’s record leaves it out. <span class="opt">Optional</span></div></li>
                 <li><span class="num">6</span><div><b>Registration deadline.</b> It disappears once registration closes. <span class="opt">Optional</span></div></li>
               </ol>
             </figcaption>
@@ -292,7 +292,7 @@ function shot(name: string) {
             <div class="frame"><Image {...shot('about-text')} alt="The About this program section of Mommy Burnout: What students will learn, an Instructors card, a What to expect card, the start of Program details, and the flyer beside them." sizes="(min-width: 1000px) 912px, calc(100vw - 32px)" /></div>
             <figcaption>
               <ol class="legend">
-                <li><span class="num">1</span><div><b>What students will learn.</b> Three to five short points. <span class="opt">Optional</span></div></li>
+                <li><span class="num">1</span><div><b>What students will learn.</b> One to eight short points. <span class="opt">Optional</span></div></li>
                 <li><span class="num">2</span><div><b>Instructor card.</b> See <a href="#cards">the cards</a> below. <span class="opt">Optional</span></div></li>
                 <li><span class="num">3</span><div><b>What to expect card.</b> See <a href="#cards">the cards</a> below. <span class="opt">Optional</span></div></li>
                 <li><span class="num">4</span><div><b>Program details.</b> Your longer write-up, as long as you like, with headings, bullet points, bold, and links. Good for a session-by-session list, “This course may be for you if…”, or speaker bios. <span class="opt">Optional</span></div></li>
@@ -592,7 +592,7 @@ function shot(name: string) {
               <tr><td>Registration</td><td><span class="opt" style="margin:0">Optional</span></td><td>A Zeffy form link, another organisation’s form link, “no registration needed”, or “not ready yet” (see <a href="#registration">Registration</a>).</td></tr>
               <tr><td>Registration deadline</td><td><span class="opt" style="margin:0">Optional</span></td><td>As people should read it.</td></tr>
               <tr><td>Highlight line</td><td><span class="opt" style="margin:0">Optional</span></td><td>One short line for the top of the page.</td></tr>
-              <tr><td>What students will learn</td><td><span class="opt" style="margin:0">Optional</span></td><td>Three to five short points.</td></tr>
+              <tr><td>What students will learn</td><td><span class="opt" style="margin:0">Optional</span></td><td>One to eight short points.</td></tr>
               <tr><td>Instructors</td><td><span class="opt" style="margin:0">Optional</span></td><td>Teachers on the Teachers &amp; Team page, by name. For a guest: name, role, and up to three short lines. For a new teacher joining Teachers &amp; Team: name and title (Ustadhah, Ust., Sr., Br., or Dr.), role, up to three short lines of studies and degrees, and a longer bio.</td></tr>
               <tr><td>What to expect</td><td><span class="opt" style="margin:0">Optional</span></td><td>How it runs, the activities, and anything to bring or know first.</td></tr>
               <tr><td>Policies</td><td><span class="opt" style="margin:0">Optional</span></td><td>Attendance, refunds, recording, safeguarding.</td></tr>
@@ -635,7 +635,7 @@ function shot(name: string) {
   Highlight line for the top of the page (optional):
   
   ON THE COURSE PAGE (all optional)
-  What students will learn (three to five points):
+  What students will learn (one to eight points):
   Instructors:
   What to expect:
   Policies:

@@ -21,7 +21,7 @@ const href = programHref(program);
 const area = areas[d.area].label;
 const completed = d.status === 'completed';
 const eyebrow = completed ? `${programYear(program)} · ${area}` : `${statusLabel(program)} · ${area}`;
-const teachers = completed ? (await resolveInstructors(d.instructors)).map((i) => i.name) : [];
+const teachers = completed ? (await resolveInstructors(program)).map((i) => i.name) : [];
 const when = completed ? undefined : await programSchedule(program);
 const own = asLines(d.card);
 type Detail = { icon: IconName; label: string; value?: string };
