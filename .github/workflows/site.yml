@@ -38,6 +38,8 @@ jobs:
 
       - run: npm ci
 
+      - run: npm test
+
       # A pull request's build stops on a current program whose last session
       # was long ago (assertProgramDates in src/lib/content.ts); the build
       # that deploys main does not, so a merged change goes live whatever the
@@ -71,13 +73,18 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     continue-on-error: true
-    timeout-minutes: 40
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 2
         with:
           fetch-depth: 2
 
       - uses: actions/setup-node@v7
+        timeout-minutes: 3
         with:
           node-version: 24
           cache: npm
@@ -87,21 +94,65 @@ jobs:
 
       # The pull request is checked out merged into its target branch, so the
       # first parent of HEAD is that branch (main) as of the merge GitHub
-      # made for this run.
+      # made for this run. The push of that commit built main already: use
+      # that build, and build main here only when it is not available (still
+      # running, failed, or older than its artifact's 7 days).
+      - name: Find main's build
+        id: main
+        timeout-minutes: 3
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha="$(git rev-parse HEAD^1)"
+          # The build job's artifact is usable even while deploy-live is still
+          # running or if it failed, so do not require the run to have succeeded.
+          # A failed lookup falls through to building main here.
+          line="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow site.yml --event push --commit "$sha" --limit 1 --json databaseId,createdAt -q '.[0] | "\(.databaseId) \(.createdAt)"' || true)"
+          run="${line%% *}"
+          created="${line#* }"
+          year="$(date -u +%Y)"
+          # The footer prints the build year: rebuild main if its artifact was
+          # built in another year, or when there is no usable push run.
+          if [[ ! "$run" =~ ^[0-9]+$ || "${created:0:4}" != "$year" ]]; then run=""; fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+      - name: Download main's build
+        id: download
+        if: steps.main.outputs.run != ''
+        timeout-minutes: 3
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: ${{ runner.temp }}/main
+          run-id: ${{ steps.main.outputs.run }}
+          github-token: ${{ github.token }}
+
       - name: Build main
-        timeout-minutes: 10
+        if: steps.download.outcome != 'success'
+        timeout-minutes: 8
         env:
           CHECK_PROGRAM_DATES: false
         run: |
+          rm -rf "$RUNNER_TEMP/main"
           git worktree add --detach "$RUNNER_TEMP/main" HEAD^1
           cd "$RUNNER_TEMP/main"
           npm ci
           npx astro build
 
-      - uses: actions/download-artifact@v8
+      - name: Download the pull request's build
+        timeout-minutes: 3
+        uses: actions/download-artifact@v8
         with:
           name: site
           path: ${{ runner.temp }}/pr
+
+      - name: Cache Playwright's browser
+        timeout-minutes: 2
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('scripts/visual-diff/package-lock.json') }}
 
       - name: Install comparison tools
         timeout-minutes: 5
@@ -111,10 +162,12 @@ jobs:
           npx playwright install chromium-headless-shell
 
       - name: Compare screenshots
-        timeout-minutes: 15
+        timeout-minutes: 10
         run: node scripts/visual-diff/run.mjs --before "$RUNNER_TEMP/main/dist" --after "$RUNNER_TEMP/pr/dist" --out "$RUNNER_TEMP/visual-diff"
 
-      - uses: actions/upload-artifact@v7
+      - name: Upload visual comparison
+        timeout-minutes: 3
+        uses: actions/upload-artifact@v7
         with:
           name: visual-diff
           path: ${{ runner.temp }}/visual-diff

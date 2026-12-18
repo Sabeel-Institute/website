@@ -8,7 +8,10 @@
 import { defineCollection, reference } from 'astro:content';
 import { glob, file } from 'astro/loaders';
 import { z } from 'astro/zod';
-import { FORMATS, checkPart, overlappingParts, regularSessions, repeatsForever, type Format, type SchedulePart } from './lib/schedule';
+import { readFileSync } from 'node:fs';
+import { attendanceProblems, withAttendance } from './lib/attendance';
+import { frontmatterProblem } from './lib/content-checks';
+import { FORMATS, checkPart, overlappingParts, regularSessions, repeatsForever } from './lib/schedule';
 import { curlQuotes } from './lib/text';
 
 /** The three program areas that organise Programs and the archive. */
@@ -58,75 +61,11 @@ const day = z
   .transform((v) => (typeof v === 'string' ? new Date(`${v}T00:00:00Z`) : v))
   .refine((d) => d.toISOString().endsWith('T00:00:00.000Z'), DAY_FORM);
 
-type Venue = { id: string };
-/** What a program says about how and where people attend. */
-type Attendance = {
-  status: (typeof PROGRAM_STATUSES)[number];
-  format?: Format;
-  venue?: Venue | Venue[];
-  schedule?: SchedulePart[];
-};
-
-/**
- * Problems with how a program says how and where people attend: [field,
- * message]. Each fact is written once, on the program when it holds for every
- * session and on the parts when it changes.
- */
-function attendanceProblems({ status, format, venue, schedule = [] }: Attendance): ['format' | 'venue' | 'schedule', string][] {
-  const problems: ['format' | 'venue' | 'schedule', string][] = [];
-  const see = '(see Format and place in AGENTS.md)';
-  const own = new Set(schedule.map((p) => p.format));
-  const ownFormats = schedule.some((p) => p.format);
-  if (ownFormats && format) {
-    problems.push(['format', `format is on the program when every session is the same, or on each part of the schedule when it changes, not both ${see}`]);
-  } else if (ownFormats && own.has(undefined)) {
-    problems.push(['schedule', `some parts have a format and some do not: give every part its own ${see}`]);
-  } else if (ownFormats && own.size === 1) {
-    problems.push(['schedule', `every part is ${[...own][0]}: write format once, on the program, and take it off the parts ${see}`]);
-  } else if (!ownFormats && !format && (status === 'open' || status === 'ongoing')) {
-    problems.push(['format', `format is required while people can join: Online, On-site, or Online & on-site; it decides where the program is listed ${see}`]);
-  }
-  const parts = (schedule.length ? schedule : [{ format: undefined, venue: undefined }]).map((p) => ({ format: p.format ?? format, venue: p.venue }));
-  const onSite = parts.filter((p) => p.format !== 'Online');
-  if (parts.some((p) => p.format === 'Online' && p.venue)) {
-    problems.push(['schedule', `a part that is Online has no venue: remove it, or correct the format ${see}`]);
-  }
-  if (venue && !onSite.length) problems.push(['venue', `a program that is Online has no venue: remove it, or correct the format ${see}`]);
-  if (venue && onSite.length && onSite.every((p) => p.venue)) {
-    problems.push(['venue', `every on-site part names its own venue: remove the program's ${see}`]);
-  }
-  if (!venue && onSite.length > 1 && onSite.every((p) => p.venue) && new Set(onSite.map((p) => p.venue!.id)).size === 1) {
-    problems.push(['schedule', `every on-site part meets at ${onSite[0]!.venue!.id}: write venue once, on the program, and take it off the parts ${see}`]);
-  }
-  if (Array.isArray(venue) && status !== 'completed') {
-    problems.push(['venue', `a program that meets in several places names each on the part of the schedule that meets there ${see}`]);
-  }
-  if ((status === 'open' || status === 'ongoing') && !venue && onSite.some((p) => p.format && !p.venue)) {
-    problems.push(['venue', `an on-site program names its venue, a place in src/content/venues.yaml; add the place there first if it is new ${see}`]);
-  }
-  return problems;
-}
-
-/**
- * Gives every part its format and venue, its own or the program's, and the
- * program the format that covers them all, so pages, cards, and listings read
- * one place.
- */
-function withAttendance<T extends Attendance>(d: T): T {
-  const schedule = d.schedule?.map((p) => {
-    const format = p.format ?? d.format;
-    const venue = format === 'Online' || Array.isArray(d.venue) ? p.venue : (p.venue ?? d.venue);
-    return { ...p, format, venue };
-  });
-  const formats = new Set(schedule?.map((p) => p.format));
-  return { ...d, schedule, format: formats.size > 1 ? 'Online & on-site' : (d.format ?? [...formats][0]) };
-}
-
 const programs = defineCollection({
   loader: glob({
     pattern: '*/index.md',
     base: './src/content/programs',
-    generateId: ({ entry }) => {
+    generateId: ({ entry, base }) => {
       const id = entry.split('/')[0]!;
       if (!slugPattern.test(id)) {
         throw new Error(`Program folder "${id}" must be lowercase words joined by hyphens, e.g. "mommy-burnout-2026".`);
@@ -134,6 +73,9 @@ const programs = defineCollection({
       if (RESERVED_SLUGS.has(id)) {
         throw new Error(`Program folder "${id}" is reserved for a program-area page; choose another name.`);
       }
+      // On the file's text, because the schema sees only the date YAML made of it.
+      const problem = frontmatterProblem(`src/content/programs/${entry}`, readFileSync(new URL(`./${entry}`, base), 'utf8'));
+      if (problem) throw new Error(problem);
       return id;
     },
   }),

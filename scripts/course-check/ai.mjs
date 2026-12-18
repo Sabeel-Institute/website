@@ -12,6 +12,14 @@ import { readFileSync } from 'node:fs';
 const URL_ = 'https://api.deepseek.com/chat/completions';
 const MODEL = 'deepseek-flash';
 const TRIES = 3;
+/** The longest one answer may take. */
+const ANSWER_MS = 240_000;
+/**
+ * When the AI's part of a run ends, so the job, which GitHub cancels after
+ * 20 minutes (preview.yml) without setting the required status, always
+ * finishes: a question not answered by then counts as the AI not running.
+ */
+const DEADLINE = Date.now() + 14 * 60_000;
 /**
  * deepseek-flash's peak-hour prices in US dollars per million tokens, from
  * api-docs.deepseek.com/quick_start/pricing on 2026-12-17. Off-peak hours
@@ -37,12 +45,14 @@ async function ask(key, text, webp, read) {
   let reason = 'DeepSeek did not answer';
   for (let i = 0; i < TRIES; i++) {
     if (i) await new Promise((r) => setTimeout(r, 5000 * i));
+    const left = DEADLINE - Date.now();
+    if (left <= 0) throw new Unavailable('DeepSeek took too long');
     let res;
     try {
       res = await fetch(URL_, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
-        signal: AbortSignal.timeout(240_000),
+        signal: AbortSignal.timeout(Math.min(ANSWER_MS, left)),
         body: JSON.stringify({
           model: MODEL,
           response_format: { type: 'json_object' },
@@ -82,7 +92,15 @@ async function ask(key, text, webp, read) {
 async function agreed(once) {
   const answers = await Promise.all([once(), once()]);
   const ids = answers.map((a) => a.map((f) => f.id).sort().join());
-  if (ids[0] !== ids[1]) answers.push(await once());
+  if (ids[0] !== ids[1]) {
+    // Without a third answer, what the first two agree on still stands.
+    await once().then(
+      (third) => answers.push(third),
+      (e) => {
+        if (!(e instanceof Unavailable)) throw e;
+      },
+    );
+  }
   const all = answers.flat();
   return all.filter((f, i) => all.findIndex((g) => g.id === f.id) === i && answers.filter((a) => a.some((g) => g.id === f.id)).length >= 2);
 }

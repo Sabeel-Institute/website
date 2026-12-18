@@ -3,17 +3,11 @@
 //   node scripts/visual-diff/run.mjs --before <dist> --after <dist> --out <dir>
 //
 // Both builds are served locally. BackstopJS screenshots, in both builds, each
-// page whose HTML differs between them, on a phone and a desktop screen, and
-// pixelmatch compares the screenshots pixel for pixel. A page that cannot be
-// captured is reported as such rather than stopping the run. The report
-// folder holds index.html (the page reviewers read), summary.json (counts for
-// the pull request comment) and the images it shows.
-//
-// A page whose HTML is identical in both builds renders identically as long
-// as every file it loads is identical. Astro names the files it generates
-// under _astro/ after a hash, so a page that loads changed styles, scripts,
-// fonts or images has changed HTML. If any other file differs (a file from
-// public/, or a generated file that kept its name), every page is compared.
+// page whose HTML differs, on a phone and a desktop screen, and pixelmatch
+// compares the screenshots pixel for pixel. A
+// page that cannot be captured is reported as such rather than stopping the
+// run. The report folder holds index.html (the page reviewers read),
+// summary.json (counts for the pull request comment) and the images it shows.
 //
 // The report is published on the Firebase preview, whose data transfer counts
 // against the same quota as the live site. It therefore shows screenshots for
@@ -127,35 +121,24 @@ async function readArgs() {
 // Every page in either build, with a status: unchanged, changed, added or
 // removed. Changed pages become different or same once their screenshots are
 // compared, and any page becomes failed if a screenshot of it failed.
+//
+// Only pages whose HTML differs are screenshotted. Astro names every file it
+// generates under _astro/ after a hash of its content, so a page that loads a
+// changed image, style, script or font has changed HTML. Files outside
+// _astro/ (icons, sitemap, robots.txt) are not drawn on any page.
 async function classifyPages(before, after) {
   const beforeFiles = await listFiles(before);
   const afterFiles = await listFiles(after);
-  const all = [...new Set([...beforeFiles, ...afterFiles])].sort();
-  const same = async (file) =>
-    (await fs.readFile(path.join(before, file))).equals(await fs.readFile(path.join(after, file)));
-
-  // A file under _astro/ that only one build has is covered by the HTML check:
-  // its name is new, so only pages whose HTML changed load it.
-  let assetChanged = false;
-  for (const file of all) {
-    if (file.endsWith('.html')) continue;
-    const inBoth = beforeFiles.has(file) && afterFiles.has(file);
-    if (inBoth ? await same(file) : file.startsWith('_astro/')) continue;
-    console.log(`${file} differs, so every page is compared`);
-    assetChanged = true;
-    break;
-  }
-
+  const all = [...new Set([...beforeFiles, ...afterFiles])].filter((file) => file.endsWith('.html')).sort();
   const pages = [];
-  for (const file of all.filter((name) => name.endsWith('.html'))) {
+  for (const file of all) {
     const inAfter = afterFiles.has(file);
+    const html = await fs.readFile(path.join(inAfter ? after : before, file));
     let status;
     if (!beforeFiles.has(file)) status = 'added';
     else if (!inAfter) status = 'removed';
-    else if (!assetChanged && (await same(file))) status = 'unchanged';
-    else status = 'changed';
-    const html = await fs.readFile(path.join(inAfter ? after : before, file), 'utf8');
-    pages.push({ route: routeOf(file), title: titleOf(html), status, inAfter });
+    else status = html.equals(await fs.readFile(path.join(before, file))) ? 'unchanged' : 'changed';
+    pages.push({ route: routeOf(file), title: titleOf(html.toString('utf8')), status, inAfter });
   }
   return pages;
 }
@@ -179,7 +162,7 @@ function routeOf(file) {
   return `/${file}`;
 }
 
-const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' };
 
 // The page's title up to " | ", which leaves out the site name.
 function titleOf(html) {
@@ -211,8 +194,22 @@ async function compareAndPublish(pages, { before, after, work, out }) {
   }
   const shown = pick(pages);
   await fs.mkdir(path.join(out, 'images'), { recursive: true });
-  for (const [index, page] of shown.entries()) page.images = await publishImages(page, index, out);
+  await eachLimit(shown, Math.max(1, Math.min(os.availableParallelism(), 4)), async (page, index) => {
+    page.images = await publishImages(page, index, out);
+  });
   return shown;
+}
+
+/** Runs `fn` over `items`, at most `limit` at a time, keeping their order. */
+async function eachLimit(items, limit, fn) {
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next++;
+      await fn(items[index], index);
+    }
+  });
+  await Promise.all(workers);
 }
 
 // Screenshots the pages in both builds into dir and sets each page's status:
@@ -220,7 +217,7 @@ async function compareAndPublish(pages, { before, after, work, out }) {
 // different or same once the screenshots of a changed page are compared.
 async function assess(pages, before, after, dir) {
   const shots = await capture(pages, before, after, dir);
-  for (const page of pages) {
+  await eachLimit(pages, Math.max(1, Math.min(os.availableParallelism(), 4)), async (page) => {
     page.shots = shots.get(page.route);
     page.failures = Object.entries(page.shots).flatMap(([label, shot]) => shot.failed.map((side) => `${side} on a ${label}`));
     if (page.failures.length) page.status = 'failed';
@@ -231,7 +228,7 @@ async function assess(pages, before, after, dir) {
       }
       page.status = Object.values(page.shots).some((shot) => shot.differs) ? 'different' : 'same';
     }
-  }
+  });
 }
 
 // The pages the report shows screenshots of: new and removed pages, then the
@@ -302,6 +299,7 @@ async function capture(pages, before, after, dir) {
   }
 
   const results = new Map();
+  const missing = [];
   for (const [index, page] of pages.entries()) {
     const shots = {};
     for (const viewport of VIEWPORTS) {
@@ -309,13 +307,22 @@ async function capture(pages, before, after, dir) {
       const failed = [];
       for (const [side, file] of [['before', before], ['after', after]]) {
         const metadata = await sharp(file).metadata().catch(() => null);
-        if (!metadata) throw new Error(`Screenshots failed: ${failure ?? `${file} is missing`}`);
+        if (!metadata) {
+          // A browser crash can leave the remaining screenshots unwritten;
+          // mark those pages not captured and keep the rest of the report.
+          failed.push(side);
+          missing.push(`${side} ${page.route} (${viewport.label})`);
+          continue;
+        }
         // BackstopJS puts a small placeholder image in place of a failed one.
         if (metadata.width < viewport.width) failed.push(side);
       }
       shots[viewport.label] = { index, before, after, failed };
     }
     results.set(page.route, shots);
+  }
+  if (missing.length) {
+    console.warn(`Missing screenshots (${failure ?? 'browser did not write them'}): ${missing.slice(0, 4).join(', ')}${missing.length > 4 ? `, and ${missing.length - 4} more` : ''}`);
   }
   return results;
 }
@@ -439,6 +446,17 @@ async function serve(root) {
     }
     const type = TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
     response.writeHead(found ? 200 : 404, { 'content-type': type });
+    if (type.startsWith('text/html')) {
+      // Make lazy images eager before the browser parses them, and give
+      // sticky elements their own layer: otherwise Chromium sometimes draws a
+      // sticky flyer figure one pixel off between identical captures. Both
+      // builds are served the same way, and the live pages are unchanged.
+      const html = (await fs.readFile(file, 'utf8'))
+        .replace(/<img\b[^>]*>/gi, (tag) => tag.replace(/\sloading\s*=\s*["']lazy["']/i, ' loading="eager"'))
+        .replace(/<\/head>/i, '<style>[class*="sticky"]{will-change:transform}</style></head>');
+      response.end(html);
+      return;
+    }
     createReadStream(file)
       .on('error', () => response.destroy())
       .pipe(response);

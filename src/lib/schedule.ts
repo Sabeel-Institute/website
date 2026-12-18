@@ -56,7 +56,7 @@ export function parseTime(text: string, acrossDays = false): TimeRange | string 
   if (to !== undefined && !ap1 && from > to) {
     return `write AM or PM after the start time too, e.g. "${h1}:${m1} AM–${h2}:${m2} ${ap2}"`;
   }
-  if (from === to) return 'time starts and ends at the same minute';
+  if (from === to && !acrossDays) return 'time starts and ends at the same minute';
   // Only an evening event runs past midnight; any other end before the start is an AM/PM slip.
   if (to !== undefined && to < from && !acrossDays && !(ap1 === 'PM' && ap2 === 'AM')) return 'time ends before it starts';
   return { from, to };
@@ -83,8 +83,15 @@ const RULE_FREQS = ['DAILY', 'WEEKLY', 'MONTHLY'];
 /** Enough for any finite schedule, so expanding a mistyped COUNT cannot run away. */
 const MAX_SESSIONS = 500;
 
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-const fromIcal = (t: ICAL.Time) => new Date(`${t.toString().slice(0, 10)}T00:00:00Z`);
+const iso = (d: Date) =>
+  `${String(d.getUTCFullYear()).padStart(4, '0')}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+const utcDate = (year: number, month: number, day: number): Date => {
+  const d = new Date(0);
+  d.setUTCFullYear(year, month, day);
+  d.setUTCHours(0, 0, 0, 0);
+  return d;
+};
+const fromIcal = (t: ICAL.Time) => utcDate(t.year, t.month - 1, t.day);
 
 /** The reason a repeat rule is not usable, if it is not. */
 function ruleProblem(rule: string): string | undefined {
@@ -168,26 +175,34 @@ function expand(part: SchedulePart): Expanded {
   return { part, kind, dates, last: finite ? dates.at(-1) : undefined, count: dates.length, recur, time };
 }
 
+/** The most endless occurrences followed when a rule starts years before `until`. */
+const MAX_RULE_DAYS = 200_000;
+
 /** The days a rule gives, without skips: all of a finite rule, or an endless one's up to `until`. */
 function ruleDays(part: SchedulePart, until: Date): Date[] {
   const recur = ICAL.Recur.fromString(part.repeat!);
+  const finite = recur.isFinite();
   const it = recur.iterator(ICAL.Time.fromDateString(iso(part.start)));
   const days: Date[] = [];
-  for (let t = it.next(); t && days.length <= MAX_SESSIONS; t = it.next()) {
+  const limit = finite ? MAX_SESSIONS + 1 : MAX_RULE_DAYS;
+  for (let t = it.next(), n = 0; t && n < limit; t = it.next(), n++) {
     const d = fromIcal(t);
-    if (!recur.isFinite() && d > until) break;
+    if (!finite && d > until) break;
     days.push(d);
   }
   return days;
 }
 
+/** A month's name or its short form, as a whole word: "Nov", "Sept.", "November"; not "Maryam" or "Decision". */
+const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?';
+const ORDINAL = '(?:st|nd|rd|th)?';
+
 /** What a label never says, because the part has a field for it: [what it is, pattern, where it goes]. */
 const NOT_A_LABEL: [string, RegExp, string][] = [
-  ['a weekday', /\b(?:sun|mon|tues|wednes|thurs|fri|satur)days?\b/i, 'the days are BYDAY in repeat'],
-  ['a weekday', /\b(?:Mon|Tues?|Wed|Thu(?:rs?)?|Fri|Sat)\b/, 'the days are BYDAY in repeat'],
-  ['a date', /\b(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.? \d{1,2}\b|\b\d{1,2}\/\d{1,2}\b(?! ?(?:an )?hour)/i, 'dates are start, repeat, and skip'],
+  ['a weekday', /\b(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?\b/i, 'the days are BYDAY in repeat'],
+  ['a date', new RegExp(`\\b${MONTH} \\d{1,2}${ORDINAL}\\b|\\b\\d{1,2}${ORDINAL} (?:of )?${MONTH}\\b|\\b\\d{4}-\\d{2}-\\d{2}\\b|\\b\\d{1,2}/\\d{1,2}/\\d{2,4}\\b`, 'i'), 'dates are start, repeat, and skip'],
   ['a clock time', /\b\d{1,2}:\d{2}\b|\b\d{1,2} ?[ap]\.?m\b/i, 'the time is time'],
-  ['how people attend', /\b(?:online|on[- ]?site|in[- ]person|zoom)\b/i, 'that is format: Online, On-site, or Online & on-site, on each part when it changes'],
+  ['how people attend', /\b(?:online|virtual(?:ly)?|on[- ]?site|in[- ]person|zoom)\b/i, 'that is format: Online, On-site, or Online & on-site, on each part when it changes'],
 ];
 
 /** Problems with one part, for the content schema: [field, message]. */
@@ -209,13 +224,16 @@ export function checkPart(part: SchedulePart): [keyof SchedulePart, string][] {
   if (part.end && part.repeat) problems.push(['end', 'a part has end (one continuous event) or repeat, not both']);
   if (part.end && part.end <= part.start) problems.push(['end', 'end is the last day, after start']);
   if (part.skip && !part.repeat) problems.push(['skip', 'skip leaves out dates of a repeat; this part does not repeat']);
+  if (part.skip?.some((d) => +d === +part.start)) {
+    problems.push(['skip', 'start is the first session, so skip never names it: make start the first date that takes place, and count COUNT from there']);
+  }
   if (!part.repeat || problems.length) return problems;
   const problem = ruleProblem(part.repeat);
   if (problem) return [...problems, ['repeat', problem]];
   const skip = part.skip ?? [];
   let all: Date[];
   try {
-    all = ruleDays(part, new Date(Math.max(+part.start, ...skip.map(Number))));
+    all = ruleDays(part, new Date(Math.max(+part.start, ...skip.map(Number)) + COMPARE_DAYS * DAY_MS));
   } catch (e) {
     return [...problems, ['repeat', `repeat is not a valid rule: ${(e as Error).message}`]];
   }
@@ -223,7 +241,7 @@ export function checkPart(part: SchedulePart): [keyof SchedulePart, string][] {
   if (+all[0]! !== +part.start) {
     problems.push(['start', `start (${longDate(part.start)}) is not a day the rule repeats on; its first day would be ${longDate(all[0]!)}`]);
   }
-  if (all.length > MAX_SESSIONS) problems.push(['repeat', `repeat gives more than ${MAX_SESSIONS} sessions`]);
+  if (!repeatsForever(part) && all.length > MAX_SESSIONS) problems.push(['repeat', `repeat gives more than ${MAX_SESSIONS} sessions`]);
   const given = new Set(all.map(iso));
   for (const s of skip) {
     if (!given.has(iso(s))) problems.push(['skip', `${iso(s)} is not one of the dates the rule gives`]);
@@ -245,7 +263,8 @@ export function regularSessions(parts: readonly SchedulePart[]): string[] {
   const groups = new Map<string, Date[]>();
   for (const p of parts) {
     if (p.repeat || p.end) continue;
-    const key = [p.time ?? '', p.label ?? '', p.format ?? '', p.venue?.id ?? ''].join('|');
+    const time = p.time ? parseTime(p.time) : '';
+    const key = [typeof time === 'object' ? formatTime(time) : time, p.label ?? '', p.format ?? '', p.venue?.id ?? ''].join('|');
     groups.set(key, [...(groups.get(key) ?? []), p.start]);
   }
   const found: string[] = [];
@@ -269,36 +288,61 @@ export function regularSessions(parts: readonly SchedulePart[]): string[] {
   return found;
 }
 
-/** How far past the latest start an endless part is compared with the others. */
-const COMPARE_DAYS = 400;
+/**
+ * How far an endless part is followed, in days: two years past its start and
+ * skips, to check them, and past the latest start, end, or skip of any part,
+ * to compare it with the others. The build checks a schedule again whenever
+ * it is edited.
+ */
+const COMPARE_DAYS = 731;
+
+type Interval = { from: number; to: number };
+
+/** Each timed session of a part, in time order; endless rules up to `until`. */
+function sessionsOf(part: SchedulePart, t: TimeRange, until: Date): Interval[] {
+  const skip = new Set((part.skip ?? []).map(iso));
+  const days = part.repeat ? ruleDays(part, until).filter((d) => !skip.has(iso(d))) : [part.start];
+  return days.map((day) => {
+    const from = +day + t.from * 60_000;
+    // A multi-day event with only a start time runs to the end of its last day.
+    if (t.to === undefined) return { from, to: part.end ? +part.end + DAY_MS : from };
+    const lastDay = part.end ?? (t.to <= t.from ? new Date(+day + DAY_MS) : day);
+    return { from, to: +lastDay + t.to * 60_000 };
+  });
+}
+
+/** The first pair of sessions, one from each list, that overlap; one may start when the other ends. */
+function firstClash(xs: Interval[], ys: Interval[]): Interval | undefined {
+  for (let i = 0, j = 0; i < xs.length && j < ys.length; ) {
+    const [x, y] = [xs[i]!, ys[j]!];
+    if (x.from === y.from || (x.from < y.to && y.from < x.to)) return x.from > y.from ? x : y;
+    if (x.to <= y.to) i++;
+    else j++;
+  }
+  return undefined;
+}
 
 /**
  * Parts with sessions at the same time: a program is never in two places at
  * once, so one of them is a mistake, or both are one part. Only parts with a
- * clock time can be compared; one session may start when another ends.
- * Returns a message for each such pair.
+ * clock time can be compared. Endless parts are compared for COMPARE_DAYS
+ * past the latest date any part names. Returns a message for each such pair.
  */
 export function overlappingParts(parts: readonly SchedulePart[]): string[] {
-  const until = new Date(Math.max(...parts.map((p) => +p.start)) + COMPARE_DAYS * DAY_MS);
+  const named = parts.flatMap((p) => [p.start, ...(p.end ? [p.end] : []), ...(p.skip ?? [])]);
+  const finiteEnds = parts.map((p) => (p.repeat && !repeatsForever(p) ? expand(p).last : undefined)).filter((d) => d !== undefined);
+  const until = new Date(Math.max(...[...named, ...finiteEnds].map(Number)) + COMPARE_DAYS * DAY_MS);
   const sessions = parts.map((p) => {
     const t = p.time ? parseTime(p.time, Boolean(p.end)) : undefined;
-    if (typeof t !== 'object') return [];
-    const skip = new Set((p.skip ?? []).map(iso));
-    const days = p.repeat ? ruleDays(p, until).filter((d) => !skip.has(iso(d))) : [p.start];
-    return days.map((day) => {
-      const from = +day + t.from * 60_000;
-      if (t.to === undefined) return { day, from, to: from };
-      const lastDay = p.end ?? (t.to <= t.from ? new Date(+day + DAY_MS) : day);
-      return { day, from, to: +lastDay + t.to * 60_000 };
-    });
+    return typeof t === 'object' ? sessionsOf(p, t, until) : [];
   });
   const found: string[] = [];
   for (let a = 0; a < parts.length; a++) {
     for (let b = a + 1; b < parts.length; b++) {
-      const clash = sessions[a]!.find((x) => sessions[b]!.some((y) => x.from === y.from || (x.from < y.to && y.from < x.to)));
+      const clash = firstClash(sessions[a]!, sessions[b]!);
       if (!clash) continue;
       found.push(
-        `parts ${a + 1} and ${b + 1} both meet on ${longDate(clash.day)} at the same time. Each session is in one part: ` +
+        `parts ${a + 1} and ${b + 1} both meet on ${longDate(new Date(Math.floor(clash.from / DAY_MS) * DAY_MS))} at the same time. Each session is in one part: ` +
           'if people can come or join online, it is one part with format: Online & on-site; if two groups meet at the ' +
           'same hour, it is one part, and the program’s text says who goes where; otherwise correct the days or times ' +
           '(see Schedule in AGENTS.md)',
@@ -361,21 +405,62 @@ function dayRuns(weekdays: number[]): string[] {
 
 /**
  * Weekly parts that run side by side for the whole schedule, such as Tuesdays
- * online and Thursdays on site: each starts and ends within one turn of its
- * rule of the others, so its own dates would only repeat the program's.
+ * online and Thursdays on site: no occurrence their wording claims is
+ * missing inside the program's dates, so their own dates would only repeat
+ * the program's.
  */
 function sideBySide(xs: Expanded[]): boolean {
   const first = Math.min(...xs.map((x) => +x.dates[0]!));
   const last = Math.max(...xs.map((x) => +(x.last ?? 0)));
-  return (
-    xs.length > 1 &&
-    xs.every((x) => {
-      if (x.recur?.freq !== 'WEEKLY' || !days(x) || x.kind !== 'repeat') return false;
-      const turn = 7 * x.recur.interval * DAY_MS;
-      return +x.dates[0]! - first < turn && (x.last ? last - +x.last < turn : !last);
-    })
-  );
+  // Every-other-week parts on the same weekday take turns: only their dates say which week is which.
+  const codes = xs.flatMap((x) => (x.recur?.parts.BYDAY as string[] | undefined) ?? []);
+  const turns = xs.some((x) => x.recur && x.recur.interval > 1) && new Set(codes).size < codes.length;
+  if (xs.length <= 1 || turns) return false;
+  // A finite part beside an open-ended one would lose its end date and read as ongoing too.
+  const anyOpen = xs.some((x) => !x.last);
+  if (anyOpen && !xs.every((x) => !x.last)) return false;
+  return xs.every((x) => {
+    if (x.recur?.freq !== 'WEEKLY' || !days(x) || x.kind !== 'repeat') return false;
+    const interval = x.recur.interval;
+    const byday = (x.recur.parts.BYDAY as string[] | undefined) ?? [];
+    // Every-other-week parts must start in the schedule's first week, or
+    // "Every other Tuesday" would not say which week it meets.
+    if (+x.dates[0]! - first >= 7 * DAY_MS) return false;
+    // Skipped dates are gaps the dates and count already show.
+    const met = new Set([...x.dates, ...(x.part.skip ?? [])].map(iso));
+    if (interval > 1) {
+      if (interval !== 2 || byday.length !== 1) return false;
+      for (let t = +x.dates[0]!; last && t <= +last; t += 14 * DAY_MS) {
+        if (!met.has(iso(new Date(t)))) return false;
+      }
+      return true;
+    }
+    const weekdays = byday.map((c) => ICAL_DAY[c]!).filter((n) => n !== undefined);
+    if (!weekdays.length) return false;
+    if (!last) return true; // all parts are open-ended: their rule wording is the pattern
+    const claimed = new Set(weekdays);
+    for (let t = +first; t <= +last; t += DAY_MS) {
+      const day = new Date(t);
+      if (claimed.has(day.getUTCDay()) && !met.has(iso(day))) return false;
+    }
+    return true;
+  });
 }
+
+/** Whether a date is the nth weekday of its month; -1 is the month's last one. */
+function isNthWeekday(d: Date, weekday: number, n: number): boolean {
+  if (d.getUTCDay() !== weekday) return false;
+  if (n < 0) {
+    const last = utcDate(d.getUTCFullYear(), d.getUTCMonth() + 1, 0);
+    return Math.floor((last.getUTCDate() - d.getUTCDate()) / 7) + 1 === -n;
+  }
+  return Math.floor((d.getUTCDate() - 1) / 7) + 1 === n;
+}
+
+
+
+
+
 
 /** The days a part meets on: "Mondays", "Every other Sunday", "Last Wednesday of each month", "Mon–Thu". */
 function days(x: Expanded): string {
@@ -388,16 +473,23 @@ function days(x: Expanded): string {
   const { freq, interval } = x.recur!;
   const byday: string[] = x.recur!.parts.BYDAY ?? [];
   const bymonthday: number[] = x.recur!.parts.BYMONTHDAY ?? [];
+  // A skipped date leaves the pattern as it is: the dates and count show it.
+  const finite = Boolean(x.last);
   if (freq === 'DAILY') {
     if (interval !== 1) return '';
-    if (!x.last || x.count >= 7) return 'Daily';
-    const end = DAYS_SHORT[x.last.getUTCDay()];
-    return x.count === 2 ? `${DAYS_SHORT[first.getUTCDay()]} & ${end}` : `${DAYS_SHORT[first.getUTCDay()]}–${end}`;
+    if (!finite) return 'Daily';
+    const from = (d: number) => (d - first.getUTCDay() + 7) % 7;
+    // The days it meets, so a skipped day is not read into "Mon–Fri" or "Daily".
+    const weekdays = [...new Set(x.dates.map((d) => d.getUTCDay()))].sort((a, b) => from(a) - from(b));
+    if (weekdays.length === 7) return 'Daily';
+    return and(dayRuns(weekdays));
   }
   if (freq === 'WEEKLY') {
     // In week order from the first session's day, so a Saturday start reads "Saturdays & Sundays".
     const from = (d: number) => (d - first.getUTCDay() + 7) % 7;
-    const weekdays = (byday.length ? byday.map((c) => ICAL_DAY[c]!) : [first.getUTCDay()]).sort((a, b) => from(a) - from(b));
+    const weekdays = (
+      finite ? [...new Set(x.dates.map((d) => d.getUTCDay()))] : byday.length ? byday.map((c) => ICAL_DAY[c]!) : [first.getUTCDay()]
+    ).sort((a, b) => from(a) - from(b));
     if (interval === 1) {
       if (weekdays.length < 3) return and(weekdays.map((d) => `${DAYS[d]}s`));
       const run = weekdays.every((d, i) => !i || d === (weekdays[i - 1]! + 1) % 7);
@@ -410,24 +502,41 @@ function days(x: Expanded): string {
   if (freq === 'MONTHLY' && interval === 1 && !(byday.length && bymonthday.length)) {
     const nth = byday.map((c) => /^(-?\d)([A-Z]{2})$/.exec(c));
     if (nth.length && nth.every((m) => m && NTH[m[1]!] && m[2] === nth[0]![2])) {
-      const day = DAYS[ICAL_DAY[nth[0]![2]!]!];
-      return `${capital(and(nth.map((m) => NTH[m![1]!]!)))} ${day}${nth.length > 1 ? 's' : ''} of each month`;
+      const order = (n: string) => (n === '-1' ? 99 : Number(n));
+      let entries = [...new Map(nth.map((m) => [m![1]!, { n: m![1]!, day: m![2]! }])).values()].sort((a, b) => order(a.n) - order(b.n));
+      if (finite) entries = entries.filter((e) => x.dates.some((d) => isNthWeekday(d, ICAL_DAY[e.day]!, Number(e.n))));
+      if (!entries.length) return '';
+      const day = DAYS[ICAL_DAY[entries[0]!.day]!];
+      return `${capital(and(entries.map((e) => NTH[e.n]!)))} ${day}${entries.length > 1 ? 's' : ''} of each month`;
     }
     if (!byday.length) {
-      const dates = bymonthday.length ? bymonthday : [first.getUTCDate()];
-      if (dates.every((n) => n > 0)) return `The ${and(dates.map(ordinal))} of each month`;
+      let dates = bymonthday.length ? bymonthday : [first.getUTCDate()];
+      if (finite) {
+        const observed = new Set(x.dates.map((d) => d.getUTCDate()));
+        dates = dates.filter((n) => observed.has(n));
+        if (!dates.length) return '';
+      }
+      dates = [...new Set(dates)].sort((a, b) => a - b);
+      // Months without a 30th or 31st are skipped by the rule, so "of each month" would be false.
+      if (!dates.every((n) => n > 0 && n <= 28)) return '';
+      return `The ${and(dates.map(ordinal))} of each month`;
     }
   }
   return '';
 }
 
-/** A part's time: "12:00–1:30 PM CT"; across a multi-day event, "Fri 4:00 PM – Sun 2:00 PM CT". */
+/**
+ * A part's time: "12:00–1:30 PM CT"; across a multi-day event, "Fri 4:00 PM –
+ * Sun 2:00 PM CT", or "Fri 4:00 PM CT – Sun" when only its start is given.
+ */
 function partTime(x: Expanded): string {
   if (!x.time) return '';
-  if (x.kind !== 'span' || x.time.to === undefined) return formatTime(x.time);
+  if (x.kind !== 'span') return formatTime(x.time);
   const a = clock(x.time.from);
+  const [from, to] = [DAYS_SHORT[x.dates[0]!.getUTCDay()], DAYS_SHORT[x.last!.getUTCDay()]];
+  if (x.time.to === undefined) return `${from} ${a.text} ${a.ap} CT – ${to}`;
   const b = clock(x.time.to);
-  return `${DAYS_SHORT[x.dates[0]!.getUTCDay()]} ${a.text} ${a.ap} – ${DAYS_SHORT[x.last!.getUTCDay()]} ${b.text} ${b.ap} CT`;
+  return `${from} ${a.text} ${a.ap} – ${to} ${b.text} ${b.ap} CT`;
 }
 
 /** How people attend, with the place: "Online", "Masjid Arafat", "Masjid Arafat or online". */
@@ -462,22 +571,38 @@ export type ScheduleText = {
  */
 const LIST_SESSIONS = 4;
 
+/** A session that starts before 6:00 AM belongs to the night before, as an activity after midnight does. */
+const NIGHT_ENDS = 6 * 60;
+
+/** A stable order for parts that start on the same day, independent of input order. */
+const partOrder = (p: SchedulePart): string =>
+  [p.time ?? '', p.label ?? '', p.format ?? '', p.venue?.id ?? '', p.repeat ?? '', p.end ? iso(p.end) : '', ...(p.skip ?? []).map(iso)].join('\u0000');
+
 /**
  * How a schedule reads on cards and pages. Every part carries its format and
  * venue, its own or the program's; `venueName` names a venue.
  */
 export function describeSchedule(parts: readonly SchedulePart[], venueName: (id: string) => string): ScheduleText {
-  const xs = [...parts].sort((a, b) => +a.start - +b.start).map(expand);
-  // A part's first session can be skipped, so its start is not always its first day.
-  const first = new Date(Math.min(...xs.map((x) => +x.dates[0]!)));
+  const xs = [...parts].sort((a, b) => +a.start - +b.start || partOrder(a).localeCompare(partOrder(b))).map(expand);
+  const first = xs[0]!.part.start;
   const openEnded = xs.some((x) => !x.last);
   const last = openEnded ? undefined : new Date(Math.max(...xs.map((x) => +x.last!)));
   const count = xs.reduce((n, x) => n + x.count, 0);
-  const sessionDays = xs.flatMap((x) => x.dates.map(iso));
-  const shareDays = new Set(sessionDays).size < sessionDays.length;
-  // Parts that together meet every day read as days, as one daily part does.
-  const everyDay = xs.length > 1 && last && count === (+last - +first) / DAY_MS + 1;
-  const noun = everyDay || xs.every((x) => x.kind === 'span' || x.recur?.freq === 'DAILY') ? 'days' : 'sessions';
+  const spanDays = (x: Expanded) => {
+    const days: Date[] = [];
+    for (let t = +x.dates[0]!; x.last && t <= +x.last; t += DAY_MS) days.push(new Date(t));
+    return days;
+  };
+  const nights = xs.flatMap((x) =>
+    x.kind === 'span' ? spanDays(x).map(iso) : x.dates.map((d) => iso(x.time && x.time.from < NIGHT_ENDS ? new Date(+d - DAY_MS) : d)),
+  );
+  const shareDays = new Set(nights).size < nights.length;
+  const calendarDays = new Set(xs.flatMap((x) => (x.kind === 'span' ? spanDays(x) : x.dates)).map(iso));
+  const everyDay = xs.length > 1 && last && count === (+last - +first) / DAY_MS + 1 && calendarDays.size === count;
+  const daysOnly = xs.every((x) => x.kind === 'span' || x.recur?.freq === 'DAILY');
+  const noun = everyDay || daysOnly ? 'days' : 'sessions';
+  // A multi-day event is one event, not a session a day, so it adds to a count of days only.
+  const oneUnit = everyDay || daysOnly || xs.every((x) => x.kind !== 'span');
   const formatsDiffer = new Set(xs.map((x) => x.part.format)).size > 1;
   const placesDiffer = new Set(xs.flatMap((x) => x.part.venue?.id ?? [])).size > 1;
   const together = sideBySide(xs);
@@ -485,16 +610,17 @@ export function describeSchedule(parts: readonly SchedulePart[], venueName: (id:
   // blocks of dates at different places may be the same program twice, so
   // neither is counted.
   const oneClass = xs.length === 1 || (xs.every((x) => !x.part.label) && (!placesDiffer || together));
-  const counted = last && count > 1 && oneClass && !shareDays;
+  const counted = last && count > 1 && oneClass && !shareDays && oneUnit;
   const oneSession = xs.length === 1 && xs[0]!.kind === 'single';
   // Consecutive days read well as a range ("Oct 5–8"), and a multi-day event is one.
-  const sessions = xs.flatMap((x) => x.dates).sort((a, b) => +a - +b);
+  const sessions = [...new Set(xs.flatMap((x) => x.dates.map(Number)))].sort((a, b) => a - b).map((n) => new Date(n));
   const listed =
-    counted &&
-    count <= LIST_SESSIONS &&
+    last &&
+    sessions.length > 1 &&
+    sessions.length <= LIST_SESSIONS &&
     xs.every((x) => x.kind !== 'span') &&
     sessions.some((d, i) => i > 0 && +d - +sessions[i - 1]! > DAY_MS) &&
-    first.getUTCFullYear() === last!.getUTCFullYear()
+    first.getUTCFullYear() === last.getUTCFullYear()
       ? and(sessions.map(md))
       : undefined;
   const length = counted && !listed ? `${count} ${noun}` : undefined;
@@ -513,7 +639,7 @@ export function describeSchedule(parts: readonly SchedulePart[], venueName: (id:
         : range(first, last!, true);
 
   // A timed multi-day event names its days in its time.
-  const detail = (x: Expanded) => (x.kind === 'span' && x.time?.to !== undefined ? partTime(x) : [days(x), partTime(x)].filter(Boolean).join(' · '));
+  const detail = (x: Expanded) => (x.kind === 'span' && x.time ? partTime(x) : [days(x), partTime(x)].filter(Boolean).join(' · '));
   let cardLines: string[];
   let pageLines: string[];
   if (xs.length === 1) {

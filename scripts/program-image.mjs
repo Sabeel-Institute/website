@@ -44,8 +44,10 @@ const centre = percent('centre', centreArg, 50);
 if (bottom <= top) fail(`bottom (${bottom}) is below top (${top}): both are measured from the flyer's top edge`);
 
 const { width: W, height: H } = await sharp(flyer).metadata();
+// Both edges are rounded, not the start and the height, so the rows end
+// inside the flyer at bottom = 100.
 const y = Math.round((top / 100) * H);
-const h = Math.round(((bottom - top) / 100) * H);
+const h = Math.round((bottom / 100) * H) - y;
 if (h < MIN_ROWS) {
   fail(`rows ${top}–${bottom}% are only ${h} px of the flyer, too few for a sharp ${OUT.width} × ${OUT.height} image: choose more rows, or ask for a larger flyer`);
 }

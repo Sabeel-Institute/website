@@ -30,7 +30,7 @@ flowchart TB
   its `visual-diff` job compares screenshots of the changed pages with `main`
   (see [Visual comparison](#visual-comparison)). A pull request's build also
   stops on a current program whose last session was more than 30 days ago;
-  the push build and the visual comparison's build of `main` set
+  the push build, which the visual comparison also uses as `main`, sets
   `CHECK_PROGRAM_DATES: false`, so the date never stops a deploy.
 - `.github/workflows/preview.yml` runs after a pull request's Site workflow
   succeeds. GitHub runs it from `main` (a `workflow_run` trigger), so a pull
@@ -229,7 +229,8 @@ marked in pink.
 
 ```mermaid
 flowchart LR
-  B["build job"] -- "site artifact" --> V["visual-diff job<br/>builds main, compares"]
+  M["main's push build"] -- "site artifact" --> V
+  B["build job"] -- "site artifact" --> V["visual-diff job<br/>compares"]
   V -- "visual-diff artifact" --> P["Preview workflow"]
   B -- "site artifact" --> P
   P --> C["pr-&lt;number&gt; channel<br/>/ = site, /_visual-diff/ = report"]
@@ -238,15 +239,19 @@ flowchart LR
 
 - The `visual-diff` job in `site.yml` runs for pull requests, after `build`.
   GitHub checks out the merge of the pull request into `main` that it made
-  for the run; the job builds that merge's first parent (`main` as of that
-  merge) and downloads the pull request's `site` artifact, so it compares
-  exactly the files the preview serves.
+  for the run. For that merge's first parent (`main` as of that merge), the
+  job downloads the `site` artifact of the push that built it (without
+  waiting for `deploy-live` to succeed), and builds it only when that
+  artifact is not available: the push has not uploaded it yet, failed to
+  build it, its artifact is past its 7 days, or the push run is from an
+  earlier year than today (the footer prints the build year). It downloads
+  the pull request's `site` artifact too, so it compares exactly the files
+  the preview serves.
 - `scripts/visual-diff/run.mjs` serves both builds on local ports and skips
   every page whose HTML is identical in both. Astro names the files it
   generates under `_astro/` after a hash, so a page that loads a changed
-  stylesheet, script, font, or image has changed HTML. If any other file
-  differs (a file from `public/`, or a generated file that kept its name),
-  it compares every page.
+  stylesheet, script, font, or image has changed HTML. The files outside
+  `_astro/` (icons, the sitemap, robots.txt) are not drawn on any page.
 - [BackstopJS](https://github.com/garris/BackstopJS) screenshots the
   remaining pages in both builds with Playwright's Chromium (the version
   pinned in `scripts/visual-diff/package-lock.json`): whole pages, after the
@@ -282,8 +287,10 @@ shows screenshots for at most 20 pages: new and removed pages first (no more
 than 10 of them when more changed pages are waiting), then the pages that
 changed most; other changed pages are listed with links. Only the screens on
 which a page changed get screenshots, as WebP images (JPEG for pages taller
-than 16,383 pixels) that load as the reviewer scrolls. A report for a change
-to one page is under 1 MB; one for a change to every page is about 20 MB.
+than 16,383 pixels) that load as the reviewer scrolls. A report for a typical change
+to one page is about 1–2 MB, because before, after, and difference images
+are published for both screens (a very tall page such as the staff guide
+can be about 12 MB); one for a change to every page is about 30 MB.
 
 To run it locally (Node 22.12 or later; CI uses Node 24), from the branch to
 compare:
@@ -315,15 +322,15 @@ not.
 |---|---|---|
 | The flyer and the page disagree: dates, days, number of sessions, time, place, online or on site, who may attend, price, teacher, deadline | AI | Fix |
 | The page's facts and its own description disagree on one of these | AI | Fix |
-| Either of these, when the live site already says it and the flyer is not new | AI | Look |
-| A new flyer or course picture that is not WebP under its own name (`flyer.webp`, `image.webp`) | Code | Fix |
+| Either of these, when the live site already says it, on a line this pull request leaves unchanged, and the flyer is not new | AI | Look |
+| A new flyer or course picture that is not WebP under its own name (`flyer.webp`, `image.webp`); Look for a completed program | Code | Fix |
 | A new flyer under 1000 px on its shorter side, or course picture under 1200 px wide | Code | Look |
 | Days, dates, or times typed in the description | Code | Look |
 | CST or CDT instead of CT | Code | Look |
-| The flyer's QR code leads to another registration form than Register | Code | Fix |
+| While people can join, the flyer's QR code leads to another registration form than Register | Code | Fix |
 | That, when the live site already has it and the flyer is not new | Code | Look |
 | A course picture with dates, prices, or other details on it, with something cut off at an edge, or with alt text that does not fit it | AI | Look |
-| Typing slips in text the pull request adds: a misspelled or doubled English word, or a teacher's name or title not as in `src/content/team/` | AI | Look |
+| Typing slips on lines the pull request adds or changes: a misspelled or doubled English word, or a teacher's name or title not as in `src/content/team/` | AI | Look |
 
 The levels are set in `check.mjs`, sizes in `files.mjs`, and everything the AI
 is told is in `flyer.md`, `picture.md`, and `text.md`. Those files give it a fixed list
@@ -333,20 +340,24 @@ any of them takes effect once merged.
 
 - **QR codes.** The build job reads the QR codes on current programs' flyers
   with ZXing (`scripts/flyer-codes.mjs`) and passes them on in the `site`
-  artifact. The check follows each code's short links and compares where it
-  ends with Register: Zeffy forms by name, Google Forms by the id in their
-  published address. A code that leads to the program's page on this site,
-  or anywhere else (a map, a group chat), is not compared, and neither is a
-  code ZXing cannot read.
+  artifact. While the page offers registration, the check follows each
+  code's short links and compares where it ends with Register: Zeffy
+  ticketing forms by name, Google Forms by the id in their published
+  address. A code that leads to this site, a donation form, or anywhere else
+  (a map, a group chat) is not compared, and neither is a code ZXing cannot
+  read or a short link that leads on only by a script (scan.page). Coming
+  soon and Registration closed pages have no form to compare.
 - **Which programs.** Current programs whose folder the pull request changes,
   up to 10. A completed program has only new images measured, at the level
   Look: it is a record, and its page may correct its flyer. A draft, or a
   program with a page of its own (`page`), also has only new images measured.
 - **One wrong answer.** The AI is asked each question twice, and again when the
-  two answers differ; a finding needs two answers that agree.
-- **When the AI cannot answer** (DeepSeek is down, or its account is out of
-  credit), the comment says so, and the status follows from the rest. An
-  outage never stops a merge.
+  two answers differ; a finding needs two answers that agree. If the third
+  answer cannot be had, what the first two agree on stands.
+- **When the AI cannot answer** (DeepSeek is down, too slow, or its account
+  is out of credit), the comment says so, and the status follows from the
+  rest. An outage never stops a merge: the AI's part ends 14 minutes into the
+  run, well within the job's 20, so the status is always set.
 - **What is sent.** The flyer, the course picture, its alt text, the text of
   the program's page, and the team's names and titles: what the site
   publishes. Comments and descriptions of

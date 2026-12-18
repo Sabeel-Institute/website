@@ -59,7 +59,11 @@ jobs:
             echo "No pull request found for $HEAD_SHA, so no preview"
             exit 0
           fi
-          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" -q .state)" != open ]]; then
+          if ! state="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" -q .state)"; then
+            echo "::error::Could not read pull request #$number from GitHub"
+            exit 1
+          fi
+          if [[ "$state" != open ]]; then
             echo "Pull request #$number is closed, so no preview"
             exit 0
           fi
@@ -361,8 +365,17 @@ jobs:
           CHANNEL: pr-${{ github.event.pull_request.number }}
         run: |
           site=$(jq -r '.hosting.site' firebase.json)
-          if npx --yes "$FIREBASE_TOOLS" hosting:channel:list --site "$site" --json |
-            jq -e --arg c "/channels/$CHANNEL" '.result.channels[] | select(.name | endswith($c))' > /dev/null; then
+          if ! channels="$(npx --yes "$FIREBASE_TOOLS" hosting:channel:list --site "$site" --json)"; then
+            echo "::error::Could not list Firebase preview channels"
+            printf '%s\n' "$channels" >&2
+            exit 1
+          fi
+          if ! jq -e '.result.channels | type == "array" and all(.[]; (.name | type) == "string")' > /dev/null <<<"$channels"; then
+            echo "::error::Firebase returned an unexpected preview channel list"
+            printf '%s\n' "$channels" >&2
+            exit 1
+          fi
+          if jq -e --arg c "/channels/$CHANNEL" '.result.channels[] | select(.name | endswith($c))' > /dev/null <<<"$channels"; then
             npx --yes "$FIREBASE_TOOLS" hosting:channel:delete "$CHANNEL" --site "$site" --force
           else
             echo "No preview channel $CHANNEL"

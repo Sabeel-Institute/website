@@ -1,5 +1,5 @@
 ---
-import { getEntry } from 'astro:content';
+import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHero from '../components/PageHero.astro';
 import Divider from '../components/Divider.astro';
@@ -9,7 +9,12 @@ import { programYear } from '../lib/content';
 
 const area = areas['hikam-foundations'];
 // The next intake, listed under Coming soon on Programs; the announcement takes its year from it.
-const intake = (await getEntry('programs', 'hikam-foundations-2027'))!;
+// A draft, open, or completed intake has no Coming soon section.
+const intakes = await getCollection(
+  'programs',
+  (p) => !p.data.draft && p.data.status === 'upcoming' && p.data.page === '/hikam-foundations/',
+);
+const intake = intakes.sort((a, b) => programYear(a) - programYear(b) || a.id.localeCompare(b.id))[0];
 // Fonts draw ﷺ small, so it is set larger to read at the size of the text around it.
 const salawat = 'text-[1.35em] leading-none';
 ---
@@ -89,25 +94,29 @@ const salawat = 'text-[1.35em] leading-none';
     </div>
   </section>
 
-  <!-- Hikam 2027 -->
-  <section class="border-t border-border bg-sage-mist py-14 md:py-20" aria-labelledby="next-heading">
-    <div class="container-page">
-      <div class="mx-auto max-w-[56rem] rounded-card border border-gold/60 border-t-4 border-t-gold bg-surface px-6 py-12 text-center shadow-card sm:px-12 md:py-16">
-        <p class="eyebrow">Coming soon</p>
-        <h2 id="next-heading" class="display-xl mt-2">Hikam {programYear(intake)}</h2>
-        <Divider align="center" class="mt-5" />
-        <p class="mx-auto mt-6 max-w-[38rem] text-base leading-[1.8] text-ink-soft md:text-[17px]">
-          We are preparing the next Hikam program and look forward to welcoming a new group of students. Course and
-          registration details will be shared here when they are ready.
-        </p>
-        <p class="mt-5 text-ink">
-          Questions about Hikam? Please contact{' '}
-          <a href={`mailto:${site.email}`} class="font-medium text-raspberry underline decoration-gold underline-offset-4 hover:decoration-raspberry">{site.email}</a>.
-        </p>
-        <a href="/contact/?inquiry=interest-list" data-interest="hikam-foundations" class="btn btn-primary mt-8 px-7 text-base">
-          Join the Interest List
-        </a>
-      </div>
-    </div>
-  </section>
+  <!-- Upcoming intake -->
+  {
+    intake && (
+      <section class="border-t border-border bg-sage-mist py-14 md:py-20" aria-labelledby="next-heading">
+        <div class="container-page">
+          <div class="mx-auto max-w-[56rem] rounded-card border border-gold/60 border-t-4 border-t-gold bg-surface px-6 py-12 text-center shadow-card sm:px-12 md:py-16">
+            <p class="eyebrow">Coming soon</p>
+            <h2 id="next-heading" class="display-xl mt-2">Hikam {programYear(intake)}</h2>
+            <Divider align="center" class="mt-5" />
+            <p class="mx-auto mt-6 max-w-[38rem] text-base leading-[1.8] text-ink-soft md:text-[17px]">
+              We are preparing the next Hikam program and look forward to welcoming a new group of students. Course and
+              registration details will be shared here when they are ready.
+            </p>
+            <p class="mt-5 text-ink">
+              Questions about Hikam? Please contact{' '}
+              <a href={`mailto:${site.email}`} class="font-medium text-raspberry underline decoration-gold underline-offset-4 hover:decoration-raspberry">{site.email}</a>.
+            </p>
+            <a href="/contact/?inquiry=interest-list" data-interest="hikam-foundations" class="btn btn-primary mt-8 px-7 text-base">
+              Join the Interest List
+            </a>
+          </div>
+        </div>
+      </section>
+    )
+  }
 </BaseLayout>

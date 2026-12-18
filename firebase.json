@@ -72,7 +72,7 @@
       },
       {
         "source": "/my-courses/raising-with-purpose{,/}",
-        "destination": "/programs/raising-with-purpose/",
+        "destination": "/programs/womens-learning/",
         "type": 301
       },
       {
