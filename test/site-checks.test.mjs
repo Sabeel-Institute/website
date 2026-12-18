@@ -33,6 +33,8 @@ test('a redirect must not hide a page, though it may send a file to its page', (
   // A wildcard alternative does not excuse the literal alternative that hides a page.
   assert.match(redirectProblems([{ source: '/testimonials{,/**}', destination: '/' }], served, ['/testimonials/', '/'])[0], /can never be seen/);
   assert.match(from('/support/**')[0], /can never be seen/);
+  // /support/* redirects children of /support/, not the /support/ page itself.
+  assert.deepEqual(redirectProblems([{ source: '/support/*', destination: '/' }], served, ['/support/', '/']), []);
 });
 
 test('straight quotes in text people read are found; code and scripts are not text', () => {
@@ -43,5 +45,8 @@ test('straight quotes in text people read are found; code and scripts are not te
     "What's your email?",
     "Don't share",
   ]);
+  assert.deepEqual(straightQuotes('<input value="Don\'t" /><input type="hidden" value="Don\'t" />'), ["Don't"]);
+  assert.deepEqual(straightQuotes('<select><option value="mother\'s">Mother</option></select><button value="Don\'t">Go</button>'), []);
+  assert.deepEqual(straightQuotes('<svg aria-label="Don\'t"></svg>'), ["Don't"]);
   assert.deepEqual(straightQuotes('<p>Read "<em>Surviving the Well</em>" today.</p>'), ['Read "Surviving the Well" today.']);
 });

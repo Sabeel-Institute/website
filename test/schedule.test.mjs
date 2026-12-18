@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { attendanceProblems } from '../src/lib/attendance.ts';
-import { checkPart, describeSchedule, impossibleDate, lastDay, overlappingParts, regularSessions } from '../src/lib/schedule.ts';
+import { checkPart, describeSchedule, frontmatterOf, impossibleDate, lastDay, overlappingParts, regularSessions } from '../src/lib/schedule.ts';
 
 const day = (iso) => new Date(`${iso}T00:00:00Z`);
 const part = (o = {}) => ({ start: day('2027-01-12'), time: '6:00–7:30 PM', repeat: 'FREQ=WEEKLY;BYDAY=TU;COUNT=3', ...o });
@@ -151,6 +151,15 @@ test('a date that is not on the calendar is found before YAML moves it', () => {
   assert.equal(impossibleDate('---\ndate: 2027-12-32T00:00:00Z\n---\n'), '2027-12-32');
   assert.equal(impossibleDate('---\n# example start: 2027-02-29\nschedule:\n  - start: 2027-01-04\n---\n'), undefined);
   assert.equal(impossibleDate('---\nexpect: |\n  No class: 2027-02-30\n---\n'), undefined);
+  assert.equal(impossibleDate('+++\nstatus = "upcoming"\ndate = 2027-02-29\n+++\n'), '2027-02-29');
+  assert.equal(impossibleDate('+++\ntitle = "2027-02-29 meeting"\ndate = "2027-02-29"\n+++\n'), '2027-02-29');
+  assert.equal(impossibleDate('+++\n# date = 2027-02-29\ndate = 2027-03-01\n+++\n'), undefined);
+});
+
+test('front matter line numbers account for leading blank lines', () => {
+  assert.equal(frontmatterOf('---\na: 1\n---\n').line, 1);
+  assert.equal(frontmatterOf('\n\n---\na: 1\n---\n').line, 3);
+  assert.equal(frontmatterOf('\uFEFF---\na: 1\n---\n').line, 1);
 });
 
 test('wording names the days that actually meet when a rule is cut short or skipped', () => {
@@ -227,10 +236,69 @@ test('endless rules are followed past 500 occurrences to their comparison window
   assert.deepEqual(checkPart({ start: day('2027-01-04'), time: '6:00 PM', repeat: 'FREQ=DAILY', skip: [day('2028-09-04')] }), []);
 });
 
-test('weekday abbreviations in labels are refused whatever their case', () => {
-  for (const label of ['Sun group', 'Weds group', 'mon group', 'Tue group', 'Thurs group']) {
+test('weekday abbreviations in labels are refused whatever their case; ordinary words are allowed', () => {
+  for (const label of ['Sun group', 'Weds group', 'mon group', 'Tue group', 'Thurs group', 'On Sun', 'Mon & Wed']) {
     assert.deepEqual(fields(checkPart(part({ label }))), ['label'], label);
   }
+  for (const label of ['Fun in the sun', 'Thus begins', 'Sat in the park']) {
+    assert.deepEqual(checkPart(part({ label })), [], label);
+  }
+});
+
+test('a skipped day that recurs later is not hidden by pattern wording', () => {
+  const daily = words([{ start: day('2027-07-05'), time: '9:00 AM', repeat: 'FREQ=DAILY;COUNT=15', skip: [day('2027-07-14')] }]);
+  assert.deepEqual(daily.cardLines, ['9:00 AM CT']);
+  assert.equal(daily.length, '14 days');
+  const weekly = words([{ start: day('2027-07-05'), time: '9:00 AM', repeat: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT=10', skip: [day('2027-07-07')] }]);
+  assert.deepEqual(weekly.cardLines, ['9:00 AM CT']);
+  const monthly = words([{ start: day('2027-01-20'), time: '9:00 AM', repeat: 'FREQ=MONTHLY;BYMONTHDAY=20;COUNT=6', skip: [day('2027-03-20')] }]);
+  assert.deepEqual(monthly.cardLines, ['9:00 AM CT']);
+  const everyOther = words([{ start: day('2027-01-03'), time: '9:00 AM', repeat: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=SU;COUNT=6', skip: [day('2027-01-17')] }]);
+  assert.deepEqual(everyOther.cardLines, ['9:00 AM CT']);
+});
+
+test('a day of the month that some months lack is not called "of each month"', () => {
+  const thirtieth = words([{ start: day('2027-01-30'), time: '9:00 AM', repeat: 'FREQ=MONTHLY;BYMONTHDAY=30;COUNT=6' }]);
+  assert.deepEqual(thirtieth.cardLines, ['9:00 AM CT']);
+});
+
+test('side-by-side weekly parts with a partial week show their own dates', () => {
+  const partial = words([
+    { start: day('2027-01-04'), time: '6:00 PM', repeat: 'FREQ=WEEKLY;BYDAY=MO,TU;COUNT=3' },
+    { start: day('2027-01-08'), time: '9:00 AM', repeat: 'FREQ=WEEKLY;BYDAY=FR;COUNT=2' },
+  ]);
+  assert.match(partial.cardLines[0], /^Jan 4–11: Mondays & Tuesdays/);
+  assert.match(partial.cardLines[1], /^Jan 8–15: Fridays/);
+});
+
+test('parts with the same start date word the same in any input order', () => {
+  const sameDay = [
+    { start: day('2027-01-05'), time: '6:00 PM' },
+    { start: day('2027-01-05'), time: '9:00 AM' },
+  ];
+  assert.deepEqual(words(sameDay).cardLines, words([...sameDay].reverse()).cardLines);
+});
+
+test('two sparse endless rules that meet years later are found', () => {
+  const clash = overlappingParts([
+    { start: day('2027-01-15'), time: '6:00 PM', repeat: 'FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=15' },
+    { start: day('2027-01-06'), time: '6:00 PM', repeat: 'FREQ=WEEKLY;BYDAY=WE' },
+  ]);
+  assert.equal(clash.length, 1);
+  assert.match(clash[0], /Wednesday, January 15, 2031/);
+  assert.equal(
+    overlappingParts([
+      { start: day('2027-01-15'), time: '6:00 PM', repeat: 'FREQ=MONTHLY;BYMONTHDAY=15;UNTIL=20350101' },
+      { start: day('2027-01-06'), time: '6:00 PM', repeat: 'FREQ=DAILY' },
+    ]).length,
+    1,
+  );
+});
+
+test('impossible date check ignores text fields that merely start with a date-like string', () => {
+  assert.equal(impossibleDate('---\nexpect: |\n  2027-02-30 was a Monday\n---\n'), undefined);
+  assert.equal(impossibleDate('---\ntitle: "2027-02-30 planning"\n---\n'), undefined);
+  assert.equal(impossibleDate('---\ndate: 2027-02-30\n---\n'), '2027-02-30');
 });
 
 test('the last day of a schedule, and none for a rule with no end', () => {

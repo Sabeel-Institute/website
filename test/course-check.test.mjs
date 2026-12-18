@@ -125,6 +125,7 @@ test('verses and 24-hour numbers are not times, and slash dates are dates only i
   assert.deepEqual(typedDates('Study Surah Al-Baqarah 2:25 and 3:45.'), []);
   assert.deepEqual(typedDates('Register by 11/14.'), ['11/14']);
   assert.deepEqual(typedDates('Grades 3/4 and ages 5/6; 1/2 hour; on 11/14/26.'), ['11/14/26']);
+  assert.deepEqual(typedDates('A 1/2 day retreat, with 1/2 of an hour for questions. The 1/2-hour session.'), []);
 });
 
 test('every registration QR code must agree with Register, not just one of them', async () => {
@@ -179,6 +180,16 @@ test('a finding whose quote crosses an inline link is still already live', async
   const r = await checkProgram({ folder: 'surviving-the-well-2026', page: read, live: read, flyer, changed: {}, key: KEY });
   assert.equal(r.fix.length, 0);
   assert.ok(r.look.some((l) => l.includes('on the site already')));
+});
+
+test('adjacent buttons in a page stay separate lines in its write-up', () => {
+  const read = readProgramPage(
+    '<main><p class="eyebrow">Program completed · Women’s Learning</p><h1>Old</h1>' +
+      '<div><a href="/x/" class="btn">Join the Interest List</a><a href="/programs/" class="btn">View Current Programs</a></div>' +
+      '<dl><dt>Dates</dt><dd><span class="block">Jan 1, 2027</span></dd></dl><section>Ready?</section></main>',
+  );
+  assert.ok(read.writeup.includes('Join the Interest List\nView Current Programs'));
+  assert.ok(!read.writeup.includes('Join the Interest ListView Current Programs'));
 });
 
 test('a web address after an underscore is defused in the comment', async () => {
@@ -303,6 +314,77 @@ test('a QR code is named plainly in the comment', async () => {
 
 // A pull request, with GitHub, the live site, and DeepSeek faked: main's files
 // and the built page are in a folder of their own.
+test('a flyer moved out of a program folder is removed, but a copied one is not', async () => {
+  for (const [label, file, expectPicture] of [
+    [
+      'moved-out',
+      { filename: 'src/assets/archive/flyer.webp', status: 'renamed', previous_filename: 'flyer.webp' },
+      false,
+    ],
+    [
+      'copied',
+      { filename: 'src/assets/archive/flyer.webp', status: 'copied', previous_filename: 'flyer.webp' },
+      true,
+    ],
+  ]) {
+    const dir = mkdtempSync(join(tmpdir(), 'course-check-'));
+    const folder = 'gather-and-grow-2026';
+    const at = (...p) => join(dir, ...p);
+    mkdirSync(at('src/content/programs', folder), { recursive: true });
+    mkdirSync(at('src/content/team'), { recursive: true });
+    mkdirSync(at('site/programs', folder), { recursive: true });
+    writeFileSync(at('src/content/programs', folder, 'index.md'), '---\ntitle: Gather & Grow\n---\n');
+    writeFileSync(at('src/content/programs', folder, 'flyer.webp'), flyer);
+    writeFileSync(at('src/content/team/a.md'), '---\nname: A\n---\n');
+    writeFileSync(
+      at('site/programs', folder, 'index.html'),
+      '<main><p class="eyebrow">Registration open · Women’s Learning</p><h1>Gather &amp; Grow</h1>' +
+        '<a href="https://www.zeffy.com/en-US/ticketing/gg" class="btn btn-primary">Register</a>' +
+        '<dl><dt>Dates</dt><dd><span class="block">Jan 21, 2027</span></dd></dl><section>Ready to join?</section></main>',
+    );
+    const sent = [];
+    globalThis.fetch = async (url, init = {}) => {
+      const u = new URL(url);
+      if (u.hostname === 'oursabeel.com') return { ok: false, status: 404 };
+      if (u.hostname === 'api.deepseek.com') {
+        sent.push(init.body.includes('image_url'));
+        return { ok: true, json: async () => ({ usage: { prompt_tokens: 1, completion_tokens: 1 }, choices: [{ message: { content: '{"facts":[],"slips":[]}' } }] }) };
+      }
+      assert.equal(u.hostname, 'api.github.com');
+      if (u.pathname.endsWith('/pulls/7/files')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => [
+            { filename: `src/content/programs/${folder}/index.md`, status: 'modified' },
+            {
+              ...file,
+              filename: file.filename,
+              previous_filename: file.previous_filename && `src/content/programs/${folder}/${file.previous_filename}`,
+            },
+          ],
+        };
+      }
+      if (u.pathname.endsWith('/index.md')) {
+        return { ok: true, status: 200, arrayBuffer: async () => Buffer.from('---\ntitle: Gather & Grow\ndate: 2027-01-21\n---\n') };
+      }
+      throw new Error(`${label}: unexpected ${u.pathname}`);
+    };
+    const cwd = process.cwd();
+    process.env.GITHUB_REPOSITORY = 'org/repo';
+    process.env.DEEPSEEK_API_KEY = KEY;
+    try {
+      process.chdir(dir);
+      const result = await pullRequest({ number: '7', sha: 'a'.repeat(40), site: 'site' });
+      assert.equal(result.state, 'success', label);
+      assert.equal(sent.includes(true), expectPicture, label);
+    } finally {
+      process.chdir(cwd);
+      delete process.env.DEEPSEEK_API_KEY;
+    }
+  }
+});
+
 test('a flyer the pull request deletes or renames away is not compared', async () => {
   for (const removedFile of [
     { filename: 'flyer.webp', status: 'removed' },

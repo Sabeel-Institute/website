@@ -51,9 +51,15 @@ const isDate = (description, match, offset) => {
   if (month < 1 || month > 12 || day < 1 || day > 31) return false;
   if (year !== undefined && day > 31) return false;
   const before = description.slice(Math.max(0, offset - 24), offset);
-  const after = description.slice(offset + match.length, offset + match.length + 20);
+  const after = description.slice(offset + match.length, offset + match.length + 28);
   if (/\b(?:grades?|ages?|levels?|parts?|chapters?|juz|verses?|ayat|surahs?)\s*$/i.test(before)) return false;
-  if (/^\s*(?:hours?|hrs?|minutes?|mins?|seconds?|secs?|cups?|percent|%|of\s+a\s+(?:hour|day|week|month|year))\b/i.test(after)) return false;
+  if (
+    /^[\s-]*(?:hours?|hrs?|minutes?|mins?|seconds?|secs?|days?|weeks?|months?|years?|cups?|tsp|tbsp|percent|%|of\s+an?\s+(?:hour|minute|day|week|month|year))\b/i.test(
+      after,
+    )
+  ) {
+    return false;
+  }
   return true;
 };
 

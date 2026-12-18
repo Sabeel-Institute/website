@@ -427,9 +427,12 @@ components and conventions below, then add `page: /<name>/` to the program.
 To go back, delete the page file and the `page` field.
 
 The Hikam Foundations page, `src/pages/hikam-foundations.astro`, is its
-area's page and the bespoke page of its next intake, `hikam-foundations-2027`,
-which Programs lists under Coming soon. The page's announcement of the intake
-takes its year from that program.
+area's page and the bespoke page of its next intake (currently
+`hikam-foundations-2027`), an `upcoming` program with `page:
+/hikam-foundations/` that Programs lists under Coming soon. The page's
+announcement of the intake takes its year from that program and shows only
+while it is `upcoming`; a draft, open, or completed intake has no Coming soon
+section.
 
 ### Fields
 

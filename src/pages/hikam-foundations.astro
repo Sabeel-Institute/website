@@ -9,8 +9,11 @@ import { programYear } from '../lib/content';
 
 const area = areas['hikam-foundations'];
 // The next intake, listed under Coming soon on Programs; the announcement takes its year from it.
-// A draft intake is left out, as it is from every listing and its own page.
-const intakes = await getCollection('programs', (p) => !p.data.draft && p.data.page === '/hikam-foundations/');
+// A draft, open, or completed intake has no Coming soon section.
+const intakes = await getCollection(
+  'programs',
+  (p) => !p.data.draft && p.data.status === 'upcoming' && p.data.page === '/hikam-foundations/',
+);
 const intake = intakes.sort((a, b) => programYear(b) - programYear(a))[0];
 // Fonts draw ﷺ small, so it is set larger to read at the size of the text around it.
 const salawat = 'text-[1.35em] leading-none';
@@ -91,7 +94,7 @@ const salawat = 'text-[1.35em] leading-none';
     </div>
   </section>
 
-  <!-- Hikam 2027 -->
+  <!-- Upcoming intake -->
   {
     intake && (
       <section class="border-t border-border bg-sage-mist py-14 md:py-20" aria-labelledby="next-heading">

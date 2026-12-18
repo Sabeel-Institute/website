@@ -73,12 +73,13 @@ export async function pullRequest({ number, sha, site, codes: codesFile }) {
     if (folder) removed.add(`${folder}/${name}`);
   };
   for (const f of files) {
+    // A rename removes its old path even when the new path is outside the
+    // program folder; a copy leaves the old file in place.
+    if ((f.status === 'removed' || f.status === 'renamed') && f.previous_filename) markRemoved(f.previous_filename);
     const [, folder, name] = /^src\/content\/programs\/([a-z0-9-]+)\/(.+)$/.exec(f.filename) ?? [];
     if (!folder) continue;
     if (f.status === 'removed') markRemoved(f.filename);
     else programs.set(folder, [...(programs.get(folder) ?? []), name]);
-    // GitHub lists a rename or copy as one file; its old path is gone too.
-    if (f.previous_filename) markRemoved(f.previous_filename);
   }
 
   const changes = [];

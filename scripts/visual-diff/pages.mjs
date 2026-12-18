@@ -50,8 +50,9 @@ export async function classifyPages(before, after) {
     const inAfter = afterFiles.has(file);
     const route = routeOf(file);
     const html = await read(inAfter ? after : before, file);
-    const baseDir = path.posix.dirname(file === 'index.html' ? '' : route.replace(/^\//, ''));
-    for (const asset of resourcesIn(html, baseDir === '.' ? '' : baseDir)) addAsset(route, asset);
+    const dir = path.posix.dirname(file);
+    const baseDir = dir === '.' ? '' : dir;
+    for (const asset of resourcesIn(html, baseDir)) addAsset(route, asset);
   }
 
   // Pages whose rendered resources changed, directly or through a changed CSS
@@ -59,7 +60,6 @@ export async function classifyPages(before, after) {
   const pagesToCompare = new Set();
   for (const file of changedFiles) {
     for (const route of assetPages.get(file) ?? []) pagesToCompare.add(route);
-    const names = nameVariants(file);
     for (const [root, files] of [
       [before, beforeFiles],
       [after, afterFiles],
@@ -67,7 +67,8 @@ export async function classifyPages(before, after) {
       for (const asset of files) {
         if (!/\.(css|js)$/.test(asset)) continue;
         const text = await read(root, asset);
-        if (!names.some((name) => text.includes(name))) continue;
+        const matches = asset.endsWith('.css') ? cssReferencesFile(text, asset, file) : mentionsFile(text, file);
+        if (!matches) continue;
         for (const route of assetPages.get(asset) ?? []) pagesToCompare.add(route);
       }
     }
@@ -147,7 +148,9 @@ function srcsetPaths(srcset, baseDir) {
 function resourcesIn(html, baseDir) {
   const assets = new Set();
   const add = (asset) => asset && assets.add(asset);
-  const withoutCode = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+  const cleaned = html.replace(/<!--[\s\S]*?-->/g, '');
+  // Keep opening tags so a <script src> is still seen; its body is not markup.
+  const withoutCode = cleaned.replace(/<(script|style)\b([^>]*)>[\s\S]*?<\/\1>/gi, '<$1$2>');
   for (const tag of withoutCode.matchAll(/<(link|script|img|source|video|audio|embed|object|input)\b([^>]*)>/gi)) {
     const name = tag[1].toLowerCase();
     const attrs = attrsOf(tag[2]);
@@ -168,7 +171,16 @@ function resourcesIn(html, baseDir) {
     }
     if (attrs.style) for (const ref of cssUrls(attrs.style)) add(assetPath(ref, baseDir));
   }
-  for (const style of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
+  // Inline styles and lazy-image data attributes can sit on any element.
+  for (const tag of withoutCode.matchAll(/<([a-z][\w:-]*)([^>]*)>/gi)) {
+    const attrs = attrsOf(tag[2]);
+    if (attrs.style) for (const ref of cssUrls(attrs.style)) add(assetPath(ref, baseDir));
+    for (const key of ['data-src', 'data-bg', 'data-background', 'data-poster']) {
+      if (attrs[key]) add(assetPath(attrs[key], baseDir));
+    }
+    if (attrs['data-srcset']) for (const asset of srcsetPaths(attrs['data-srcset'], baseDir)) add(asset);
+  }
+  for (const style of cleaned.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
     for (const ref of cssUrls(style[1])) add(assetPath(ref, baseDir));
   }
   return assets;
@@ -178,10 +190,31 @@ function cssUrls(text) {
   return [...text.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^'")]+))\s*\)/gi)].map((m) => m[1] ?? m[2] ?? m[3]);
 }
 
-/** The forms a file name can take when written in HTML, CSS, or a URL. */
-function nameVariants(file) {
-  const base = path.posix.basename(file);
-  return [...new Set([file, `/${file}`, base, encodeURIComponent(base), encodeURIComponent(file)])];
+/** Whether a CSS file's URLs point at `file`. */
+function cssReferencesFile(text, cssFile, file) {
+  const dir = path.posix.dirname(cssFile);
+  const baseDir = dir === '.' ? '' : dir;
+  const refs = new Set();
+  for (const ref of cssUrls(text)) {
+    const asset = assetPath(ref, baseDir);
+    if (asset) refs.add(asset);
+  }
+  for (const match of text.matchAll(/@import\s+(?:url\(\s*)?["']([^"']+)["']/gi)) {
+    const asset = assetPath(match[1], baseDir);
+    if (asset) refs.add(asset);
+  }
+  return refs.has(file);
+}
+
+/** Whether JS text names a changed file, without matching a longer path's tail. */
+function mentionsFile(text, file) {
+  const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const relative = [file, encodeURI(file)];
+  const rooted = ['/' + file, '/' + encodeURI(file)];
+  return (
+    relative.some((name) => new RegExp(`(?<![\\w./-])${escape(name)}(?![\\w./-])`).test(text)) ||
+    rooted.some((name) => new RegExp(`(?<![\\w.-])${escape(name)}(?![\\w./-])`).test(text))
+  );
 }
 
 // The page's title up to " | ", which leaves out the site name.

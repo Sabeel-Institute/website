@@ -4,15 +4,21 @@ import { getCollection, render } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import Divider from '../../components/Divider.astro';
 import Icon from '../../components/Icon.astro';
-import { displayName, excerpt, teamHasPage, type TeamMember } from '../../lib/content';
+import { displayName, excerpt, getTeamGroup, teamHasPage, type TeamMember } from '../../lib/content';
 
 export const getStaticPaths = (async () => {
   const members = await getCollection('team', teamHasPage);
-  return members.map((member) => ({ params: { slug: member.id }, props: { member } }));
+  const founders = await getTeamGroup('founder');
+  const founderAnchors = new Map(founders.map((m, i) => [m.id, i === 0 ? 'founder' : `founder-${m.id}`]));
+  return members.map((member) => ({
+    params: { slug: member.id },
+    props: { member, anchor: member.data.group === 'founder' ? (founderAnchors.get(member.id) ?? 'founder') : member.id },
+  }));
 }) satisfies GetStaticPaths;
 
 interface Props {
   member: TeamMember;
+  anchor: string;
 }
 
 // Titles match the section eyebrows on /teachers-and-team/.
@@ -23,7 +29,7 @@ const GROUP = {
   volunteers: { title: 'Our Sacred Service Team', anchor: 'serve' },
 } as const;
 
-const { member } = Astro.props;
+const { member, anchor } = Astro.props;
 const { Content } = await render(member);
 const group = GROUP[member.data.group];
 const name = displayName(member);
@@ -60,7 +66,7 @@ const name = displayName(member);
           <div class="prose-sabeel mt-8 max-w-[44rem] text-[17px] leading-[1.85] text-ink-soft">
             <Content />
           </div>
-          <a href={`/teachers-and-team/#${member.data.group === 'founder' ? group.anchor : member.id}`} class="link-arrow mt-10">
+          <a href={`/teachers-and-team/#${anchor}`} class="link-arrow mt-10">
             <Icon name="arrow-left" class="size-5" /> Back to Teachers &amp; Team
           </a>
         </div>

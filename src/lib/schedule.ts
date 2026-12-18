@@ -89,10 +89,20 @@ const fromIcal = (t: ICAL.Time) => new Date(`${t.toString().slice(0, 10)}T00:00:
 
 /**
  * A file's front matter, extracted exactly as Astro's parser finds it: an
- * optional BOM or leading blank lines, then `---` or `+++`.
+ * optional BOM or leading blank lines, then `---` (YAML) or `+++` (TOML).
+ * `line` is the 1-based line of the opening delimiter in the file.
  */
-const FRONTMATTER = /(?:^\uFEFF?|^\s*\n)(?:---|\+\+\+)([\s\S]*?\n)(?:---|\+\+\+)/;
-export const frontmatterText = (file: string): string | undefined => FRONTMATTER.exec(file)?.[1];
+const FRONTMATTER = /(?:^\uFEFF?|^\s*\n)(---|\+\+\+)([\s\S]*?\n)(?:---|\+\+\+)/;
+export function frontmatterOf(file: string): { kind: 'yaml' | 'toml'; raw: string; line: number } | undefined {
+  const match = FRONTMATTER.exec(file);
+  if (!match) return undefined;
+  const delimiterStart = match.index + match[0].indexOf(match[1]!);
+  return {
+    kind: match[1] === '+++' ? 'toml' : 'yaml',
+    raw: match[2]!,
+    line: file.slice(0, delimiterStart).split('\n').length,
+  };
+}
 
 /** YAML timestamps kept as written, so an impossible calendar date is not rolled forward before it is checked. */
 const TIMESTAMP_AS_TEXT = new yaml.Type('tag:yaml.org,2002:timestamp', {
@@ -104,41 +114,90 @@ const FRONTMATTER_SCHEMA = yaml.JSON_SCHEMA.extend({ implicit: [TIMESTAMP_AS_TEX
 
 /** Parses a file's YAML front matter with timestamps left as text (for the date check). */
 export function programFrontmatter(file: string): unknown {
-  const raw = frontmatterText(file);
-  if (raw === undefined) return undefined;
-  return yaml.load(raw, { schema: FRONTMATTER_SCHEMA });
+  const frontmatter = frontmatterOf(file);
+  if (frontmatter?.kind !== 'yaml') return undefined;
+  return yaml.load(frontmatter.raw, { schema: FRONTMATTER_SCHEMA });
 }
 
-function impossibleValue(value: unknown, seen = new Set<object>()): string | undefined {
+function invalidDate(yS: string, mS: string, dS: string): string | undefined {
+  const [y, m, d] = [Number(yS), Number(mS), Number(dS)];
+  const parsed = new Date(Date.UTC(y, m - 1, d));
+  parsed.setUTCFullYear(y);
+  const valid = parsed.getUTCFullYear() === y && parsed.getUTCMonth() === m - 1 && parsed.getUTCDate() === d;
+  return valid ? undefined : `${yS}-${mS}-${dS}`;
+}
+
+const DATE_KEYS = new Set(['date', 'start', 'end', 'skip']);
+
+function impossibleValue(value: unknown, seen = new Set<object>(), inDateField = false): string | undefined {
   if (typeof value === 'string') {
-    const match = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|[Tt ])/.exec(value);
-    if (!match) return undefined;
-    const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
-    const parsed = new Date(Date.UTC(y, m - 1, d));
-    parsed.setUTCFullYear(y);
-    const valid = parsed.getUTCFullYear() === y && parsed.getUTCMonth() === m - 1 && parsed.getUTCDate() === d;
-    return valid ? undefined : `${match[1]}-${match[2]}-${match[3]}`;
+    if (!inDateField) return undefined;
+    const match = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|[Tt ]\d{1,2}:\d{2})/.exec(value);
+    return match ? invalidDate(match[1]!, match[2]!, match[3]!) : undefined;
   }
   if (value && typeof value === 'object' && !seen.has(value)) {
     seen.add(value);
-    for (const child of Array.isArray(value) ? value : Object.values(value)) {
-      const found = impossibleValue(child, seen);
-      if (found) return found;
+    if (Array.isArray(value)) {
+      for (const child of value) {
+        const found = impossibleValue(child, seen, inDateField);
+        if (found) return found;
+      }
+    } else {
+      for (const [key, child] of Object.entries(value)) {
+        const found = impossibleValue(child, seen, inDateField || DATE_KEYS.has(key));
+        if (found) return found;
+      }
     }
+  }
+  return undefined;
+}
+
+/** TOML dates, outside comments, including quoted strings; TOML moves impossible dates like YAML does. */
+function impossibleTomlDate(raw: string): string | undefined {
+  let text = '';
+  for (let i = 0; i < raw.length; i++) {
+    const c = raw[i]!;
+    if (c === '#') {
+      while (i < raw.length && raw[i] !== '\n') i++;
+      text += '\n';
+    } else if (c === '"' || c === "'") {
+      const triple = raw.slice(i, i + 3) === c.repeat(3);
+      const quote = triple ? c.repeat(3) : c;
+      text += quote;
+      i += quote.length;
+      while (i < raw.length && raw.slice(i, i + quote.length) !== quote) {
+        if (c === '"' && !triple && raw[i] === '\\') {
+          text += raw[i]!;
+          i++;
+          if (i < raw.length) text += raw[i]!;
+        } else text += raw[i]!;
+        i++;
+      }
+      if (i < raw.length) text += quote;
+      i += quote.length - 1;
+    } else text += c;
+  }
+  for (const match of text.matchAll(/(?<![\d-])(\d{4})-(\d{1,2})-(\d{1,2})(?![0-9])/g)) {
+    const bad = invalidDate(match[1]!, match[2]!, match[3]!);
+    if (bad) return bad;
   }
   return undefined;
 }
 
 /**
  * The first date in a file's front matter that is not a day of the calendar,
- * such as 2027-02-29: YAML makes it the next real day (March 1) before the
- * schema sees it. Reads the parsed YAML (so comments, flow maps, block text,
- * anchors, and quoting are handled), with timestamps kept as written.
+ * such as 2027-02-29: YAML and TOML make it the next real day (March 1)
+ * before the schema sees it. Reads the parsed YAML (so comments, flow maps,
+ * block text, anchors, and quoting are handled), with timestamps kept as
+ * written; TOML dates are checked in the source outside comments.
  */
 export function impossibleDate(file: string): string | undefined {
+  const frontmatter = frontmatterOf(file);
+  if (!frontmatter) return undefined;
+  if (frontmatter.kind === 'toml') return impossibleTomlDate(frontmatter.raw);
   let data: unknown;
   try {
-    data = programFrontmatter(file);
+    data = yaml.load(frontmatter.raw, { schema: FRONTMATTER_SCHEMA });
   } catch {
     return undefined; // malformed YAML is reported by the content loader
   }
@@ -251,11 +310,33 @@ const ORDINAL = '(?:st|nd|rd|th)?';
 
 /** What a label never says, because the part has a field for it: [what it is, pattern, where it goes]. */
 const NOT_A_LABEL: [string, RegExp, string][] = [
-  ['a weekday', /\b(?:sun(?:day)?s?|mon(?:day)?s?|tue(?:sday|s)?s?|wed(?:nesday|s)?s?|thu(?:rsday|rs?)?s?|fri(?:day)?s?|sat(?:urday)?s?)\b/i, 'the days are BYDAY in repeat'],
+  ['a weekday', /\b(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?\b/i, 'the days are BYDAY in repeat'],
   ['a date', new RegExp(`\\b${MONTH} \\d{1,2}${ORDINAL}\\b|\\b\\d{1,2}${ORDINAL} (?:of )?${MONTH}\\b|\\b\\d{4}-\\d{2}-\\d{2}\\b|\\b\\d{1,2}/\\d{1,2}/\\d{2,4}\\b`, 'i'), 'dates are start, repeat, and skip'],
   ['a clock time', /\b\d{1,2}:\d{2}\b|\b\d{1,2} ?[ap]\.?m\b/i, 'the time is time'],
   ['how people attend', /\b(?:online|virtual(?:ly)?|on[- ]?site|in[- ]person|zoom)\b/i, 'that is format: Online, On-site, or Online & on-site, on each part when it changes'],
 ];
+
+/**
+ * A weekday abbreviation ("Mon group", "On Sun", "Wed & Fri") is refused,
+ * but ordinary words such as "Fun in the sun", "Thus", or "Sat in the park"
+ * are not. Full weekday names are always refused above.
+ */
+function weekdayAbbreviation(label: string): string | undefined {
+  const matches = [...label.matchAll(/\b(?:sun|mon|tues?|weds?|thu(?:rs?)?|fri|sat)\b/gi)];
+  if (!matches.length) return undefined;
+  if (matches.length >= 2) return matches[0]![0];
+  const start = matches[0]!.index!;
+  const end = start + matches[0]![0].length;
+  if (/\b(?:on|every|each|starts?|begins?)\s+$/i.test(label.slice(0, start))) return matches[0]![0];
+  if (
+    /^\s+(?:group|class|track|session|cohort|circle|section|level|morning|afternoon|evening|night|boys|girls|kids|women|men|teens|youth|adults|only|program|series|part)\b/i.test(
+      label.slice(end),
+    )
+  ) {
+    return matches[0]![0];
+  }
+  return undefined;
+}
 
 /** Problems with one part, for the content schema: [field, message]. */
 export function checkPart(part: SchedulePart): [keyof SchedulePart, string][] {
@@ -268,6 +349,13 @@ export function checkPart(part: SchedulePart): [keyof SchedulePart, string][] {
         `label has ${what} (“${found[0]}”): ${instead}. A label only names the part (“Book club”), or gives a time set by prayer (“After Maghrib”); remove the rest (see Schedule in AGENTS.md)`,
       ]);
     }
+  }
+  const abbreviated = weekdayAbbreviation(part.label ?? '');
+  if (abbreviated) {
+    problems.push([
+      'label',
+      `label has a weekday (“${abbreviated}”): the days are BYDAY in repeat. A label only names the part (“Book club”), or gives a time set by prayer (“After Maghrib”); remove the rest (see Schedule in AGENTS.md)`,
+    ]);
   }
   if (part.time) {
     const t = parseTime(part.time, Boolean(part.end));
@@ -346,6 +434,215 @@ export function regularSessions(parts: readonly SchedulePart[]): string[] {
  */
 const COMPARE_DAYS = 400;
 
+type Interval = { from: number; to: number };
+
+const overlaps = (a: Interval, b: Interval): boolean => a.from === b.from || (a.from < b.to && b.from < a.to);
+
+const dayNumber = (d: Date): number => Math.round(+d / DAY_MS);
+const fromDayNumber = (n: number): Date => new Date(n * DAY_MS);
+const gcd = (a: number, b: number): number => {
+  a = Math.abs(a);
+  b = Math.abs(b);
+  while (b) [a, b] = [b, a % b];
+  return a;
+};
+const lcm = (a: number, b: number): number => (a / gcd(a, b)) * b;
+
+function modInverse(a: number, m: number): number {
+  if (m === 1) return 0;
+  let [r0, r1] = [a % m, m];
+  let [s0, s1] = [1, 0];
+  while (r1 !== 0) {
+    const q = Math.floor(r0 / r1);
+    [r0, r1] = [r1, r0 - q * r1];
+    [s0, s1] = [s1, s0 - q * s1];
+  }
+  return ((s0 % m) + m) % m;
+}
+
+/** First x >= min with x ≡ a1 (mod m1) and x ≡ a2 (mod m2); its period is lcm(m1, m2). */
+function firstCongruent(a1: number, m1: number, a2: number, m2: number, min: number): { x: number; l: number } | undefined {
+  const g = gcd(m1, m2);
+  const diff = a2 - a1;
+  if (diff % g !== 0) return undefined;
+  const m1g = m1 / g;
+  const m2g = m2 / g;
+  const l = m1g * m2;
+  const t = m2g === 1 ? 0 : (((diff / g) * modInverse(m1g % m2g, m2g)) % m2g + m2g) % m2g;
+  let x = ((a1 + m1 * t) % l + l) % l;
+  const k = Math.ceil((min - x) / l);
+  if (k > 0) x += k * l;
+  return { x, l };
+}
+
+type RuleInfo = {
+  recur: ICAL.Recur;
+  start: Date;
+  interval: number;
+  freq: string;
+  parts: Record<string, unknown>;
+  skip: Set<number>;
+};
+
+function ruleInfo(part: SchedulePart): RuleInfo {
+  const recur = ICAL.Recur.fromString(part.repeat!);
+  return {
+    recur,
+    start: part.start,
+    interval: recur.interval,
+    freq: recur.freq,
+    parts: recur.parts as Record<string, unknown>,
+    skip: new Set((part.skip ?? []).map(dayNumber)),
+  };
+}
+
+/** Whether an endless rule has a session on the given day number, respecting skips. */
+function occursOn(part: SchedulePart, info: RuleInfo, day: number): boolean {
+  if (info.skip.has(day)) return false;
+  const startNum = dayNumber(part.start);
+  if (day < startNum) return false;
+  const d = fromDayNumber(day);
+  if (info.freq === 'DAILY') return (day - startNum) % info.interval === 0;
+  if (info.freq === 'WEEKLY') {
+    const codes = (info.parts.BYDAY as string[] | undefined) ?? [];
+    const weekday = d.getUTCDay();
+    if (!codes.some((c) => ICAL_DAY[c] === weekday)) return false;
+    const mondayOffset = (x: Date) => (x.getUTCDay() + 6) % 7;
+    const weeks = (day - mondayOffset(d) - (startNum - mondayOffset(part.start))) / 7;
+    return weeks >= 0 && weeks % info.interval === 0;
+  }
+  if (info.freq === 'MONTHLY') {
+    const startMonth = part.start.getUTCFullYear() * 12 + part.start.getUTCMonth();
+    const month = d.getUTCFullYear() * 12 + d.getUTCMonth();
+    if (month < startMonth || (month - startMonth) % info.interval !== 0) return false;
+    const bymonthday = info.parts.BYMONTHDAY as number[] | undefined;
+    const byday = info.parts.BYDAY as string[] | undefined;
+    let dayMatch: boolean | undefined;
+    if (bymonthday?.length) dayMatch = bymonthday.includes(d.getUTCDate());
+    let bydayMatch: boolean | undefined;
+    if (byday?.length) {
+      for (const code of byday) {
+        const m = /^(-?\d)?([A-Z]{2})$/.exec(code);
+        if (!m) continue;
+        const weekday = ICAL_DAY[m[2]!];
+        if (weekday === undefined || d.getUTCDay() !== weekday) continue;
+        if (!m[1] || isNthWeekday(d, weekday, Number(m[1]))) {
+          bydayMatch = true;
+          break;
+        }
+      }
+      if (bydayMatch === undefined) bydayMatch = false;
+    }
+    if (dayMatch !== undefined && bydayMatch !== undefined) return dayMatch && bydayMatch;
+    if (dayMatch !== undefined) return dayMatch;
+    if (bydayMatch !== undefined) return bydayMatch;
+    return d.getUTCDate() === part.start.getUTCDate();
+  }
+  return false;
+}
+
+/** The sessions an endless weekly/daily rule has on one day, as an absolute interval. */
+function repeatInterval(t: TimeRange, day: number): Interval {
+  const from = day * DAY_MS + t.from * 60_000;
+  if (t.to === undefined) return { from, to: from };
+  const toDay = t.to <= t.from ? day + 1 : day;
+  return { from, to: toDay * DAY_MS + t.to * 60_000 };
+}
+
+/** The absolute interval(s) of a finite part's sessions (a span is one interval). */
+function finiteSessions(part: SchedulePart, t: TimeRange): Interval[] {
+  if (part.end) {
+    const from = +part.start + t.from * 60_000;
+    const to = t.to === undefined ? +part.end + DAY_MS : +part.end + t.to * 60_000;
+    return [{ from, to }];
+  }
+  const dates = part.repeat ? expand(part).dates : [part.start];
+  return dates.map((day) => repeatInterval(t, dayNumber(day)));
+}
+
+/** Days in a monthly rule's overlap period, accounting for week phase and calendar cycle. */
+function monthlyHorizonMonths(iter: RuleInfo, other: RuleInfo): number {
+  const cycle = lcm(iter.interval, 4800);
+  if (other.freq === 'MONTHLY') return lcm(cycle, other.interval);
+  if (other.freq === 'DAILY') {
+    const days = (cycle / 4800) * 146097;
+    return cycle * (other.interval / gcd(other.interval, days));
+  }
+  const weeks = (cycle / 4800) * 20871;
+  return cycle * (other.interval / gcd(other.interval, weeks));
+}
+
+/** An endless monthly rule's dates up to `end`, in order. */
+function monthlyDates(part: SchedulePart, info: RuleInfo, end: Date): Date[] {
+  const it = info.recur.iterator(ICAL.Time.fromDateString(iso(part.start)));
+  const dates: Date[] = [];
+  for (let t = it.next(), n = 0; t && n < 300000; t = it.next(), n++) {
+    const d = fromIcal(t);
+    if (+d > +end) break;
+    if (!info.skip.has(dayNumber(d))) dates.push(d);
+  }
+  return dates;
+}
+
+type Progression = { anchor: number; step: number; skip: Set<number> };
+
+function progressions(part: SchedulePart, info: RuleInfo): Progression[] {
+  const start = dayNumber(part.start);
+  if (info.freq === 'DAILY') return [{ anchor: start, step: info.interval, skip: info.skip }];
+  if (info.freq === 'WEEKLY') {
+    const codes = (info.parts.BYDAY as string[] | undefined) ?? [];
+    const monday = start - ((part.start.getUTCDay() + 6) % 7);
+    const step = 7 * info.interval;
+    return codes.flatMap((code) => {
+      const wd = ICAL_DAY[code];
+      if (wd === undefined) return [];
+      let anchor = monday + ((wd + 6) % 7);
+      while (anchor < start) anchor += step;
+      return [{ anchor, step, skip: info.skip }];
+    });
+  }
+  return [];
+}
+
+/** A day D where A occurs and B occurs on D + k, for two endless daily/weekly rules. */
+function commonNonMonthlyDay(a: SchedulePart, b: SchedulePart, k: number, infoA: RuleInfo, infoB: RuleInfo): number | undefined {
+  for (const pa of progressions(a, infoA)) {
+    for (const pb of progressions(b, infoB)) {
+      const min = Math.max(pa.anchor, pb.anchor - k);
+      const res = firstCongruent(pa.anchor, pa.step, pb.anchor - k, pb.step, min);
+      if (!res) continue;
+      let x = res.x;
+      for (let tries = 0; tries <= pa.skip.size + pb.skip.size; tries++) {
+        if (!pa.skip.has(x) && !pb.skip.has(x + k)) return x;
+        x += res.l;
+      }
+    }
+  }
+  return undefined;
+}
+
+/** A day D where A occurs and B occurs on D + k, when at least one rule is monthly. */
+function commonMonthlyDay(a: SchedulePart, b: SchedulePart, k: number, infoA: RuleInfo, infoB: RuleInfo): number | undefined {
+  const iterIsA = infoA.freq === 'MONTHLY' && (infoB.freq !== 'MONTHLY' || infoA.interval >= infoB.interval);
+  const iterPart = iterIsA ? a : b;
+  const iterInfo = iterIsA ? infoA : infoB;
+  const otherPart = iterIsA ? b : a;
+  const otherInfo = iterIsA ? infoB : infoA;
+  const sign = iterIsA ? k : -k;
+  const months = monthlyHorizonMonths(iterInfo, otherInfo);
+  const earliest = Math.max(dayNumber(iterPart.start), dayNumber(otherPart.start) - sign);
+  const searchStart = fromDayNumber(earliest);
+  const end = new Date(Date.UTC(searchStart.getUTCFullYear(), searchStart.getUTCMonth() + months, 0));
+  for (const d of monthlyDates(iterPart, iterInfo, end)) {
+    const e = dayNumber(d);
+    if (e < earliest) continue;
+    const otherDate = e + sign;
+    if (!occursOn(otherPart, otherInfo, otherDate)) continue;
+    return iterIsA ? e : otherDate;
+  }
+  return undefined;
+}
+
 /**
  * Parts with sessions at the same time: a program is never in two places at
  * once, so one of them is a mistake, or both are one part. Only parts with a
@@ -353,32 +650,83 @@ const COMPARE_DAYS = 400;
  * Returns a message for each such pair.
  */
 export function overlappingParts(parts: readonly SchedulePart[]): string[] {
-  const until = new Date(Math.max(...parts.map((p) => +p.start)) + COMPARE_DAYS * DAY_MS);
-  const sessions = parts.map((p) => {
+  const times = parts.map((p) => {
     const t = p.time ? parseTime(p.time, Boolean(p.end)) : undefined;
-    if (typeof t !== 'object') return [];
-    const skip = new Set((p.skip ?? []).map(iso));
-    const days = p.repeat ? ruleDays(p, until).filter((d) => !skip.has(iso(d))) : [p.start];
-    return days.map((day) => {
-      const from = +day + t.from * 60_000;
-      if (t.to === undefined) {
-        // A multi-day event with only a start time runs through its last day.
-        const to = p.end ? +p.end + DAY_MS : from;
-        return { day, from, to };
-      }
-      const lastDay = p.end ?? (t.to <= t.from ? new Date(+day + DAY_MS) : day);
-      return { day, from, to: +lastDay + t.to * 60_000 };
-    });
+    return typeof t === 'object' ? t : undefined;
   });
+  const finite = parts.map((p) => {
+    if (!p.repeat) return true;
+    try {
+      return ICAL.Recur.fromString(p.repeat).isFinite();
+    } catch {
+      return true;
+    }
+  });
+  const infoCache = new Map<SchedulePart, RuleInfo>();
+  const infoOf = (part: SchedulePart): RuleInfo => {
+    let info = infoCache.get(part);
+    if (!info) infoCache.set(part, (info = ruleInfo(part)));
+    return info;
+  };
+  const clashDay = (fromA: number, fromB: number): Date => new Date(Math.floor(Math.max(fromA, fromB) / DAY_MS) * DAY_MS);
   const found: string[] = [];
   for (let a = 0; a < parts.length; a++) {
     for (let b = a + 1; b < parts.length; b++) {
-      const pair = sessions[a]!.flatMap((x) => sessions[b]!.filter((y) => x.from === y.from || (x.from < y.to && y.from < x.to)).map((y) => [x, y] as const))[0];
-      if (!pair) continue;
-      const [x, y] = pair;
-      const clashDay = new Date(Math.floor(Math.max(x.from, y.from) / DAY_MS) * DAY_MS);
+      const tA = times[a];
+      const tB = times[b];
+      if (!tA || !tB) continue;
+      const partA = parts[a]!;
+      const partB = parts[b]!;
+      let day: Date | undefined;
+      if (finite[a] && finite[b]) {
+        const datesA = finiteSessions(partA, tA);
+        const datesB = finiteSessions(partB, tB);
+        const pair = datesA.flatMap((x) => datesB.filter((y) => overlaps(x, y)).map((y) => [x, y] as const))[0];
+        if (pair) day = clashDay(pair[0].from, pair[1].from);
+      } else if (finite[a] !== finite[b]) {
+        const finitePart = finite[a] ? partA : partB;
+        const endlessPart = finite[a] ? partB : partA;
+        const t = finite[a] ? tA : tB;
+        const tEndless = finite[a] ? tB : tA;
+        const info = infoOf(endlessPart);
+        const sessions = finiteSessions(finitePart, t);
+        outer: for (const session of sessions) {
+          const first = Math.floor(session.from / DAY_MS) - 1;
+          const last = Math.floor(Math.max(session.from, session.to) / DAY_MS) + 1;
+          for (let d = first; d <= last; d++) {
+            if (!occursOn(endlessPart, info, d)) continue;
+            const other = repeatInterval(tEndless, d);
+            if (overlaps(session, other)) {
+              day = clashDay(session.from, other.from);
+              break outer;
+            }
+          }
+        }
+      } else {
+        const infoA = infoOf(partA);
+        const infoB = infoOf(partB);
+        const minutes = (t: TimeRange): Interval => ({
+          from: t.from,
+          to: t.to === undefined ? t.from : t.to <= t.from ? t.to + 1440 : t.to,
+        });
+        const mA = minutes(tA);
+        const mB = minutes(tB);
+        for (const k of [-1, 0, 1]) {
+          if (!overlaps(mA, { from: mB.from + k * 1440, to: mB.to + k * 1440 })) continue;
+          const common =
+            infoA.freq === 'MONTHLY' || infoB.freq === 'MONTHLY'
+              ? commonMonthlyDay(partA, partB, k, infoA, infoB)
+              : commonNonMonthlyDay(partA, partB, k, infoA, infoB);
+          if (common === undefined) continue;
+          const fromA = common * DAY_MS + mA.from * 60_000;
+          const fromB = (common + k) * DAY_MS + mB.from * 60_000;
+          day = clashDay(fromA, fromB);
+          break;
+        }
+      }
+      if (!day) continue;
       found.push(
-        `parts ${a + 1} and ${b + 1} both meet on ${longDate(clashDay)} at the same time. Each session is in one part: ` +
+        `parts ${a + 1} and ${b + 1} both meet on ${longDate(day)} at the same time. Each session is in one part: ` +
           'if people can come or join online, it is one part with format: Online & on-site; if two groups meet at the ' +
           'same hour, it is one part, and the program’s text says who goes where; otherwise correct the days or times ' +
           '(see Schedule in AGENTS.md)',
@@ -441,27 +789,43 @@ function dayRuns(weekdays: number[]): string[] {
 
 /**
  * Weekly parts that run side by side for the whole schedule, such as Tuesdays
- * online and Thursdays on site: each starts and ends within one turn of its
- * rule of the others, so its own dates would only repeat the program's.
+ * online and Thursdays on site: no occurrence their wording claims is
+ * missing inside the program's dates, so their own dates would only repeat
+ * the program's.
  */
 function sideBySide(xs: Expanded[]): boolean {
   const first = Math.min(...xs.map((x) => +x.dates[0]!));
   const last = Math.max(...xs.map((x) => +(x.last ?? 0)));
   // Every-other-week parts on the same weekday take turns: only their dates say which week is which.
-  const weekdays = xs.flatMap((x) => (x.recur?.parts.BYDAY as string[] | undefined) ?? []);
-  const turns = xs.some((x) => x.recur && x.recur.interval > 1) && new Set(weekdays).size < weekdays.length;
-  return (
-    xs.length > 1 &&
-    !turns &&
-    xs.every((x) => {
-      if (x.recur?.freq !== 'WEEKLY' || !days(x) || x.kind !== 'repeat') return false;
-      const turn = 7 * x.recur.interval * DAY_MS;
-      // Every-other-week parts must start in the schedule's first week, or
-      // "Every other Tuesday" would not say which week it meets.
-      const startWindow = x.recur.interval > 1 ? 7 * DAY_MS : turn;
-      return +x.dates[0]! - first < startWindow && (x.last ? last - +x.last < turn : !last);
-    })
-  );
+  const codes = xs.flatMap((x) => (x.recur?.parts.BYDAY as string[] | undefined) ?? []);
+  const turns = xs.some((x) => x.recur && x.recur.interval > 1) && new Set(codes).size < codes.length;
+  if (xs.length <= 1 || turns) return false;
+  return xs.every((x) => {
+    if (x.recur?.freq !== 'WEEKLY' || !days(x) || x.kind !== 'repeat') return false;
+    const interval = x.recur.interval;
+    const byday = (x.recur.parts.BYDAY as string[] | undefined) ?? [];
+    // Every-other-week parts must start in the schedule's first week, or
+    // "Every other Tuesday" would not say which week it meets.
+    if (+x.dates[0]! - first >= 7 * DAY_MS) return false;
+    if (interval > 1) {
+      if (interval !== 2 || byday.length !== 1) return false;
+      const actual = new Set(x.dates.map(iso));
+      for (let t = +x.dates[0]!; last && t <= +last; t += 14 * DAY_MS) {
+        if (!actual.has(iso(new Date(t)))) return false;
+      }
+      return true;
+    }
+    const weekdays = byday.map((c) => ICAL_DAY[c]!).filter((n) => n !== undefined);
+    if (!weekdays.length) return false;
+    if (!last) return true; // all parts are open-ended: their rule wording is the pattern
+    const claimed = new Set(weekdays);
+    const actual = new Set(x.dates.map(iso));
+    for (let t = +first; t <= +last; t += DAY_MS) {
+      const day = new Date(t);
+      if (claimed.has(day.getUTCDay()) && !actual.has(iso(day))) return false;
+    }
+    return true;
+  });
 }
 
 /** Whether a date is the nth weekday of its month; -1 is the month's last one. */
@@ -472,6 +836,87 @@ function isNthWeekday(d: Date, weekday: number, n: number): boolean {
     return next.getUTCMonth() !== d.getUTCMonth() || next.getUTCFullYear() !== d.getUTCFullYear();
   }
   return Math.floor((d.getUTCDate() - 1) / 7) + 1 === n;
+}
+
+/** The date of a month's nth weekday, or undefined when that month has no such day. */
+function dateForOrdinal(year: number, month: number, n: number, weekday: number): Date | undefined {
+  if (n === -1) {
+    const last = new Date(Date.UTC(year, month + 1, 0));
+    const delta = (last.getUTCDay() - weekday + 7) % 7;
+    return new Date(Date.UTC(year, month, last.getUTCDate() - delta));
+  }
+  const firstDay = new Date(Date.UTC(year, month, 1));
+  const delta = (weekday - firstDay.getUTCDay() + 7) % 7;
+  const day = 1 + delta + 7 * (n - 1);
+  const result = new Date(Date.UTC(year, month, day));
+  return result.getUTCMonth() === month ? result : undefined;
+}
+
+/** True when every occurrence of the claimed weekdays in the range is an actual session. */
+function matchesClaimedDays(x: Expanded, weekdays: readonly number[]): boolean {
+  if (!x.last) return true;
+  const claimed = new Set(weekdays);
+  const actual = new Set(x.dates.map(iso));
+  let matched = 0;
+  for (let t = +x.dates[0]!; t <= +x.last; t += DAY_MS) {
+    const day = new Date(t);
+    if (!claimed.has(day.getUTCDay())) continue;
+    if (!actual.has(iso(day))) return false;
+    matched++;
+  }
+  return matched === x.dates.length;
+}
+
+/** True when every-other-week dates really alternate by 14 days. */
+function everyOtherMatches(x: Expanded): boolean {
+  if (!x.last || x.dates.length < 2) return false;
+  return x.dates.every((d, i) => !i || (+d - +x.dates[i - 1]!) / DAY_MS === 14);
+}
+
+/** True when every month in the range that has one of the day numbers meets on it. */
+function matchesMonthlyDays(x: Expanded, numbers: readonly number[]): boolean {
+  if (!x.last) return true;
+  const actual = new Set(x.dates.map(iso));
+  const endY = x.last.getUTCFullYear();
+  const endM = x.last.getUTCMonth();
+  let matched = 0;
+  for (let y = x.dates[0]!.getUTCFullYear(), m = x.dates[0]!.getUTCMonth(); y < endY || (y === endY && m <= endM); ) {
+    for (const n of numbers) {
+      const d = new Date(Date.UTC(y, m, n));
+      if (d.getUTCMonth() !== m || +d < +x.dates[0]! || +d > +x.last) continue;
+      if (!actual.has(iso(d))) return false;
+      matched++;
+    }
+    m++;
+    if (m > 11) {
+      m = 0;
+      y++;
+    }
+  }
+  return matched === x.dates.length;
+}
+
+/** True when every month in the range has the selected ordinal weekdays. */
+function matchesMonthlyOrdinals(x: Expanded, entries: readonly { n: string; day: string }[]): boolean {
+  if (!x.last) return true;
+  const actual = new Set(x.dates.map(iso));
+  const endY = x.last.getUTCFullYear();
+  const endM = x.last.getUTCMonth();
+  let matched = 0;
+  for (let y = x.dates[0]!.getUTCFullYear(), m = x.dates[0]!.getUTCMonth(); y < endY || (y === endY && m <= endM); ) {
+    for (const entry of entries) {
+      const d = dateForOrdinal(y, m, Number(entry.n), ICAL_DAY[entry.day]!);
+      if (!d || +d < +x.dates[0]! || +d > +x.last) continue;
+      if (!actual.has(iso(d))) return false;
+      matched++;
+    }
+    m++;
+    if (m > 11) {
+      m = 0;
+      y++;
+    }
+  }
+  return matched === x.dates.length;
 }
 
 /** The days a part meets on: "Mondays", "Every other Sunday", "Last Wednesday of each month", "Mon–Thu". */
@@ -492,6 +937,7 @@ function days(x: Expanded): string {
     const from = (d: number) => (d - first.getUTCDay() + 7) % 7;
     // The days it meets, so a skipped day is not read into "Mon–Fri" or "Daily".
     const weekdays = [...new Set(x.dates.map((d) => d.getUTCDay()))].sort((a, b) => from(a) - from(b));
+    if (!matchesClaimedDays(x, weekdays)) return '';
     if (weekdays.length === 7) return 'Daily';
     return and(dayRuns(weekdays));
   }
@@ -502,12 +948,16 @@ function days(x: Expanded): string {
       finite ? [...new Set(x.dates.map((d) => d.getUTCDay()))] : byday.length ? byday.map((c) => ICAL_DAY[c]!) : [first.getUTCDay()]
     ).sort((a, b) => from(a) - from(b));
     if (interval === 1) {
+      if (finite && !matchesClaimedDays(x, weekdays)) return '';
       if (weekdays.length < 3) return and(weekdays.map((d) => `${DAYS[d]}s`));
       const run = weekdays.every((d, i) => !i || d === (weekdays[i - 1]! + 1) % 7);
       if (run) return `${DAYS_SHORT[weekdays[0]!]}–${DAYS_SHORT[weekdays.at(-1)!]}`;
       return and(dayRuns(weekdays));
     }
-    if (interval === 2 && weekdays.length === 1) return `Every other ${DAYS[weekdays[0]!]}`;
+    if (interval === 2 && weekdays.length === 1) {
+      if (finite && !everyOtherMatches(x)) return '';
+      return `Every other ${DAYS[weekdays[0]!]}`;
+    }
     return '';
   }
   if (freq === 'MONTHLY' && interval === 1 && !(byday.length && bymonthday.length)) {
@@ -517,6 +967,7 @@ function days(x: Expanded): string {
       let entries = [...new Map(nth.map((m) => [m![1]!, { n: m![1]!, day: m![2]! }])).values()].sort((a, b) => order(a.n) - order(b.n));
       if (finite) entries = entries.filter((e) => x.dates.some((d) => isNthWeekday(d, ICAL_DAY[e.day]!, Number(e.n))));
       if (!entries.length) return '';
+      if (finite && !matchesMonthlyOrdinals(x, entries)) return '';
       const day = DAYS[ICAL_DAY[entries[0]!.day]!];
       return `${capital(and(entries.map((e) => NTH[e.n]!)))} ${day}${entries.length > 1 ? 's' : ''} of each month`;
     }
@@ -528,7 +979,10 @@ function days(x: Expanded): string {
         if (!dates.length) return '';
       }
       dates = [...new Set(dates)].sort((a, b) => a - b);
-      if (dates.every((n) => n > 0)) return `The ${and(dates.map(ordinal))} of each month`;
+      // Months without a 30th or 31st are skipped by the rule, so "of each month" would be false.
+      if (!dates.every((n) => n > 0 && n <= 28)) return '';
+      if (finite && !matchesMonthlyDays(x, dates)) return '';
+      return `The ${and(dates.map(ordinal))} of each month`;
     }
   }
   return '';
@@ -583,12 +1037,16 @@ const LIST_SESSIONS = 4;
 /** A session that starts before 6:00 AM belongs to the night before, as an activity after midnight does. */
 const NIGHT_ENDS = 6 * 60;
 
+/** A stable order for parts that start on the same day, independent of input order. */
+const partOrder = (p: SchedulePart): string =>
+  [p.time ?? '', p.label ?? '', p.format ?? '', p.venue?.id ?? '', p.repeat ?? '', p.end ? iso(p.end) : '', ...(p.skip ?? []).map(iso)].join('\u0000');
+
 /**
  * How a schedule reads on cards and pages. Every part carries its format and
  * venue, its own or the program's; `venueName` names a venue.
  */
 export function describeSchedule(parts: readonly SchedulePart[], venueName: (id: string) => string): ScheduleText {
-  const xs = [...parts].sort((a, b) => +a.start - +b.start).map(expand);
+  const xs = [...parts].sort((a, b) => +a.start - +b.start || partOrder(a).localeCompare(partOrder(b))).map(expand);
   const first = xs[0]!.part.start;
   const openEnded = xs.some((x) => !x.last);
   const last = openEnded ? undefined : new Date(Math.max(...xs.map((x) => +x.last!)));

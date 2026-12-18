@@ -9,14 +9,19 @@ export function duplicateId(file: string, source: string, what: string, see: str
   let rows: unknown;
   try {
     rows = yaml.load(source, { schema: yaml.JSON_SCHEMA });
-  } catch {
-    return undefined; // YAML syntax errors are reported by the loader
+  } catch (error) {
+    const reason = error instanceof Error ? error.message.split('\n')[0] : String(error);
+    const mark = (error as { mark?: { line?: number } }).mark;
+    const line = typeof mark?.line === 'number' ? ` line ${mark.line + 1}` : '';
+    return `${file}${line} is not valid YAML: ${reason}. Fix the entry, or put a line containing ": " in quotes.`;
   }
-  if (!Array.isArray(rows)) return undefined;
+  if (!Array.isArray(rows)) return `${file} must be a list of entries starting with "- ".`;
   const seen = new Set<string>();
-  for (const row of rows) {
-    if (!row || typeof row !== 'object' || !('id' in row)) continue;
-    const id = String(row.id);
+  for (const [index, row] of rows.entries()) {
+    const id = row && typeof row === 'object' && !Array.isArray(row) && 'id' in row ? String(row.id) : '';
+    if (!id.trim()) {
+      return `${file} entry ${index + 1} has no id: give every ${what} its own id. See ${see} in AGENTS.md.`;
+    }
     if (seen.has(id)) {
       return `${file} lists the id "${id}" more than once: each ${what} needs its own id. See ${see} in AGENTS.md.`;
     }

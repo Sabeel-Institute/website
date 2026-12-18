@@ -10,8 +10,9 @@ import { glob, file } from 'astro/loaders';
 import { z } from 'astro/zod';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import yaml from 'js-yaml';
+import * as toml from 'smol-toml';
 import { attendanceProblems, withAttendance } from './lib/attendance';
-import { FORMATS, checkPart, frontmatterText, impossibleDate, overlappingParts, regularSessions, repeatsForever } from './lib/schedule';
+import { FORMATS, checkPart, frontmatterOf, impossibleDate, overlappingParts, regularSessions, repeatsForever } from './lib/schedule';
 import { curlQuotes } from './lib/text';
 
 /** The three program areas that organise Programs and the archive. */
@@ -72,18 +73,20 @@ function checkProgramYaml(): void {
     if (!entry.isDirectory()) continue;
     const file = `${PROGRAM_DIR}/${entry.name}/index.md`;
     if (!existsSync(file)) continue;
-    const raw = frontmatterText(readFileSync(file, 'utf8'));
-    if (raw === undefined) continue;
+    const frontmatter = frontmatterOf(readFileSync(file, 'utf8'));
+    if (!frontmatter) continue;
     try {
-      yaml.load(raw);
+      if (frontmatter.kind === 'toml') toml.parse(frontmatter.raw);
+      else yaml.load(frontmatter.raw);
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       const mark = (error as { mark?: { line?: number } }).mark;
-      const line = typeof mark?.line === 'number' ? mark.line + 1 : undefined;
-      throw new Error(
-        `${file}${line ? ` line ${line}` : ''}: ${reason.split('\n')[0]}. ` +
-          'In YAML, a line whose value contains ": " must be in quotes, and a field with lines under it puts them on the next line, indented (see Fields in AGENTS.md).',
-      );
+      const lines = frontmatter.kind === 'yaml' && typeof mark?.line === 'number' ? frontmatter.line + mark.line : undefined;
+      const hint =
+        frontmatter.kind === 'yaml'
+          ? ' In YAML, a line whose value contains ": " must be in quotes, and a field with lines under it puts them on the next line, indented (see Fields in AGENTS.md).'
+          : ' Check the TOML front matter against Fields in AGENTS.md.';
+      throw new Error(`${file}${lines ? ` line ${lines}` : ''}: ${reason.split('\n')[0]}.${hint}`);
     }
   }
 }

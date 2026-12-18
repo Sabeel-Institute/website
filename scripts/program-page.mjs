@@ -13,9 +13,16 @@ const decode = (s) =>
 /** The text of an HTML fragment: tags removed, entities decoded, spaces collapsed. */
 export const textOf = (html) => decode(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 
-/** The same, with a line for each paragraph, heading, list item, and block; links stay inline. */
+/** The same, with a line for each paragraph, heading, list item, and block; links in prose stay inline. */
 const linesOf = (html) =>
-  decode(html.replace(/\s+/g, ' ').replace(/<\/?(?:p|h[1-6]|li|ul|ol|div|section|br|table|tr|blockquote)\b[^>]*>/g, '\n').replace(/<[^>]+>/g, ''))
+  decode(
+    html
+      .replace(/\s+/g, ' ')
+      // Adjacent buttons/links are separate controls, not one word.
+      .replace(/<\/a>\s*(?=<a\b)/g, '</a>\n')
+      .replace(/<\/?(?:p|h[1-6]|li|ul|ol|div|section|br|table|tr|blockquote)\b[^>]*>/g, '\n')
+      .replace(/<[^>]+>/g, ''),
+  )
     .split('\n')
     .map((l) => l.replace(/\s+/g, ' ').trim())
     .filter(Boolean)

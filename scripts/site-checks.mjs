@@ -53,7 +53,13 @@ function globMatcher(pattern) {
       if (pattern[i + 1] === '*') {
         re += '.*';
         i++;
-      } else re += '[^/]*';
+      } else {
+        // A lone `*` path segment needs at least one character: `/dir/*`
+        // redirects children, not `/dir/` itself.
+        const segmentStart = i === 0 || pattern[i - 1] === '/';
+        const segmentEnd = i + 1 === pattern.length || pattern[i + 1] === '/';
+        re += segmentStart && segmentEnd ? '[^/]+' : '[^/]*';
+      }
     } else if (c === ':') {
       let j = i + 1;
       while (j < pattern.length && /\w/.test(pattern[j])) j++;
@@ -125,24 +131,28 @@ const VISIBLE_ATTRS = new Set(['alt', 'title', 'placeholder', 'aria-label', 'ari
 const BLOCK_TAGS = /<\/?(?:address|article|aside|blockquote|br|dd|details|dialog|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hr|li|main|nav|ol|p|pre|section|summary|table|tbody|td|tfoot|th|thead|tr|ul)\b[^>]*>/gi;
 const INLINE_TAGS = /<\/?(?:a|abbr|b|bdi|bdo|cite|data|del|dfn|em|i|ins|kbd|mark|q|rp|rt|ruby|s|samp|small|span|strong|sub|sup|time|u|var|wbr)\b[^>]*>/gi;
 
-/** Text people read in a page, with straight quotes, which the site writes curly (see Writing conventions in AGENTS.md). */
-export function straightQuotes(html) {
-  const withoutCode = html.replace(/<(script|style|pre|code|template)\b[\s\S]*?<\/\1>/gi, '');
-  const svgText = [...withoutCode.matchAll(/<svg\b[\s\S]*?<\/svg>/gi)].flatMap((svg) =>
-    [...svg[0].matchAll(/<(?:text|title)\b[^>]*>([\s\S]*?)<\/(?:text|title)>/gi)].map((m) => m[1]),
-  );
-  const shown = withoutCode.replace(/<svg\b[\s\S]*?<\/svg>/gi, '');
+function visibleAttributes(html) {
   const attrs = [];
-  for (const tag of shown.matchAll(/<([a-z][\w:-]*)([^>]*)>/gi)) {
+  for (const tag of html.matchAll(/<([a-z][\w:-]*)([^>]*)>/gi)) {
     const name = tag[1].toLowerCase();
     for (const attr of tag[2].matchAll(/([:\w-]+)\s*=\s*"([^"]*)"/g)) {
       const key = attr[1].toLowerCase();
       const visible =
         VISIBLE_ATTRS.has(key) ||
-        (key === 'value' && ['input', 'button', 'option'].includes(name) && !(name === 'input' && /\btype\s*=\s*"?hidden"?/i.test(tag[2])));
+        (key === 'value' && name === 'input' && !/\btype\s*=\s*"?hidden"?/i.test(tag[2]));
       if (visible) attrs.push(decodeQuotes(attr[2]));
     }
   }
+  return attrs;
+}
+
+/** Text people read in a page, with straight quotes, which the site writes curly (see Writing conventions in AGENTS.md). */
+export function straightQuotes(html) {
+  const withoutCode = html.replace(/<(script|style|pre|code|template)\b[\s\S]*?<\/\1>/gi, '');
+  const svgs = [...withoutCode.matchAll(/<svg\b[\s\S]*?<\/svg>/gi)].map((m) => m[0]);
+  const svgText = svgs.flatMap((svg) => [...svg.matchAll(/<(?:text|title)\b[^>]*>([\s\S]*?)<\/(?:text|title)>/gi)].map((m) => m[1]));
+  const svgAttrs = svgs.flatMap(visibleAttributes);
+  const shown = withoutCode.replace(/<svg\b[\s\S]*?<\/svg>/gi, '');
   const text = [
     ...shown
       .replace(INLINE_TAGS, '')
@@ -150,7 +160,7 @@ export function straightQuotes(html) {
       .replace(/<[^>]+>/g, '')
       .split('\n')
       .map((t) => decodeQuotes(t).replace(/\s+/g, ' ').trim()),
-    ...attrs.map((t) => t.replace(/\s+/g, ' ').trim()),
+    ...[...visibleAttributes(shown), ...svgAttrs].map((t) => t.replace(/\s+/g, ' ').trim()),
     ...svgText.map((t) => decodeQuotes(t.replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim()),
   ];
   return text.filter((t) => t && /['"]/.test(t));

@@ -293,8 +293,9 @@ shows screenshots for at most 20 pages: new and removed pages first (no more
 than 10 of them when more changed pages are waiting), then the pages that
 changed most; other changed pages are listed with links. Only the screens on
 which a page changed get screenshots, as WebP images (JPEG for pages taller
-than 16,383 pixels) that load as the reviewer scrolls. A report for a change
-to one page is under 1 MB; one for a change to every page is about 20 MB.
+than 16,383 pixels) that load as the reviewer scrolls. A report for a typical change
+to one page is under 1 MB (a very tall page such as the staff guide can be
+about 12 MB); one for a change to every page is about 30 MB.
 
 To run it locally (Node 22.12 or later; CI uses Node 24), from the branch to
 compare:

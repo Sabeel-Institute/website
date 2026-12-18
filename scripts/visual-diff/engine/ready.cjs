@@ -20,14 +20,16 @@ module.exports = async (page) => {
     // alone is not enough: it can reject before the image has loaded, for
     // example when the browser replaces the image's request.
     const loaded = () => images.every((img) => img.complete);
-    const started = Date.now();
+    // performance.now() advances under the fixed clock before.cjs sets;
+    // Date.now() would stay frozen and leave a fresh decode wait for each image.
+    const started = performance.now();
     for (let waited = 0; !loaded() && waited < wait; waited += 50) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
     // Decode one at a time within what is left of the wait, rather than all at
     // once: a page such as Past Programs has many large flyer images.
     for (const img of images) {
-      const left = wait - (Date.now() - started);
+      const left = wait - (performance.now() - started);
       if (left <= 0) break;
       await Promise.race([img.decode().catch(() => {}), new Promise((resolve) => setTimeout(resolve, left))]);
     }

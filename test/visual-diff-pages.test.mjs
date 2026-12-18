@@ -93,6 +93,49 @@ test('a file named only in one page stylesheet compares only the pages loading t
   assert.deepEqual(result, { '/': 'unchanged', '/about/': 'unchanged', '/programs/a/': 'unchanged', '/guide/': 'added' });
 });
 
+test('resources of every kind on nested pages and scripts are matched', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-'));
+  const before = path.join(root, 'before');
+  const after = path.join(root, 'after');
+  const files = {
+    'index.html':
+      '<title>Home | Sabeel</title><link rel="stylesheet" href="/_astro/site.css"><script src="/app.js"></script>' +
+      '<div style="background:url(/hero.png)"></div><!-- <img src="/commented.png"> -->',
+    'about/index.html': '<title>About | Sabeel</title><link rel="stylesheet" href="/_astro/site.css"><img src="photo.png"><img data-src="/lazy.png">',
+    'about/photo.png': 'photo',
+    'lazy.png': 'lazy',
+    'app.js': 'console.log(1)',
+    'hero.png': 'hero',
+    'commented.png': 'commented',
+    'images/hero.png': 'images',
+    'old/hero.png': 'old',
+    '_astro/site.css': 'body { background: url(/old/hero.png) }',
+  };
+  for (const [file, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(before, file)), { recursive: true });
+    fs.writeFileSync(path.join(before, file), text);
+  }
+  fs.cpSync(before, after, { recursive: true });
+  const statusOf = async () => Object.fromEntries((await classifyPages(before, after)).map((p) => [p.route, p.status]));
+  // Changing a nested relative photo marks only /about/.
+  fs.appendFileSync(path.join(after, 'about/photo.png'), '!');
+  assert.deepEqual(await statusOf(), { '/': 'unchanged', '/about/': 'changed' });
+  // Restore and test script, inline style, data-src, comment, and CSS path collision.
+  fs.copyFileSync(path.join(before, 'about/photo.png'), path.join(after, 'about/photo.png'));
+  for (const [file, expected] of [
+    ['app.js', { '/': 'changed', '/about/': 'unchanged' }],
+    ['hero.png', { '/': 'changed', '/about/': 'unchanged' }],
+    ['lazy.png', { '/': 'unchanged', '/about/': 'changed' }],
+    ['commented.png', { '/': 'unchanged', '/about/': 'unchanged' }],
+    ['images/hero.png', { '/': 'unchanged', '/about/': 'unchanged' }],
+  ]) {
+    fs.copyFileSync(path.join(before, file), path.join(after, file));
+    fs.appendFileSync(path.join(after, file), '!');
+    assert.deepEqual(await statusOf(), expected, file);
+    fs.copyFileSync(path.join(before, file), path.join(after, file));
+  }
+});
+
 test('a changed file whose name is URL-encoded in a page compares that page', async () => {
   const { before, after } = (() => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pages-'));

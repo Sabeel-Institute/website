@@ -78,14 +78,16 @@
   iterated, so `ruleProblem` checks whole numbers and `checkPart` catches
   iteration errors. Dates go through the schema's `day`, which takes only
   `YYYY-MM-DD` and holds UTC midnight; `z.coerce.date()` would read
-  `2026-9-14` as local midnight. YAML itself turns an unquoted date that is
-  not on the calendar into the next real one (`2027-02-29` into March 1)
+  `2026-9-14` as local midnight. YAML and TOML turn an unquoted date that
+  is not on the calendar into the next real one (`2027-02-29` into March 1)
   before the schema sees it, so each program's `generateId` parses its front
-  matter (`impossibleDate`, using Astro's own front-matter pattern and
-  js-yaml with timestamps kept as text) and fails on a date that is not on
-  the calendar. A malformed YAML front matter is caught before the loader
-  runs (`checkProgramYaml` in `src/content.config.ts`), naming the file and
-  line and the quoting or indentation rule to fix. An endless rule is
+  matter (`impossibleDate`: Astro's own front-matter pattern, js-yaml with
+  timestamps kept as text for `---`, TOML date literals outside comments for
+  `+++`; text fields are not scanned) and fails on a date field that is not
+  on the calendar. Malformed front matter (`---` YAML or `+++` TOML) is
+  caught before the loader runs (`checkProgramYaml` in
+  `src/content.config.ts`), naming the file, line (with leading blank lines
+  counted), and the quoting or indentation rule to fix. An endless rule is
   followed `COMPARE_DAYS` past its start and skips when checked, so a `start`
   off it is named as such; `ruleDays` follows endless rules to that window,
   not just 500 occurrences. A time may end before it starts, or at the
@@ -96,11 +98,19 @@
   before `NIGHT_ENDS` (6:00 AM) shares the night before with the evening's
   parts. A multi-day event counts as days only beside other days, never as
   sessions, and overlapping spans share days. Finite rules word their days
-  from the dates that actually meet (COUNT/UNTIL/skips included); open-ended
-  rules use their rule parts. Weekly parts that run side by side
-  (`sideBySide`) are counted whatever their places, and their lines leave out
-  their dates, unless parts every other week share a weekday and so take
-  turns or start in different weeks. Up to `LIST_SESSIONS`
+  from the dates that actually meet (COUNT/UNTIL/skips included), but only
+  when no occurrence the wording claims is skipped (a dropped day inside a
+  longer range omits the pattern wording instead of claiming it); monthly
+  day numbers above 28 are not called “of each month”. Open-ended rules use
+  their rule parts. Weekly parts that run side by side (`sideBySide`) are
+  counted whatever their places, and their lines leave out their dates, only
+  when every claimed weekday occurrence in the program's range is present;
+  parts every other week that take turns or start in different weeks keep
+  their dates. Parts with the same start are ordered by a stable key so
+  equivalent schedules word alike. Overlap checks test finite rules against
+  the other rule's dates, and compare endless rules by calendar progressions
+  (CRT for daily/weekly; calendar and month cycles for monthly) rather than a
+  400-day sample. Up to `LIST_SESSIONS`
   (4) sessions in one year, not all on consecutive days, are listed by date
   (“Nov 1 & Nov 8”), without a count, whatever their labels or places,
   because “Nov 1–8 · 2 sessions” reads as every day between. `programLocation`
@@ -238,23 +248,29 @@
   a `/testimonials/` page is caught; a source like `/index.html` names a
   file and may redirect), and a straight quote in a page's visible text,
   visible/accessible attributes (`alt`, `title`, `aria-label`,
-  `placeholder`, `value`), or inline SVG text outside `<code>`, `<pre>`,
-  scripts, and templates. Text across inline tags is joined before checking.
-  Content text is made curly by `curlQuotes` and Markdown by smartypants, so
-  a straight quote there comes from a page or component. Drafts and unlisted
-  people lose their pages, which is how a redirect breaks: the check makes
-  that a build failure, not a 404.
+  `placeholder`, input `value`), inline SVG text, or SVG accessible
+  attributes outside `<code>`, `<pre>`, scripts, and templates. Text across
+  inline tags is joined before checking; `option` and `button` values are
+  not visible text. Redirect source globs follow Firebase/minimatch: a lone
+  `*` path segment needs a non-slash character (`/dir/*` does not hide
+  `/dir/`, `/dir/**` does). Content text is made curly by `curlQuotes` and
+  Markdown by smartypants, so a straight quote there comes from a page or
+  component. Drafts and unlisted people lose their pages, which is how a
+  redirect breaks: the check makes that a build failure, not a 404.
 - `assertUniqueIds`, `assertProgramInstructors`, and `assertProgramPlaces`
   (`src/lib/content.ts`, called from the program page's `getStaticPaths`)
-  fail the build when `venues.yaml` or `testimonials.yaml` repeats an id
-  (`duplicateId` in `src/lib/content-checks.ts`; Astro's file loader only
-  warns and keeps the last), when an `instructors` reference names no team
-  file, or when a venue is missing; `getGalleryPhotos` names a missing
-  gallery program instead of dereferencing nothing. The Hikam page finds its
-  intake by `page: /hikam-foundations/` among published programs, so a draft
-  or renamed intake hides that section instead of crashing or showing a
-  draft; the Teachers & Team founder section comes from the listed founder
-  and hides when none is listed.
+  fail the build when `venues.yaml` or `testimonials.yaml` is malformed,
+  has an entry without an id, or repeats an id (`duplicateId` in
+  `src/lib/content-checks.ts`; Astro's file loader only logs and keeps the
+  last), when an `instructors` reference names no team file, or when a venue
+  is missing; `getGalleryPhotos` names a missing gallery program instead of
+  dereferencing nothing. The Hikam page finds its intake by
+  `page: /hikam-foundations/` among published `upcoming` programs, so a
+  draft, open, completed, or renamed intake has no Coming soon section
+  instead of crashing or showing stale copy; the Teachers & Team founder
+  sections come from listed founders (with per-founder anchors for bio back
+  links), the bio paragraph is Sameera Shah's only, and hidden/absent
+  founders and lead names are omitted.
 - `BaseLayout` asks `getImage` for the link-preview image at most 1200 px
   wide and never wider than the image, so `og:image:width` and `height`
   match the file served: `getImage` does not enlarge. The 404 page has no
@@ -268,11 +284,14 @@
   `docs/deployment.md`) skips pages whose HTML is identical in both builds
   and whose rendered resources did not change (`classifyPages` in
   `pages.mjs`). It maps each changed file to the pages whose rendered
-  elements load it, and changed styles/scripts to the pages that load those
-  (not every page); metadata-only files such as the favicon or link preview
-  do not count. That relies on Astro naming what it generates under
-  `_astro/` after a hash, so a changed asset changes the HTML that loads it;
-  if `build.assets` or the asset naming changes, update `classifyPages`. Its
+  elements load it (relative URLs resolved from the HTML file's own
+  directory, inline styles and `data-src`/srcset included, comments
+  ignored), and changed styles/scripts to the pages that load those (CSS
+  URLs resolved from the CSS file, not bare basename substrings); only the
+  metadata files such as the favicon or link preview do not count. That
+  relies on Astro naming what it generates under `_astro/` after a hash, so
+  a changed asset changes the HTML that loads it; if `build.assets` or the
+  asset naming changes, update `classifyPages`. Its
   `main` is the `site` artifact of the push that built it, which can be
   days older than the pull request's build: the job reuses the push run's
   build even while `deploy-live` is running or after it fails, and rebuilds
@@ -292,16 +311,20 @@
   itself whose HTML files each have a comment appended: every page must come
   out the same.
 - `engine/before.cjs` sets reduced motion, a fixed clock, and a seeded
-  `Math.random` before each page loads. `engine/ready.cjs` waits for the
+  `Math.random` before each page loads. `run.mjs`'s local server rewrites
+  lazy `<img loading="lazy">` tags to eager before parsing HTML: flipping
+  the attribute after load leaves sticky flyer figures occasionally one
+  pixel off between identical captures. `engine/ready.cjs` waits for the
   page's load event, for every visible image to be `complete` (`img.decode()`
   alone can reject before an image has loaded, for example when its request
-  is replaced), and for fonts, each for at most 10 seconds. Images in hidden
-  tab panels are not loaded or decoded, and visible images are decoded one at
-  a time: decoding every flyer on Past Programs at once with several captures
-  in parallel can crash Chromium. If anything is still loading it logs the
-  files and calls `window.stop()` (Playwright's screenshot otherwise waits
-  for a font that never loads). It then finishes or cancels every Web
-  Animation. A screenshot that still fails is replaced by BackstopJS with a
+  is replaced), and for fonts, each for at most 10 seconds; its budget uses
+  `performance.now()` because `before.cjs` freezes `Date.now()`. Images in
+  hidden tab panels are not loaded or decoded, and visible images are
+  decoded one at a time: decoding every flyer on Past Programs at once with
+  several captures in parallel can crash Chromium. If anything is still
+  loading it logs the files and calls `window.stop()` (Playwright's
+  screenshot otherwise waits for a font that never loads). It then finishes
+  or cancels every Web Animation. A screenshot that still fails is replaced by BackstopJS with a
   small placeholder, which `run.mjs` detects by its width and reports as
   "could not capture"; a screenshot file a browser crash never wrote is
   reported the same way for that page, so the rest of the report is still
@@ -338,12 +361,16 @@
   (ZXing compiled to WebAssembly, loaded from `node_modules`, not its CDN);
   `gather.mjs` keeps only short strings from that file, as it comes from
   pull-request code, and reads a file the pull request deletes or renames
-  away as missing, not as `main`'s copy. Every registration QR code on a
-  flyer must agree with Register, not just one of them. Zeffy links are never
-  fetched (Zeffy refuses scripts). Google Forms are compared only by the
-  `/forms/d/e/` id: the editor's `/forms/d/` id is a different one for the
-  same form. `typedDates` does not read bare chapter-and-verse numbers as
-  times, and a slash date is flagged only outside grade/fraction context.
+  away (even to a path outside the program folder) as missing, not as
+  `main`'s copy; a `copied` file leaves the original in place. Every
+  registration QR code on a flyer must agree with Register, not just one of
+  them. Zeffy links are never fetched (Zeffy refuses scripts). Google Forms
+  are compared only by the `/forms/d/e/` id: the editor's `/forms/d/` id is
+  a different one for the same form. `typedDates` does not read bare
+  chapter-and-verse numbers as times, and a slash date is flagged only
+  outside grade/fraction/measurement context. `readProgramPage` keeps inline
+  links within a prose line for already-live quotes, but puts adjacent
+  `<a>` controls on separate lines.
   The key goes to one step through `env`, `ai.mjs` never puts DeepSeek's own
   error text in its messages, and `plain` in `check.mjs` escapes Markdown,
   HTML, and `&` (so no entity is read), and puts a word joiner (U+2060) after
@@ -407,11 +434,15 @@
   workflow files, so a new `pull_request_target` workflow needs the same
   review as these two. `site.yml` and `scope.yml` also listen for a pull
   request's `edited` action, guarded on `changes.base`, so retargeting a pull
-  request to `main` runs the checks while a title or body edit does not.
-  `find-pr` fails visibly when GitHub's pull request lookup errors instead
-  of treating the empty answer as a closed pull request. The Firebase CLI
-  and Playwright browser are cached across runs; each visual-diff step has
-  a time limit.
+  request to `main` runs the checks while a title or body edit does not;
+  the no-op run uses its own concurrency group so it cannot cancel the
+  running build. `find-pr` fails visibly when GitHub's pull request lookup
+  errors instead of treating the empty answer as a closed pull request. The
+  Firebase CLI is cached from main runs into preview and delete-preview; the
+  Playwright browser cache is keyed by the visual-diff lockfile but is scoped
+  to each pull request's merge ref, so it helps repeated runs of a pull
+  request, not a new pull request. Every visual-diff step has a time limit
+  and their sum fits inside the job's limit.
 - `preview.yml`'s `delete-preview` job runs on `pull_request_target`, which
   GitHub runs from `main` with `ref` set to `refs/heads/main`, so the identity
   pool's condition accepts it. It checks out only `main`'s Firebase settings

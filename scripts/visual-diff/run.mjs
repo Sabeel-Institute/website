@@ -398,6 +398,17 @@ async function serve(root) {
     }
     const type = TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream';
     response.writeHead(found ? 200 : 404, { 'content-type': type });
+    if (type.startsWith('text/html')) {
+      // Make lazy images eager before the browser parses them: flipping
+      // loading="lazy" after load leaves sticky flyer figures sometimes one
+      // pixel off between identical captures.
+      const html = (await fs.readFile(file, 'utf8')).replace(
+        /<img\b[^>]*>/gi,
+        (tag) => tag.replace(/\sloading\s*=\s*["']lazy["']/i, ' loading="eager"'),
+      );
+      response.end(html);
+      return;
+    }
     createReadStream(file)
       .on('error', () => response.destroy())
       .pipe(response);
