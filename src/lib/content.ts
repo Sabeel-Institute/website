@@ -2,7 +2,7 @@ import type { ImageMetadata } from 'astro';
 import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
 import { satteri } from '@astrojs/markdown-satteri';
 import { site, type AreaId } from '../site.config';
-import { describeSchedule, lastDay, type ScheduleText } from './schedule';
+import { attendance, describeSchedule, lastDay, type ScheduleText } from './schedule';
 import { EMOJI } from './text';
 
 export type Program = CollectionEntry<'programs'>;
@@ -121,38 +121,98 @@ export const asLines = (value: string | readonly string[] | undefined): string[]
 export async function programSchedule(program: Program): Promise<ScheduleText> {
   const { schedule, date, status } = program.data;
   if (schedule) {
-    const names = new Map((await getCollection('venues')).map((v) => [v.id, v.data.name]));
-    return describeSchedule(schedule, (id) => names.get(id)!);
+    const venues = await venueIndex();
+    return describeSchedule(schedule, (id) => venues.get(id)!.name);
   }
   const year = String(date!.getUTCFullYear());
   return { first: date!, cardDates: status === 'completed' ? year : `Starts ${year}`, cardLines: [], pageDates: year, pageLines: [] };
+}
+
+type Venue = {
+  /** As pages name it: a room with the place it is in, "Sabeel Classroom at Masjid Istiqlal". */
+  name: string;
+  /** The place itself, for a room the one it is in. */
+  site: { id: string; name: string; address?: string };
+};
+
+/** Every place in venues.yaml, by id. Fails the build for a room in a place that is not there. */
+async function venueIndex(): Promise<Map<string, Venue>> {
+  const all = new Map((await getCollection('venues')).map((v) => [v.id, v.data]));
+  return new Map(
+    [...all].map(([id, v]) => {
+      if (!v.at) return [id, { name: v.name, site: v }];
+      const site = all.get(v.at.id);
+      if (!site || site.at) {
+        throw new Error(
+          `The room "${id}" in src/content/venues.yaml is at "${v.at.id}", which is ${site ? 'itself a room' : 'not in the file'}. ` +
+            'at is the id of the building or park the room is in (see Venues in AGENTS.md).',
+        );
+      }
+      return [id, { name: `${v.name} at ${site.name}`, site }];
+    }),
+  );
+}
+
+/** The ids of every venue a program names, its schedule's included. */
+const venueIds = ({ data: { venue, schedule } }: Program): string[] => [
+  ...new Set([...[venue ?? []].flat(), ...(schedule ?? []).flatMap((p) => p.venue ?? [])].map((v) => v.id)),
+];
+
+/**
+ * A program names only places in venues.yaml, and a part's label does not
+ * name one: the part's venue does.
+ */
+export async function assertProgramPlaces(programs: Program[]): Promise<void> {
+  const venues = await venueIndex();
+  const names = [...venues.values()].flatMap((v) => [v.name, v.site.name]);
+  for (const p of programs) {
+    const unknown = venueIds(p).filter((id) => !venues.has(id));
+    if (unknown.length) {
+      throw new Error(
+        `Program "${p.id}" names the venue ${unknown.map((id) => `"${id}"`).join(', ')}, which is not in src/content/venues.yaml. ` +
+          `Use the id of a place there (${[...venues.keys()].join(', ')}), or add the new place first (see Venues in AGENTS.md).`,
+      );
+    }
+    for (const { label } of p.data.schedule ?? []) {
+      const place = label && names.find((n) => label.toLowerCase().includes(n.toLowerCase()));
+      if (place) {
+        throw new Error(
+          `Program "${p.id}" has a place in a label (“${label}”). Name it in the part's venue instead, and take ` +
+            `“${place}” out of the label (see Schedule in AGENTS.md).`,
+        );
+      }
+    }
+  }
 }
 
 /** A venue address to link to a map; `label` names the venue too when the program meets at several. */
 export type Place = { label: string; map: string };
 
 /**
- * Where a program meets: its `location` text, or else its venues' names, and
- * the addresses of every venue it names, its schedule's included, to link to
- * a map.
+ * Where a program meets, from its format and places: "Online", "Masjid
+ * Arafat", "Masjid Arafat or online"; when its sessions differ, "Online" and
+ * the places on lines of their own, because the schedule says which is which.
+ * `places` are the addresses to link to a map.
  */
 export async function programLocation(program: Program): Promise<{ lines: string[]; places: Place[] }> {
-  const { venue, schedule, location } = program.data;
-  const refs = [...[venue ?? []].flat(), ...(schedule ?? []).flatMap((p) => (p.venue ? [p.venue] : []))];
-  const ids = [...new Set(refs.map((r) => r.id))];
-  const venues = await Promise.all(ids.map(async (id) => (await getEntry('venues', id))!.data));
-  const places = venues.flatMap((v) =>
-    v.address
+  const { format, schedule } = program.data;
+  const index = await venueIndex();
+  const venues = venueIds(program).map((id) => index.get(id)!);
+  const names = venues.map((v) => v.name).join(' and ') || undefined;
+  const changes = new Set(schedule?.map((p) => p.format)).size > 1;
+  const lines = changes ? ['Online', names] : [attendance(format, names)];
+  const sites = [...new Map(venues.map((v) => [v.site.id, v.site])).values()];
+  const places = sites.flatMap((s) =>
+    s.address
       ? [
           {
-            label: venues.length > 1 ? `${v.name}, ${v.address}` : v.address,
-            map: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${v.name}, ${v.address}`)}`,
+            label: sites.length > 1 ? `${s.name}, ${s.address}` : s.address,
+            map: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${s.name}, ${s.address}`)}`,
           },
         ]
       : [],
   );
-  const lines = location ? asLines(location) : venues.length ? [venues.map((v) => v.name).join(' and ')] : [];
-  return { lines, places };
+  return { lines: lines.filter((l) => l !== undefined), places };
 }
 
 export function programYear(program: Program): number {

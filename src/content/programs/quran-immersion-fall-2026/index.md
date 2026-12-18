@@ -10,8 +10,7 @@ schedule:
     repeat: FREQ=WEEKLY;BYDAY=TH;COUNT=10
 audience: Women and youth girls
 format: Online & on-site
-venue: masjid-istiqlal
-location: Sabeel Classroom at Masjid Istiqlal or online
+venue: sabeel-classroom
 fee:
   - $50 in person
   - $75 online

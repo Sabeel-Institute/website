@@ -15,6 +15,5 @@ schedule:
     label: Nasheeds & duas at Tahajjud
 audience: Women
 format: Online
-location: Online via Zoom
 flyer: ./flyer.webp
 ---

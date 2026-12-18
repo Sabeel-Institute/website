@@ -9,7 +9,6 @@ schedule:
     repeat: FREQ=WEEKLY;INTERVAL=2;BYDAY=SA;UNTIL=20241207
 audience: Girls
 format: On-site
-venue: brand-lane-islamic-center
-location: Ladies Prayer Hall at Brand Lane Islamic Center
+venue: brand-lane-ladies-prayer-hall
 flyer: ./flyer.webp
 ---

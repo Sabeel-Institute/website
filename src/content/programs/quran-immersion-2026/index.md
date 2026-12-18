@@ -8,14 +8,12 @@ schedule:
   - start: 2026-06-14
     time: 11:30 AM–1:30 PM
     repeat: FREQ=WEEKLY;BYDAY=SU;COUNT=6
-    label: Online & on-site
+    format: Online & on-site
   - start: 2026-06-15
     time: 12:00–1:00 PM
     repeat: FREQ=WEEKLY;BYDAY=MO;COUNT=6
-    label: Online
+    format: Online
 audience: Women and youth
-format: Online & on-site
 venue: masjid-dar-un-noor
-location: Masjid Dar un Noor or online via Zoom
 flyer: ./flyer.webp
 ---

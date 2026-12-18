@@ -9,7 +9,6 @@ schedule:
     repeat: FREQ=WEEKLY;BYDAY=SU;COUNT=6
 audience: Youth
 format: Online
-location: Online via Zoom
 instructors:
 - sameera-shah
 flyer: ./flyer.webp

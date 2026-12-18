@@ -10,8 +10,7 @@ schedule:
     label: First class
 audience: Girls and women
 format: On-site
-venue: [masjid-istiqlal, maryam-islamic-center]
-location: Sabeel Classroom at Masjid Istiqlal and Maryam Islamic Center
+venue: [sabeel-classroom, maryam-islamic-center]
 fee: Free of charge
 outcomes:
   - Arabic grammar

@@ -9,8 +9,7 @@ schedule:
     repeat: FREQ=DAILY;COUNT=4
 audience: Girls 13+
 format: On-site
-venue: masjid-istiqlal
-location: Sabeel Classroom at Masjid Istiqlal
+venue: sabeel-classroom
 fee: $50
 registration:
   zeffy: rooted-girls-winter-retreat

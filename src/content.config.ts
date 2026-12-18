@@ -8,14 +8,11 @@
 import { defineCollection, reference } from 'astro:content';
 import { glob, file } from 'astro/loaders';
 import { z } from 'astro/zod';
-import { checkPart, regularSessions, repeatsForever } from './lib/schedule';
+import { FORMATS, checkPart, overlappingParts, regularSessions, repeatsForever, type Format, type SchedulePart } from './lib/schedule';
 import { curlQuotes } from './lib/text';
 
 /** The three program areas that organise Programs and the archive. */
 export const PROGRAM_AREAS = ['hikam-foundations', 'womens-learning', 'youth-children'] as const;
-
-/** Where a program meets. Current programs are grouped by this on Programs and area pages. */
-export const PROGRAM_FORMATS = ['Online', 'On-site', 'Online & on-site'] as const;
 
 const PROGRAM_STATUSES = ['open', 'ongoing', 'closed', 'upcoming', 'completed'] as const;
 
@@ -29,7 +26,10 @@ const homePriorityError = 'homePriority is a whole number from 0 to 100';
 /** Names a field the schema lacks, so a misspelt field fails the build instead of being dropped. */
 const unknownField = (what: string) => ({
   error: (issue: { code?: string; keys?: string[] }) =>
-    issue.code === 'unrecognized_keys' ? `${issue.keys?.join(', ')}: not a ${what} field (see AGENTS.md)` : undefined,
+    issue.code === 'unrecognized_keys'
+      ? `${issue.keys?.join(', ')}: not a ${what} field (see AGENTS.md)` +
+        (issue.keys?.includes('location') ? '. Where a program meets is its format and its venue, a place in src/content/venues.yaml' : '')
+      : undefined,
 });
 
 /** Text people read, with straight quotes made curly (see CLAUDE.md). */
@@ -57,6 +57,70 @@ const day = z
   .union([z.date(), z.string().refine(isDay, DAY_FORM)], { error: DAY_FORM })
   .transform((v) => (typeof v === 'string' ? new Date(`${v}T00:00:00Z`) : v))
   .refine((d) => d.toISOString().endsWith('T00:00:00.000Z'), DAY_FORM);
+
+type Venue = { id: string };
+/** What a program says about how and where people attend. */
+type Attendance = {
+  status: (typeof PROGRAM_STATUSES)[number];
+  format?: Format;
+  venue?: Venue | Venue[];
+  schedule?: SchedulePart[];
+};
+
+/**
+ * Problems with how a program says how and where people attend: [field,
+ * message]. Each fact is written once, on the program when it holds for every
+ * session and on the parts when it changes.
+ */
+function attendanceProblems({ status, format, venue, schedule = [] }: Attendance): ['format' | 'venue' | 'schedule', string][] {
+  const problems: ['format' | 'venue' | 'schedule', string][] = [];
+  const see = '(see Format and place in AGENTS.md)';
+  const own = new Set(schedule.map((p) => p.format));
+  const ownFormats = schedule.some((p) => p.format);
+  if (ownFormats && format) {
+    problems.push(['format', `format is on the program when every session is the same, or on each part of the schedule when it changes, not both ${see}`]);
+  } else if (ownFormats && own.has(undefined)) {
+    problems.push(['schedule', `some parts have a format and some do not: give every part its own ${see}`]);
+  } else if (ownFormats && own.size === 1) {
+    problems.push(['schedule', `every part is ${[...own][0]}: write format once, on the program, and take it off the parts ${see}`]);
+  } else if (!ownFormats && !format && (status === 'open' || status === 'ongoing')) {
+    problems.push(['format', `format is required while people can join: Online, On-site, or Online & on-site; it decides where the program is listed ${see}`]);
+  }
+  const parts = (schedule.length ? schedule : [{ format: undefined, venue: undefined }]).map((p) => ({ format: p.format ?? format, venue: p.venue }));
+  const onSite = parts.filter((p) => p.format !== 'Online');
+  if (parts.some((p) => p.format === 'Online' && p.venue)) {
+    problems.push(['schedule', `a part that is Online has no venue: remove it, or correct the format ${see}`]);
+  }
+  if (venue && !onSite.length) problems.push(['venue', `a program that is Online has no venue: remove it, or correct the format ${see}`]);
+  if (venue && onSite.length && onSite.every((p) => p.venue)) {
+    problems.push(['venue', `every on-site part names its own venue: remove the program's ${see}`]);
+  }
+  if (!venue && onSite.length > 1 && onSite.every((p) => p.venue) && new Set(onSite.map((p) => p.venue!.id)).size === 1) {
+    problems.push(['schedule', `every on-site part meets at ${onSite[0]!.venue!.id}: write venue once, on the program, and take it off the parts ${see}`]);
+  }
+  if (Array.isArray(venue) && status !== 'completed') {
+    problems.push(['venue', `a program that meets in several places names each on the part of the schedule that meets there ${see}`]);
+  }
+  if ((status === 'open' || status === 'ongoing') && !venue && onSite.some((p) => p.format && !p.venue)) {
+    problems.push(['venue', `an on-site program names its venue, a place in src/content/venues.yaml; add the place there first if it is new ${see}`]);
+  }
+  return problems;
+}
+
+/**
+ * Gives every part its format and venue, its own or the program's, and the
+ * program the format that covers them all, so pages, cards, and listings read
+ * one place.
+ */
+function withAttendance<T extends Attendance>(d: T): T {
+  const schedule = d.schedule?.map((p) => {
+    const format = p.format ?? d.format;
+    const venue = format === 'Online' || Array.isArray(d.venue) ? p.venue : (p.venue ?? d.venue);
+    return { ...p, format, venue };
+  });
+  const formats = new Set(schedule?.map((p) => p.format));
+  return { ...d, schedule, format: formats.size > 1 ? 'Online & on-site' : (d.format ?? [...formats][0]) };
+}
 
 const programs = defineCollection({
   loader: glob({
@@ -103,9 +167,11 @@ const programs = defineCollection({
         repeat: z.string().min(1).optional(),
         /** Dates the rule gives that do not take place. */
         skip: z.array(day).min(1).optional(),
+        /** How people attend this part, when parts differ; then every part says it, and the program does not. */
+        format: z.enum(FORMATS).optional(),
         /** Where this part meets, when not at the program's venue. */
         venue: reference('venues').optional(),
-        /** A few words that set this part apart: "Book club", "Girls 14+". */
+        /** A name for this part ("Book club", "Girls 14+"), or a time set by prayer ("After Maghrib"). */
         label: text.optional(),
       }, unknownField('schedule part'))
       .superRefine((p, ctx) => {
@@ -129,11 +195,14 @@ const programs = defineCollection({
         date: day.optional(),
         /** Who may attend, e.g. "Adult women" or "Boys 12–16 · Girls 13+". */
         audience: lines('audience').optional(),
-        format: z.enum(PROGRAM_FORMATS).optional(),
-        /** A place in src/content/venues.yaml, or a list of them; each gets a map link. */
-        venue: z.union([reference('venues'), z.array(reference('venues')).min(1)]).optional(),
-        /** Where it meets, as the page says it: "Sabeel Classroom at Masjid Istiqlal or online via Zoom". */
-        location: lines('location').optional(),
+        /** How people attend, when every session is the same; otherwise each part of the schedule says it. */
+        format: z.enum(FORMATS).optional(),
+        /**
+         * Where its on-site sessions meet: a place in src/content/venues.yaml.
+         * A list only in a completed program whose record does not say which
+         * sessions met where.
+         */
+        venue: z.union([reference('venues'), z.array(reference('venues')).min(2)]).optional(),
         /** Price as people should read it, e.g. "$150", or one line per price. */
         fee: lines('fee').optional(),
         /** false leaves out the Financial aid link under the fee, for a free program. */
@@ -226,16 +295,21 @@ const programs = defineCollection({
         // A part that failed its own checks may hold no date to compare.
         if (d.schedule?.every((p) => p.start instanceof Date)) {
           for (const message of regularSessions(d.schedule)) issue('schedule', message);
+          // Only parts that pass their own checks can be expanded.
+          if (d.schedule.every((p) => !checkPart(p).length)) {
+            for (const message of overlappingParts(d.schedule)) issue('schedule', message);
+          }
         }
+        for (const [field, message] of attendanceProblems(d)) issue(field, message);
         if (d.status !== 'completed' && !d.summary) issue('summary', 'summary is required until the program is completed');
-        if ((d.status === 'open' || d.status === 'ongoing') && !d.format) issue('format', 'format is required while people can join: it decides where the program is listed');
         if (d.homePriority !== undefined && d.home !== 'always') {
           issue('homePriority', 'homePriority orders the programs with home: always: add home: always, or remove homePriority');
         }
         if (d.status === 'completed' && d.schedule?.some(repeatsForever)) {
           issue('schedule', 'a completed program\'s schedule ends: give its repeat COUNT or UNTIL, or keep only the first session');
         }
-      });
+      })
+      .transform(withAttendance);
   },
 });
 
@@ -269,16 +343,21 @@ const testimonials = defineCollection({
   }, unknownField('testimonial')),
 });
 
-/** Places programs meet; a program names one by its id in `venue`. */
+/** Places programs meet, and rooms in them; a program names one by its id in `venue`. */
 const venues = defineCollection({
   loader: file('src/content/venues.yaml'),
   schema: z.strictObject({
     /** What programs write in `venue`, e.g. "masjid-istiqlal". */
     id: z.string().min(1),
     name: text,
+    /** For a room: the id of the place it is in. Pages say "Sabeel Classroom at Masjid Istiqlal" and use that place's address. */
+    at: reference('venues').optional(),
     /** Street address, linked to a map on program pages. Only as the organisation gives it. */
     address: z.string().min(1).optional(),
-  }, unknownField('venue')),
+  }, unknownField('venue')).refine((v) => !(v.at && v.address), {
+    path: ['address'],
+    message: 'a room takes the address of the place it is in (at): remove address',
+  }),
 });
 
 /**

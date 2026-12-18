@@ -10,8 +10,7 @@ schedule:
     repeat: FREQ=WEEKLY;BYDAY=SA;UNTIL=20250531
 audience: Women
 format: On-site
-venue: maryam-islamic-center
-location: Upstairs Boys Hall at Maryam Islamic Center
+venue: maryam-boys-hall
 instructors:
 - sameera-shah
 flyer: ./flyer.webp

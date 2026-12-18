@@ -10,8 +10,7 @@ schedule:
     repeat: FREQ=WEEKLY;BYDAY=WE;UNTIL=20221116
 audience: Women
 format: Online & on-site
-venue: maryam-islamic-center
-location: Women’s Prayer Hall at Maryam Islamic Center or online via Zoom
+venue: maryam-womens-prayer-hall
 instructors:
 - name: Sr. Selina Ali
   role: LPC-Associate

@@ -9,8 +9,7 @@ schedule:
     time: 6:00 PM
 audience: Women
 format: On-site
-venue: masjid-hamza
-location: Upstairs ladies’ section at Masjid Hamza
+venue: hamza-ladies-section
 instructors:
 - name: Mufti Hussain Kamani
 flyer: ./flyer.webp

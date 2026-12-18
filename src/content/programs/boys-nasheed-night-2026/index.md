@@ -8,6 +8,5 @@ schedule:
     time: 1:00 AM
 audience: Boys
 format: Online
-location: Online via Zoom
 flyer: ./flyer.webp
 ---

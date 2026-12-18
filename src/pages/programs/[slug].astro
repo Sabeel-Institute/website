@@ -22,6 +22,7 @@ import {
   assertBespokePages,
   assertProgramDates,
   assertProgramImages,
+  assertProgramPlaces,
   assertProgramText,
   programLocation,
   programSchedule,
@@ -37,6 +38,7 @@ export const getStaticPaths = (async () => {
   assertBespokePages(programs);
   assertProgramImages(programs);
   assertProgramText(programs);
+  await assertProgramPlaces(programs);
   assertProgramDates(programs);
   return programs.filter((p) => !p.data.page).map((program) => ({ params: { slug: program.id }, props: { program } }));
 }) satisfies GetStaticPaths;
@@ -130,7 +132,7 @@ const textLead = outcomes.length > 0 || Boolean(body);
           <h1 class="display-lg mt-5 lg:text-[3.1rem]">{d.title}</h1>
           {d.subtitle && <p class="mt-3 font-display text-2xl leading-snug text-ink-soft italic">{d.subtitle}</p>}
           {d.summary && <p class="mt-5 max-w-[36rem] text-lg leading-relaxed text-ink-soft">{d.summary}</p>}
-          {highlight && <p class="mt-5 max-w-[36rem] text-lg font-semibold text-raspberry">{highlight}</p>}
+          {highlight && <p data-highlight class="mt-5 max-w-[36rem] text-lg font-semibold text-raspberry">{highlight}</p>}
           <div class="mt-8 flex flex-wrap gap-3">
             {
               register ? (

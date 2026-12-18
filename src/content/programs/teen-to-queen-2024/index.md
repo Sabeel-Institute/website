@@ -10,6 +10,5 @@ schedule:
     repeat: FREQ=WEEKLY;BYDAY=WE;UNTIL=20241113
 audience: Girls
 format: Online
-location: Online via Zoom
 flyer: ./flyer.webp
 ---

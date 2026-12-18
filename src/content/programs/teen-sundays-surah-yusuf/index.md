@@ -10,8 +10,7 @@ schedule:
     repeat: FREQ=WEEKLY;INTERVAL=2;BYDAY=SU;COUNT=4
 audience: Boys 12–16 · Girls 13+
 format: On-site
-venue: masjid-istiqlal
-location: Sabeel Classroom at Masjid Istiqlal
+venue: sabeel-classroom
 fee: $100
 outcomes:
   - How to stay strong when life feels uncertain

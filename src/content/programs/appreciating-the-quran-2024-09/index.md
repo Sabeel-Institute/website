@@ -13,7 +13,6 @@ schedule:
     repeat: FREQ=WEEKLY;BYDAY=SA;UNTIL=20241214
 audience: Women
 format: Online
-location: Online via Zoom
 instructors:
 - mariam-sattar
 - sharmeen-shamsi

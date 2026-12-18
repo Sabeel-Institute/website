@@ -8,6 +8,5 @@ date: 2024-06-01
 audience: Women
 format: Online & on-site
 venue: masjid-arafat
-location: Masjid Arafat or online via Zoom
 flyer: ./flyer.webp
 ---

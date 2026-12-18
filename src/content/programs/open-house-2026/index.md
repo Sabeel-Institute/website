@@ -9,7 +9,6 @@ schedule:
     time: 6:00–8:00 PM
 audience: Adults
 format: On-site
-venue: masjid-istiqlal
-location: Sabeel Classroom at Masjid Istiqlal
+venue: sabeel-classroom
 flyer: ./flyer.webp
 ---

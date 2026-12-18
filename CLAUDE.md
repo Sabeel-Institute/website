@@ -5,11 +5,11 @@
 - The program schema (`src/content.config.ts`) types only what the site acts
   on: `status`, `area`, `format`, the schedule, `registration`,
   `financialAid`, `page`, `home`, `homePriority`, venues, and instructors;
-  what people only read (`audience`, `location`, `fee`, `deadline`,
-  `highlight`, `card`) is free text, one line or a list. Its `superRefine`
+  what people only read (`audience`, `fee`, `deadline`, `highlight`,
+  `card`, a part's `label`) is free text, one line or a list. Its `superRefine`
   requires `schedule` or `date` (not both), `summary` until a program is
-  completed, `format` while it is open or ongoing, and `home: always` with
-  `homePriority`. The program object, a schedule part, an inline guest
+  completed, `format` (and `venue` for on-site sessions) while it is open or
+  ongoing, and `home: always` with `homePriority`. The program object, a schedule part, an inline guest
   instructor, and the team, venue, testimonial, and gallery photo schemas
   are strict, so a field the schema lacks fails the build (named by
   `unknownField`) instead of being dropped. The `file()` loader keeps each
@@ -32,11 +32,11 @@
   or is an apostrophe. It is a safety net for content written with straight
   quotes; AGENTS.md asks for curly ones and does not mention it. Markdown
   (the body, `expect`, `policies`) is curled by Astro's processor.
-- Staff edit programs through agents (Jules) that follow errors more reliably
+- Staff edit programs through AI agents that follow errors more reliably
   than prose, so the build checks the program conventions it can, each with an
   error that names the fix. `regularSessions` (`src/lib/schedule.ts`, from the
   program `superRefine`) finds one-session parts with the same time, label,
-  and venue a day, a week, or two weeks apart and names the `repeat` to write;
+  format, and venue a day, a week, or two weeks apart and names the `repeat` to write;
   wider gaps are left alone (two dates five weeks apart are the second Sunday
   of two months). `ruleProblem` refuses a weekly rule without `BYDAY`, since
   without one ical.js repeats on `start`'s weekday and a wrong year passes.
@@ -80,15 +80,29 @@
   `YYYY-MM-DD` and holds UTC midnight; `z.coerce.date()` would read
   `2026-9-14` as local midnight. A time may end before it starts only from
   PM to AM, past midnight, or on a multi-day event. The count (“7
-  sessions”) is given for one part, or for parts that are plain blocks of
-  dates: parts with their own label or venue are tracks or activities, and
-  parts after midnight share days with the evening's. Up to
+  sessions”) is given for one part, or for unlabelled parts: labelled ones
+  are tracks or activities, blocks of dates one after another at different
+  places may be one camp run twice, and parts after midnight share days with
+  the evening's. Weekly parts that run side by side (`sideBySide`) are
+  counted whatever their places, and their lines leave out their dates. Up to
   `LIST_SESSIONS` (4) counted sessions in one year, not all on consecutive
   days, are listed by date instead (“Nov 1 & Nov 8”), without the count,
   because “Nov 1–8 · 2 sessions” reads as every day between. `programLocation`
-  shows `location`, or the venues' names, and map links for every venue the
-  program or its parts name: Google Maps search URLs built from a venue's
-  name and address.
+  words the program's format and venues, and gives map links for every
+  building they are in: Google Maps search URLs built from its name and
+  address, not a room's name, which Maps does not know.
+- How and where people attend is written once: on the program, or on the
+  schedule's parts when it changes. `attendanceProblems`
+  (`src/content.config.ts`) refuses both at once, and a value every part
+  repeats; `withAttendance`, the schema's transform, then gives every part
+  its `format` and `venue` and the program the `format` that covers them, so
+  code reads `format` and `venue` from either without asking where they were
+  written. A list in `venue` is only for a completed program whose record does
+  not say which sessions met where. `overlappingParts` (`src/lib/schedule.ts`)
+  compares parts that have a clock time, an endless one up to `COMPARE_DAYS`
+  past the latest start. `NOT_A_LABEL` holds the patterns a label is refused
+  for; places are checked in `assertProgramPlaces` (`src/lib/content.ts`),
+  because the schema cannot read `venues.yaml`.
 - `expect` and `policies` are Markdown, rendered by `renderCardText`
   (`src/lib/content.ts`) with Astro's own processor (`satteri()` from
   `@astrojs/markdown-satteri`, a direct dependency at the version Astro
@@ -251,6 +265,47 @@
   merge. Keep the status's context named `preview`, posted only after a
   successful deploy: if `deploy-preview` stops posting it, no routine pull
   request can be merged (the admin can still bypass).
+- The course check (`scripts/course-check/`, described in
+  `docs/deployment.md`) is a job in `preview.yml`, not a workflow of its own,
+  because `find-pr` and the Actions event policy already cover that file. It
+  runs `main`'s scripts with no packages installed, so nothing but Node and
+  this repository's code runs beside the DeepSeek key; keep it that way.
+  QR codes are therefore read in `site.yml`'s build job, which installs the
+  packages and holds no key, by `scripts/flyer-codes.mjs` with `zxing-wasm`
+  (ZXing compiled to WebAssembly, loaded from `node_modules`, not its CDN);
+  `run.mjs` keeps only short strings from that file, as it comes from
+  pull-request code. Zeffy links are never fetched (Zeffy refuses scripts).
+  Google Forms are compared only by the `/forms/d/e/` id: the editor's
+  `/forms/d/` id is a different one for the same form.
+  The key goes to one step through `env`, `ai.mjs` never puts DeepSeek's own
+  error text in its messages, and `plain` in `check.mjs` strips markup,
+  links, and mentions from everything the AI or a page says before it goes
+  in the comment.
+- `flyer.md` makes the AI write down what the flyer, the facts, and the
+  write-up each say about ten named facts before it judges them. Asking only
+  for a list of differences found fewer of them from run to run. When
+  changing it or `picture.md`, try it on every current program several times,
+  and on copies of their pages with planted mistakes: on 2026-12-17 it found
+  81 of 81, and nothing on the programs whose flyer and page agree.
+- `deepseek-flash` is DeepSeek's name for its latest Flash model, not a
+  fixed version (DeepSeek-V4.1-Flash-1214 when the prompts were tested, on
+  2026-12-17). If the course check's findings change with no change to
+  its files, a new model is the likely cause; DeepSeek's change log
+  (api-docs.deepseek.com/updates) lists them.
+- `text.md` (proofreading) is meant to let things through: it names three
+  slips, lists what never to report, and says an empty answer is usual. On
+  2026-12-17 it found every planted slip and reported nothing in three
+  readings of each of the 89 program pages. `proofread` keeps only slips
+  quoted exactly from the page, and `checkProgram` only those the live page
+  does not have.
+- `alreadyLive` in `check.mjs` compares what a finding quotes with the live
+  page, so someone who edits one line of a program is not held up by an
+  older disagreement. A new flyer is never treated as already live.
+- `scripts/program-page.mjs` reads a program's built page for both
+  `npm run facts` and the course check, by its markup: `h1`, the `eyebrow`
+  above it, `FactsBar`'s `dl`, and `data-highlight` on the highlight, the one
+  line of a page meant to carry a typed date. A change to those needs the
+  same change there.
 - `scope.yml`'s `change scope` status is what holds a structural pull
   request: the ruleset requires it from GitHub Actions, and only the admin
   can bypass it. The ruleset's code-owner review (0 required approvals)

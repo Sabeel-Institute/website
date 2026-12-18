@@ -1,5 +1,7 @@
 # Places programs meet. A program names one by its id in `venue`. Add an
 # address only as the organisation gives it: program pages link it to a map.
+# A room has `at`, the id of the place it is in, and takes its address: pages
+# say "Sabeel Classroom at Masjid Istiqlal".
 - id: masjid-istiqlal
   name: Masjid Istiqlal
   address: 15303 Mc Kaskle Rd, Sugar Land, TX 77498
@@ -31,3 +33,35 @@
 - id: raindrop-turkish-center
   name: Raindrop Turkish Center
   address: 9301 W Bellfort Ave, Houston, TX 77031
+
+# Rooms
+- id: sabeel-classroom
+  name: Sabeel Classroom
+  at: masjid-istiqlal
+- id: istiqlal-playground
+  name: Playground
+  at: masjid-istiqlal
+- id: maryam-boys-hall
+  name: Upstairs Boys Hall
+  at: maryam-islamic-center
+- id: maryam-sisters-hall
+  name: Upstairs Sisters Hall
+  at: maryam-islamic-center
+- id: maryam-womens-prayer-hall
+  name: Women’s Prayer Hall
+  at: maryam-islamic-center
+- id: brand-lane-ladies-prayer-hall
+  name: Ladies Prayer Hall
+  at: brand-lane-islamic-center
+- id: hamza-ladies-section
+  name: Upstairs ladies’ section
+  at: masjid-hamza
+- id: bear-creek-community-hall
+  name: Community hall
+  at: bear-creek-islamic-center
+- id: kendall-meeting-room
+  name: 1st Floor Meeting Room
+  at: kendall-branch-library
+- id: raindrop-turkistan-room
+  name: Turkistan Room
+  at: raindrop-turkish-center

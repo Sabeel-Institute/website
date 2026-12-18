@@ -46,12 +46,17 @@ jobs:
         env:
           CHECK_PROGRAM_DATES: ${{ github.event_name == 'pull_request' }}
 
+      # The QR codes on current programs' flyers, for the course check in
+      # preview.yml, which installs no packages.
+      - run: node scripts/flyer-codes.mjs > flyer-codes.json
+
       - uses: actions/upload-artifact@v7
         with:
           name: site
           path: |
             dist
             firebase.json
+            flyer-codes.json
           if-no-files-found: error
           retention-days: 7
 

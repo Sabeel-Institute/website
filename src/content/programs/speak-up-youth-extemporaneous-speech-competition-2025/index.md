@@ -9,7 +9,6 @@ schedule:
     time: 10:30 AM–2:00 PM
 audience: Youth
 format: On-site
-venue: kendall-branch-library
-location: 1st Floor Meeting Room at Kendall Branch Library
+venue: kendall-meeting-room
 flyer: ./flyer.webp
 ---

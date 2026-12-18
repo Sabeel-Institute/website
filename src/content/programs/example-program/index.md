@@ -18,8 +18,7 @@ schedule:
     repeat: FREQ=WEEKLY;INTERVAL=2;BYDAY=SA;COUNT=4
 audience: Adult women
 format: Online & on-site
-venue: masjid-istiqlal
-location: Sabeel Classroom at Masjid Istiqlal or online via Zoom
+venue: sabeel-classroom
 fee:
   - $40 early bird, through Dec 31
   - $50 from Jan 1

@@ -10,8 +10,7 @@ schedule:
     repeat: FREQ=WEEKLY;INTERVAL=2;BYDAY=SA;COUNT=6
 audience: Children 5–9
 format: On-site
-venue: masjid-istiqlal
-location: Sabeel Classroom at Masjid Istiqlal
+venue: sabeel-classroom
 fee:
   - $20 / session
   - $100 for full series

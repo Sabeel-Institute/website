@@ -119,6 +119,7 @@ flowchart LR
 | `.github/workflows/` | Build and deploy (see docs/deployment.md) |
 | `scripts/visual-diff/` | Screenshot comparison of each pull request with `main` (see docs/deployment.md) |
 | `scripts/program-image.mjs`, `scripts/program-facts.mjs` | `npm run program-image` and `npm run facts` (see Programs) |
+| `scripts/course-check/` | The course check: what it looks for, and what the AI is told (see After you open a pull request) |
 
 ## Programs
 
@@ -191,21 +192,58 @@ The build of a pull request stops on a program that is not `completed` and
 whose last session was more than 30 days ago, naming it: if it has ended, set
 it to `completed`; if not, its dates are in the wrong year.
 
-### Format and location
+### Format and place
 
-`format` is `Online`, `On-site`, or `Online & on-site`. Programs and the area
-pages group current programs under these three headings, and each card shows
-it. Where it meets is two more fields:
+Two fields say how and where people attend, and the site words the rest:
 
-- `venue`: a place from `src/content/venues.yaml` by its id
-  (`masjid-istiqlal`), or a list of them. A part of the schedule can name its
-  own (see Schedule).
-- `location`: where it meets, as the page says it: `Sabeel Classroom at
-  Masjid Istiqlal or online via Zoom`, `Online via Zoom`. Without it, the page
-  shows the venues' names.
+- `format`: `Online`, `On-site`, or `Online & on-site` (people choose).
+  Programs and the area pages group current programs under these three
+  headings, and each card shows it.
+- `venue`: where the on-site sessions meet, a place or room from
+  `src/content/venues.yaml` by its id (`sabeel-classroom`). Add a new place
+  there first (see Venues). An online program has none.
 
-The page's Location shows `location`, then the address of every venue the
-program names, each linked to a map.
+```yaml
+format: Online & on-site
+venue: sabeel-classroom
+```
+
+The page's Location then reads “Sabeel Classroom at Masjid Istiqlal or
+online”, with the address linked to a map. Name the service an online class
+uses, such as Zoom, in the program's text if people need to know it.
+
+Write each on the program when it holds for every session. When it changes
+from session to session, write it on the parts of the schedule instead: each
+session is in one part, and every part has its `format`. A `venue` on the
+program covers every on-site part; parts that meet in different places each
+name their own.
+
+```yaml
+schedule:
+  - start: 2027-01-12
+    time: 12:30–1:30 PM
+    repeat: FREQ=WEEKLY;BYDAY=TU;COUNT=3
+    format: Online
+  - start: 2027-01-14
+    time: 12:30–1:30 PM
+    repeat: FREQ=WEEKLY;BYDAY=TH;COUNT=3
+    format: Online & on-site
+venue: sabeel-classroom
+```
+
+Cards and pages then end each part's line with it: “Tuesdays · 12:30–1:30 PM
+CT · Online”, “Thursdays · 12:30–1:30 PM CT · Online & on-site”. The program
+is listed under Online & on-site. The first eight sessions both ways and the
+last three online are two parts in the same way, one after the other.
+
+Two groups that meet at the same hour, such as boys and girls in separate
+rooms, are one part; the program's text says who goes where. The build stops
+on parts that meet at the same time, a venue on an online session, an on-site
+program people can join without one, and a format or venue written on every
+part that belongs on the program.
+
+When a flyer does not say which sessions are online and which are on-site,
+ask; do not choose.
 
 ### Schedule
 
@@ -215,12 +253,13 @@ first day, and as much of the rest as it needs:
 | Field | Meaning | Example |
 |---|---|---|
 | `start` | First day, `YYYY-MM-DD` | `2026-09-14` |
-| `time` | Central time as people read it; the site adds “CT”. Leave it out for an all-day event, or a time set by prayer (say so in `label`) | `12:00–1:30 PM`, `10:00 AM–1:00 PM`, `6:00 PM` |
+| `time` | Central time as people read it; the site adds “CT”. Leave it out for an all-day event, or a time set by prayer (give it in `label`) | `12:00–1:30 PM`, `10:00 AM–1:00 PM`, `6:00 PM` |
 | `repeat` | How it repeats, as a calendar rule (below) | `FREQ=WEEKLY;BYDAY=MO;COUNT=7` |
 | `skip` | Dates the rule gives that do not take place | `[2026-11-26]` |
 | `end` | Last day of one continuous multi-day event, such as a camping trip. With `time`, the start time is on the first day and the end time on the last | `2026-07-12` |
-| `venue` | This part's place, when it is not the program's `venue` | `masjid-al-aqsa` |
-| `label` | A few words that set this part apart | `Book club`, `Girls 14+`, `Monthly` |
+| `format` | How people attend this part, when it is not the same for every session; then every part has it (see Format and place) | `Online` |
+| `venue` | This part's place, when parts meet in different places | `masjid-al-aqsa` |
+| `label` | A name for this part, or a time set by prayer, in your own words | `Book club`, `Girls 14+`, `Half an hour after Maghrib` |
 
 ```yaml
 schedule:
@@ -286,15 +325,25 @@ not both.
 Cards and pages word the schedule themselves: “Sept 14 – Oct 26 · 7
 sessions”, “Mondays · 12:00–1:30 PM CT”, “Every other Saturday”, “Last
 Wednesday of each month”. Up to four sessions on separate days in one year
-are listed by date: “Nov 1 & Nov 8”, “Nov 7, Nov 21, Dec 5 & Dec 19”. `label`
-adds your own words to a part's line; nothing else changes the wording.
+are listed by date: “Nov 1 & Nov 8”, “Nov 7, Nov 21, Dec 5 & Dec 19”. Weekly
+parts that run side by side are lines without dates; parts one after the other
+each give theirs.
+
+`label` is the one text of your own in a schedule. People read it at the start
+of the part's line; the site does nothing with it. It has two uses: a name
+(“Book club”, “Girls 14+”, “First session”), and a time that has no clock
+time (“After Isha”, “Between Maghrib and Isha”). Parts with labels are taken
+as activities or groups people may not all attend, so the site gives no total
+of their sessions. The build stops on a label with a weekday, a date, a clock
+time, online or on-site, or a place in `venues.yaml`: each has its own field.
 
 ### Cards
 
 Every current program's card shows the same lines, in this order: audience;
 the dates (“Sept 14 – Oct 26 · 7 sessions”, “Nov 1 & Nov 8”, “Saturday, Oct
 24”); the days and time, one line per part of the schedule (“Mondays ·
-12:00–1:30 PM CT”); and format. They come from `schedule`, so to change them,
+12:00–1:30 PM CT”, ending with how or where it meets when parts differ); and
+format. They come from `schedule`, so to change them,
 change the schedule.
 
 A program without a schedule (only `date`) shows its year: “Starts 2027”.
@@ -379,8 +428,8 @@ takes its year from that program.
 
 Every program needs `status`, `title`, `area`, and `schedule` or `date`.
 Until it is `completed` it also needs `summary`, and while it is `open` or
-`ongoing`, `format`, which decides where it is listed. Everything else is
-optional. The build stops on a field that is not in this table, naming it.
+`ongoing`, `format`, which decides where it is listed, and, when any of it is
+on-site, `venue`. Everything else is optional. The build stops on a field that is not in this table, naming it.
 
 | Field | Meaning | Example |
 |---|---|---|
@@ -392,8 +441,8 @@ optional. The build stops on a field that is not in this table, naming it.
 | `schedule` | When it meets; see Schedule | |
 | `date` | Only without a schedule: the first day or a best guess, `YYYY-MM-DD`; pages show its year | `2027-01-01` |
 | `audience` | Who may attend | `Adult women`, `Boys 12–16 · Girls 13+` |
-| `format` | See Format and location | `Online & on-site` |
-| `venue`, `location` | Where it meets; see Format and location | `masjid-istiqlal`, `Sabeel Classroom at Masjid Istiqlal` |
+| `format` | How people attend, unless the parts of the schedule say it; see Format and place | `Online & on-site` |
+| `venue` | Where it meets, a place or room in `venues.yaml`; see Format and place | `sabeel-classroom` |
 | `fee` | Price as people should read it; one line per price | `$150`, `Free` |
 | `financialAid` | `false` leaves out the Financial aid link under the fee, for a free program | `false` |
 | `registration` | How people join (see Registration): `none`, or on the line under it, `zeffy:` a Zeffy form or `link:` another site's form | `zeffy: anchored-hearts-sisters-circle` |
@@ -405,13 +454,13 @@ optional. The build stops on a field that is not in this table, naming it.
 | `expect` | Teaching format, activities, participation, and anything to bring or know first; Markdown without headings (see below) | |
 | `policies` | Attendance, refunds, recording, safeguarding; Markdown without headings (see below) | |
 | `image`, `imageAlt` | The program image, 16:9 (see Program images); alt text required with it | `./image.webp` |
-| `flyer` | Original flyer, US Letter portrait (see Program images) | `./flyer.webp` |
+| `flyer` | Original flyer, any shape (see Program images) | `./flyer.webp` |
 | `page` | Bespoke page path | `/hikam-foundations/` |
 | `home` | `always` puts the program on the home page ahead of the others until it is completed; `never` keeps it off. Without it, the home page chooses (see Home page) | `always` |
 | `homePriority` | Only with `home: always`: its place among those programs, a whole number from 0 to 100, highest first; 0 without it (see Home page) | `90` |
 | `draft` | `true` keeps the program in the repository but off the site: no page, no listing | |
 
-`audience`, `location`, `fee`, and `deadline` are one line, or a list of
+`audience`, `fee`, and `deadline` are one line, or a list of
 lines shown one under another. Write a price that changes on a date with its
 date, so it stays true after the date passes:
 
@@ -445,24 +494,27 @@ expect: |
 ```
 
 Every other text field is plain: one line (`title`, `subtitle`, `summary`,
-`highlight`), one line or a list of lines (`audience`, `location`, `fee`,
-`deadline`), one or two lines (`card`), or a list of short points
+`highlight`), one line or a list of lines (`audience`, `fee`, `deadline`), one
+or two lines (`card`), or a list of short points
 (`outcomes`).
 
 ### Program images
 
-A program has up to two images, each in one standard size, so the site uses
-them as they are:
+A program has up to two images. The site uses the program image as it is,
+and shows the flyer whole, whatever its shape:
 
 | Image | Size | Where the site shows it |
 |---|---|---|
-| Flyer (`flyer`) | US Letter portrait: 8.5 × 11 in, 2550 × 3300 px | Whole, lower on the program page, in Past Programs, and enlarged in the flyer viewer |
-| Program image (`image`) | 16:9 landscape: 1920 × 1080 px | On the program's card, at the top of its page, and in link previews, which trim it slightly to 1.91:1 |
+| Flyer (`flyer`) | Any shape, at least 1000 px on its shorter side. US Letter portrait (8.5 × 11 in, 2550 × 3300 px) prints best | Whole, lower on the program page, in Past Programs, and enlarged in the flyer viewer |
+| Program image (`image`) | 16:9 landscape: 1920 × 1080 px, and at least 1200 px wide | On the program's card, at the top of its page, and in link previews, which trim it slightly to 1.91:1 |
 
 The program image is a photograph or artwork, not a copy of the flyer: at most
 a large title, no small text (dates, times, and fees are on the page and
 change), and nothing important within 5% of an edge. The build stops if a
-program image is not 16:9. Until a program has its own, its image can be a
+program image is not 16:9, and the course check if either image is not WebP
+under its own name (`flyer.webp`, `image.webp`); the course check warns about
+one smaller than the sizes above. Never stretch or crop a flyer: the site
+shows it whole, whatever its shape. Until a program has its own, its image can be a
 16:9 crop of its flyer's title area, as the current programs use. Designers'
 guidance is the `sabeel-flyers` skill in
 [Sabeel-Institute/brand](https://github.com/Sabeel-Institute/brand).
@@ -538,6 +590,10 @@ sets `financialAid: false`, as a free program does.
 The form's name is all the site needs; do not add Zeffy's embed code (its
 `zeffy-form-link` attribute and script) to a page.
 
+A QR code on the flyer leads to the same form as Register, or to the
+program's page on this site. The course check reads it and says when it
+leads to another form.
+
 ### Recipes
 
 **Add a program.**
@@ -570,7 +626,8 @@ and its error says what to change.
    punctuation, symbols such as `•` and `+`, and capital letters, and every
    part of it (“Weekly Themes & Activities” stays “Weekly themes &
    activities”, never “Weekly themes”). The only changes are the Writing
-   conventions': curly quotes, no emoji, sentence-case headings, and dashes.
+   conventions': curly quotes, no emoji, sentence-case headings, and dashes;
+   and days, dates, and times come out of descriptions (item 6).
    A change you would suggest, such as “Story board” to “Storyboard”, goes in
    the pull request as a suggestion, not in the file. A field they did not
    write, such as `summary`, is made from their own sentences, and the pull
@@ -582,8 +639,11 @@ and its error says what to change.
    has no `card` (build) unless it has only `date`.
 5. `summary` is one sentence. Body headings are `##` and `###`, in sentence
    case, and each has text under it. `expect` does not repeat the body.
-6. Text follows the Writing conventions: curly quotes and apostrophes, no
-   emoji (build), dates without a leading zero (`Nov 7`).
+6. `summary`, `expect`, and the body give no weekday, date, or clock time:
+   the page shows them from `schedule`, and a typed copy stays wrong when the
+   schedule changes. Leave out the words that give them, and say so in the
+   pull request. Text follows the Writing conventions: curly quotes and
+   apostrophes, no emoji (build), dates without a leading zero (`Nov 7`).
 7. `image.webp` has nothing touching its edges (see Program images).
 8. `status` fits today: `completed` only after the last session; a program
    that ended more than 30 days ago is `completed` (build).
@@ -592,6 +652,9 @@ and its error says what to change.
    says: compare it with the flyer line by line, and paste its output,
    unchanged, in a code block in the pull request's description, under
    “What the page says”.
+10. `npm run --silent course-check -- <folder>` finds nothing marked “Fix
+    before merging”. It measures the images and looks for typed dates; the
+    comparison of the flyer with the page runs on the pull request.
 
 **Close registration early.** When registration closes while the program is
 still running, change only `status` to `closed`.
@@ -617,7 +680,7 @@ folder always describes the next session; earlier sessions are not kept.
 **Archive-only record** (a past program that only has a flyer): a folder with
 `status: completed`, `title`, `area`, `schedule` from the flyer (or `date`
 when its dates are not known), optionally `subtitle`, `summary`,
-`audience`, `format`, `venue`, `location`, `instructors`, and `flyer`. No
+`audience`, `format`, `venue`, `instructors`, and `flyer`. No
 body. Its year is the one the organisation gives, as in its folder name.
 When the flyer's weekday does not fall on its date in that year, keep the
 weekday and the month, and use the nearest day of that month with that
@@ -665,10 +728,24 @@ Refer to people in programs by file name under `instructors`.
 
 ### Venues (`src/content/venues.yaml`)
 
-`id`, `name`, and optional `address`, as the organisation gives it. Programs
-name a venue by its `id` in `venue`, or in a part of their `schedule`;
-program pages link the address to a map. Add a place here before a program
-uses it.
+The places programs meet, and the rooms in them. A place has an `id`, a
+`name`, and an optional `address`, as the organisation gives them; program
+pages link the address to a map. A room has an `id`, a `name`, and `at`, the
+`id` of the place it is in: pages name both (“Sabeel Classroom at Masjid
+Istiqlal”) and link that place's address.
+
+```yaml
+- id: masjid-istiqlal
+  name: Masjid Istiqlal
+  address: 15303 Mc Kaskle Rd, Sugar Land, TX 77498
+- id: sabeel-classroom
+  name: Sabeel Classroom
+  at: masjid-istiqlal
+```
+
+Programs name one by its `id` in `venue`, or in a part of their `schedule`.
+Look for the place here first, under any spelling, and add it only if it is
+new. The build stops on a venue that is not in this file.
 
 ### Testimonials (`src/content/testimonials.yaml`)
 
@@ -1019,7 +1096,8 @@ Keep every change easy to review and merge:
    (see Staff guide).
 8. **Verify** (below), then open a pull request that says what changed and
    why. A few minutes after its build passes, every pull request gets a
-   comment with a preview link and a **Visual changes** line.
+   comment with a preview link and a **Visual changes** line, and one that
+   changes a program gets a **Course check** comment.
 9. **Merging deploys the live site.** Any member of the organization can
    merge a routine pull request once its checks pass; only the repository
    admin merges a structural one (see Routine and structural changes). Merge
@@ -1086,7 +1164,24 @@ content, so the routine part can go live without waiting.
 2. If a page changed that should not have, find the cause (usually a shared
    component or style) and fix it in the same pull request.
 3. Open the preview link and click through the pages you changed.
-4. **Do not merge before the preview has been checked.** GitHub keeps the
+4. When the pull request changes a program, read the **Course check**
+   comment, which comes with the preview. Code measures new images, looks
+   for dates typed in descriptions, and reads the flyer's QR code; an AI
+   compares the flyer with the page, looks at the course picture, and looks
+   for typing slips.
+   - **Typing slips** (under Please look): misspelled or doubled words, or a
+     teacher's name or title not as in the team files, in text this pull
+     request adds. Ask the person before correcting them, as their words are
+     copied as given.
+   - **Fix before merging**: something is wrong, such as a time on the page
+     that is not the flyer's. Only the admin can merge until it is
+     corrected. Show the person both versions, ask which is right, and
+     correct that one; never choose for them, and never reword a page only to
+     satisfy the check. A wrong flyer goes back to its designer. When both
+     are right, or the check is mistaken, tell the person to ask the admin.
+   - **Please look**: tell the person. It does not stop the merge.
+   - If it says the AI did not run, compare the flyer with the page yourself.
+5. **Do not merge before the preview has been checked.** GitHub keeps the
    merge button grey until the `preview` check has passed, a few minutes
    after the build. Wait for the preview comment, then:
    - If you looked at the preview and the Visual changes report yourself,

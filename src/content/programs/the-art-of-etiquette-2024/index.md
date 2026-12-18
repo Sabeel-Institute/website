@@ -7,7 +7,6 @@ area: womens-learning
 date: 2024-06-19
 audience: Women
 format: Online
-location: Online via Zoom
 instructors:
 - mariam-sattar
 flyer: ./flyer.webp

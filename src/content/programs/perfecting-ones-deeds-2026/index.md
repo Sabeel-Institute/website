@@ -9,7 +9,6 @@ schedule:
     time: 12:00–1:00 PM
 audience: Adults
 format: Online
-location: Online via Zoom and YouTube
 instructors:
 - name: Imam Zaid Noor
 flyer: ./flyer.webp

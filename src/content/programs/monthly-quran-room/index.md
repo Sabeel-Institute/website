@@ -9,7 +9,6 @@ schedule:
     repeat: FREQ=MONTHLY;BYDAY=-1WE
 audience: Women
 format: Online
-location: Online via Zoom
 fee: Free
 financialAid: false
 registration:

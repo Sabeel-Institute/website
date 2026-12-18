@@ -2,7 +2,7 @@
 /** Current programs grouped by where they meet: online, on-site, or both. */
 import ProgramCard from './ProgramCard.astro';
 import Icon, { type IconName } from './Icon.astro';
-import { PROGRAM_FORMATS } from '../content.config';
+import { FORMATS, type Format } from '../lib/schedule';
 import type { Program } from '../lib/content';
 
 interface Props {
@@ -11,7 +11,7 @@ interface Props {
   level?: 'h3' | 'h4';
 }
 
-const GROUP: Record<(typeof PROGRAM_FORMATS)[number], { icons: IconName[]; text: string }> = {
+const GROUP: Record<Format, { icons: IconName[]; text: string }> = {
   Online: { icons: ['laptop'], text: 'Join live from anywhere.' },
   'On-site': { icons: ['map-pin'], text: 'In person in Houston.' },
   'Online & on-site': { icons: ['map-pin', 'laptop'], text: 'Join in person in Houston or live online.' },
@@ -20,7 +20,7 @@ const GROUP: Record<(typeof PROGRAM_FORMATS)[number], { icons: IconName[]; text:
 const { programs, level: Heading = 'h3' } = Astro.props;
 const cardLevel = Heading === 'h3' ? 'h4' : 'h3';
 
-const groups = PROGRAM_FORMATS.map((format) => ({
+const groups = FORMATS.map((format) => ({
   format,
   ...GROUP[format],
   items: programs.filter((p) => p.data.format === format),

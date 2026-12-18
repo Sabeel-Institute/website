@@ -10,8 +10,7 @@ schedule:
     repeat: FREQ=WEEKLY;BYDAY=SU;COUNT=2
 audience: Children 6–10
 format: On-site
-venue: masjid-istiqlal
-location: Sabeel Classroom at Masjid Istiqlal
+venue: sabeel-classroom
 fee: $30
 registration:
   zeffy: race-to-jannah-2-day-event
