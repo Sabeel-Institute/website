@@ -32,13 +32,6 @@ export const site = {
   },
   financialAidFormUrl: 'https://forms.gle/nNkof3zDuKPUzNkh7',
   /**
-   * Google Calendar's copy of the calendar feed, by its calendar ID: the
-   * calendar Google made when a Sabeel account subscribed to `/calendar.ics`
-   * by its address. The calendar page's Google Calendar link adds this copy,
-   * which Google's Android app accepts; the app adds no feed by its address.
-   */
-  googleCalendar: 'csg14d9psfrvgl26gklmlgn155kbaf7n@import.calendar.google.com',
-  /**
    * Online giving through Zeffy. The Support page's Donate button opens the
    * campaign's form (`embed`) in a dialog, or its page on Zeffy's site
    * (`page`) without JavaScript. Donors choose the amount and how often to give

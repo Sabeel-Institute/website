@@ -11,7 +11,6 @@ const feed = new URL('/calendar.ics', Astro.site).href;
 const webcal = feed.replace(/^https:/, 'webcal:');
 const apps = [
   { name: 'Apple Calendar', href: webcal },
-  { name: 'Google Calendar', href: `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(site.googleCalendar)}` },
   {
     name: 'Outlook',
     href: `https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(feed)}&name=${encodeURIComponent(site.name)}`,
