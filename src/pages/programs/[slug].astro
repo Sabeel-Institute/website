@@ -82,8 +82,10 @@ const instructors = await resolveInstructors(d.instructors);
 const flyerFull = d.flyer ? await getImage({ src: d.flyer, width: 1600 }) : undefined;
 const when = await programSchedule(program);
 const location = await programLocation(program);
-/** Joining facts (fee, deadline, highlight) go once registration has closed. */
-const joinable = !completed && !closed;
+/** The deadline and the highlight are shown until registration closes; the fee until the program ends. */
+const beforeClose = !completed && !closed;
+/** Financial aid is offered while people can join. */
+const canJoin = d.status === 'open' || d.status === 'ongoing';
 /** Every fact about the program, in one block under the opening. */
 const facts = [
   { label: 'Audience', value: d.audience },
@@ -93,11 +95,11 @@ const facts = [
   {
     label: 'Fee',
     value: completed ? undefined : d.fee,
-    note: joinable && d.financialAid ? { text: 'Need help with the fee?', link: 'Financial aid', href: '/financial-aid/' } : undefined,
+    note: canJoin && d.financialAid ? { text: 'Need help with the fee?', link: 'Financial aid', href: '/financial-aid/' } : undefined,
   },
-  { label: 'Registration deadline', value: joinable ? d.deadline : undefined },
+  { label: 'Registration deadline', value: beforeClose ? d.deadline : undefined },
 ];
-const highlight = joinable ? d.highlight : undefined;
+const highlight = beforeClose ? d.highlight : undefined;
 /** Short cards beside the main text: who teaches, how it runs, the rules. */
 const expect = await renderCardText(program, 'expect');
 const policies = await renderCardText(program, 'policies');

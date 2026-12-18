@@ -14,13 +14,16 @@ interface Props {
   description?: string;
   /** Image for link previews (WhatsApp, Instagram, email). */
   shareImage?: ImageMetadata;
+  /** False on the 404 page, which is served at every missing address and has none of its own. */
+  canonical?: boolean;
 }
 
 // Pages without an image of their own share this photo (see Photos in AGENTS.md).
-const { title, description = site.description, shareImage = linkPreview } = Astro.props;
+const { title, description = site.description, shareImage = linkPreview, canonical: hasAddress = true } = Astro.props;
 const fullTitle = title ? `${title} | ${site.name}` : `${site.name} | Islamic Learning for Women in Houston`;
-const canonical = new URL(Astro.url.pathname, Astro.site);
-const share = await getImage({ src: shareImage, width: 1200, format: 'jpg', quality: 82 });
+const canonical = hasAddress ? new URL(Astro.url.pathname, Astro.site) : undefined;
+// Never wider than the image itself: getImage does not enlarge, and the size tags must say what is served.
+const share = await getImage({ src: shareImage, width: Math.min(1200, shareImage.width), format: 'jpg', quality: 82 });
 const shareUrl = new URL(share.src, Astro.site);
 ---
 
@@ -31,7 +34,7 @@ const shareUrl = new URL(share.src, Astro.site);
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
-    <link rel="canonical" href={canonical} />
+    {canonical && <link rel="canonical" href={canonical} />}
     <meta name="theme-color" content="#f6ebdd" />
     <link rel="icon" href="/icon-32.png" sizes="32x32" />
     <link rel="icon" href="/icon-192.png" sizes="192x192" />
@@ -41,7 +44,7 @@ const shareUrl = new URL(share.src, Astro.site);
     <meta property="og:site_name" content={site.name} />
     <meta property="og:title" content={title ?? site.name} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={canonical} />
+    {canonical && <meta property="og:url" content={canonical} />}
     <meta property="og:image" content={shareUrl} />
     <meta property="og:image:width" content={String(share.attributes.width ?? '')} />
     <meta property="og:image:height" content={String(share.attributes.height ?? '')} />

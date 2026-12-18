@@ -3,17 +3,11 @@
 //   node scripts/visual-diff/run.mjs --before <dist> --after <dist> --out <dir>
 //
 // Both builds are served locally. BackstopJS screenshots, in both builds, each
-// page whose HTML differs between them, on a phone and a desktop screen, and
-// pixelmatch compares the screenshots pixel for pixel. A page that cannot be
-// captured is reported as such rather than stopping the run. The report
-// folder holds index.html (the page reviewers read), summary.json (counts for
-// the pull request comment) and the images it shows.
-//
-// A page whose HTML is identical in both builds renders identically as long
-// as every file it loads is identical. Astro names the files it generates
-// under _astro/ after a hash, so a page that loads changed styles, scripts,
-// fonts or images has changed HTML. If any other file differs (a file from
-// public/, or a generated file that kept its name), every page is compared.
+// page that may look different (pages.mjs says which), on a phone and a
+// desktop screen, and pixelmatch compares the screenshots pixel for pixel. A
+// page that cannot be captured is reported as such rather than stopping the
+// run. The report folder holds index.html (the page reviewers read),
+// summary.json (counts for the pull request comment) and the images it shows.
 //
 // The report is published on the Firebase preview, whose data transfer counts
 // against the same quota as the live site. It therefore shows screenshots for
@@ -29,6 +23,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import pixelmatch from 'pixelmatch';
 import sharp from 'sharp';
+import { classifyPages } from './pages.mjs';
 import { renderSummary } from './summary.mjs';
 
 const VIEWPORTS = [
@@ -127,68 +122,8 @@ async function readArgs() {
 // Every page in either build, with a status: unchanged, changed, added or
 // removed. Changed pages become different or same once their screenshots are
 // compared, and any page becomes failed if a screenshot of it failed.
-async function classifyPages(before, after) {
-  const beforeFiles = await listFiles(before);
-  const afterFiles = await listFiles(after);
-  const all = [...new Set([...beforeFiles, ...afterFiles])].sort();
-  const same = async (file) =>
-    (await fs.readFile(path.join(before, file))).equals(await fs.readFile(path.join(after, file)));
-
-  // A file under _astro/ that only one build has is covered by the HTML check:
-  // its name is new, so only pages whose HTML changed load it.
-  let assetChanged = false;
-  for (const file of all) {
-    if (file.endsWith('.html')) continue;
-    const inBoth = beforeFiles.has(file) && afterFiles.has(file);
-    if (inBoth ? await same(file) : file.startsWith('_astro/')) continue;
-    console.log(`${file} differs, so every page is compared`);
-    assetChanged = true;
-    break;
-  }
-
-  const pages = [];
-  for (const file of all.filter((name) => name.endsWith('.html'))) {
-    const inAfter = afterFiles.has(file);
-    let status;
-    if (!beforeFiles.has(file)) status = 'added';
-    else if (!inAfter) status = 'removed';
-    else if (!assetChanged && (await same(file))) status = 'unchanged';
-    else status = 'changed';
-    const html = await fs.readFile(path.join(inAfter ? after : before, file), 'utf8');
-    pages.push({ route: routeOf(file), title: titleOf(html), status, inAfter });
-  }
-  return pages;
-}
-
-async function listFiles(root) {
-  const entries = await fs.readdir(root, { recursive: true, withFileTypes: true });
-  return new Set(
-    entries
-      .filter((entry) => entry.isFile())
-      .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)).split(path.sep).join('/')),
-  );
-}
-
 async function isFile(file) {
   return (await fs.stat(file).catch(() => null))?.isFile() ?? false;
-}
-
-function routeOf(file) {
-  if (file === 'index.html') return '/';
-  if (file.endsWith('/index.html')) return `/${file.slice(0, -'index.html'.length)}`;
-  return `/${file}`;
-}
-
-const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-
-// The page's title up to " | ", which leaves out the site name.
-function titleOf(html) {
-  const raw = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1].split(' | ')[0].trim() ?? '';
-  return raw.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (entity, name) => {
-    if (name[0] !== '#') return ENTITIES[name.toLowerCase()] ?? entity;
-    const code = name[1].toLowerCase() === 'x' ? parseInt(name.slice(2), 16) : Number(name.slice(1));
-    return code <= 0x10ffff ? String.fromCodePoint(code) : entity;
-  });
 }
 
 // Screenshots the pages that are not unchanged, settles whether each changed

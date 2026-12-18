@@ -58,6 +58,8 @@ export function readProgramPage(html) {
     title,
     status,
     completed: status.startsWith('Program completed'),
+    /** People can join: the page has a Register button, or needs no registration. */
+    joinable: Boolean(button) || status.startsWith('No registration needed'),
     facts,
     register: button && attrs(button[1]),
     imageAlt: picture ? (attrs(picture[0]).alt ?? '') : undefined,

@@ -191,7 +191,8 @@ export type Place = { label: string; map: string };
 /**
  * Where a program meets, from its format and places: "Online", "Masjid
  * Arafat", "Masjid Arafat or online"; when its sessions differ, "Online" and
- * the places on lines of their own, because the schedule says which is which.
+ * the places (or "On-site" until one is named) on lines of their own,
+ * because the schedule says which is which.
  * `places` are the addresses to link to a map.
  */
 export async function programLocation(program: Program): Promise<{ lines: string[]; places: Place[] }> {
@@ -200,7 +201,7 @@ export async function programLocation(program: Program): Promise<{ lines: string
   const venues = venueIds(program).map((id) => index.get(id)!);
   const names = venues.map((v) => v.name).join(' and ') || undefined;
   const changes = new Set(schedule?.map((p) => p.format)).size > 1;
-  const lines = changes ? ['Online', names] : [attendance(format, names)];
+  const lines = changes ? ['Online', names ?? 'On-site'] : [attendance(format, names)];
   const sites = [...new Map(venues.map((v) => [v.site.id, v.site])).values()];
   const places = sites.flatMap((s) =>
     s.address

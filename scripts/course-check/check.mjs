@@ -24,12 +24,15 @@ import { Unavailable, checkPicture, compareFlyer, proofread, spent } from './ai.
 import { fileProblems } from './files.mjs';
 import { followLink, registrationMismatch } from './registration.mjs';
 
+/** An hour on a 12-hour clock. */
+const HOUR = String.raw`(?:1[0-2]|0?[1-9])`;
+
 /** A clock time or range, a month and day, or a weekday. */
 const TYPED = new RegExp(
   [
-    String.raw`\d{1,2}(?::\d{2})? ?(?:[ap]\.?m\.?)? ?[–-] ?\d{1,2}(?::\d{2})? ?[ap]\.?m\b`,
-    String.raw`\d{1,2}:\d{2}(?: ?[ap]\.?m\b)?`,
-    String.raw`\d{1,2} ?[ap]\.?m\b`,
+    String.raw`${HOUR}(?::\d{2})? ?(?:[ap]\.?m\.?)? ?[–-] ?${HOUR}(?::\d{2})? ?[ap]\.?m\b`,
+    String.raw`${HOUR}:[0-5]\d(?: ?[ap]\.?m)?\b`,
+    String.raw`${HOUR} ?[ap]\.?m\b`,
     String.raw`(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)(?:uary|ruary|ch|il|ust|ember|tember|ober)?\.? \d{1,2}(?:st|nd|rd|th)?\b`,
     String.raw`(?:sun|mon|tues|wednes|thurs|fri|satur)days?\b`,
   ].map((p) => `\\b${p}`).join('|'),
@@ -41,12 +44,16 @@ export const typedDates = (description) => [...new Set(description.match(TYPED) 
 
 const shorten = (s, max) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 
-/** Text from a page, a flyer, or the AI, safe to put in a comment: no markup, links, or mentions. */
+/**
+ * Text from a page, a flyer, a file name, or the AI, safe to put in a
+ * comment: Markdown and HTML characters are escaped, `&` too, so no entity
+ * such as &commat; is read; and an invisible word joiner after "@", "#",
+ * "GH", "://", and "www" stops GitHub reading a mention, an issue, or a link.
+ */
 const plain = (s) =>
   shorten(s.replace(/\s+/g, ' ').trim(), 220)
-    .replace(/[\\`*_[\]<>|~#]/g, '\\$&')
-    .replace(/@/g, '@​')
-    .replace(/:\/\//g, ':​//');
+    .replace(/[\\`*_[\]<>|~&]/g, '\\$&')
+    .replace(/[@#]|:\/\/|\bwww\.|\bgh-/gi, (m) => `${m[0]}\u2060${m.slice(1)}`);
 const quote = (s) => `“${plain(s.replace(/^["“]+|["”]+$/g, ''))}”`;
 const sentence = (s) => (s ? ` ${plain(s.replace(/[.\s]*$/, '.'))}` : '');
 
@@ -55,14 +62,29 @@ const NAME = {
   audience: 'Who may attend', price: 'Price', teacher: 'Teacher', deadline: 'Registration deadline',
 };
 
+const norm = (s) => s.toLowerCase().replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
+/** A page's lines as people read them: each line of its facts and of its write-up. */
+const linesOf = (p) => [...p.facts.flatMap((f) => f.lines), ...p.writeup.split('\n')].map(norm);
+
+/**
+ * Whether the live page already says `quoted` as this page does: each line
+ * of this page that quotes it is on the live page, unchanged. A line, not
+ * the page's text, so "Women" is not found in "Women and girls".
+ */
+function unchanged(quoted, page, live) {
+  if (!live) return false;
+  const q = norm(quoted);
+  const now = linesOf(page).filter((l) => l.includes(q));
+  const before = new Set(linesOf(live));
+  return now.length > 0 && now.every((l) => before.has(l));
+}
+
 /** Whether the live page already says what a finding quotes, so this pull request did not bring it. */
-function alreadyLive(finding, live, flyerChanged) {
-  if (!live || flyerChanged) return false;
-  const norm = (s) => s.toLowerCase().replace(/["“”]/g, '').replace(/\s+/g, ' ');
-  const text = norm(`${live.facts.map((f) => f.lines.join(' · ')).join(' · ')} ${live.writeup}`);
+function alreadyLive(finding, page, live, flyerChanged) {
+  if (flyerChanged) return false;
   const said = finding.against === 'flyer' ? [finding.page || finding.writeup] : [finding.page, finding.writeup];
-  const pieces = said.flatMap((s) => norm(s).split(/\.\.\.|…|\||·|;/)).map((s) => s.trim()).filter(Boolean);
-  return pieces.length > 0 && pieces.every((p) => text.includes(p));
+  const pieces = said.flatMap((s) => s.split(/\.\.\.|…|\||·|;/)).filter((s) => norm(s));
+  return pieces.length > 0 && pieces.every((p) => unchanged(p, page, live));
 }
 
 /**
@@ -80,7 +102,7 @@ export async function checkProgram({ folder, page, live, flyer, image, changed, 
   let unavailable;
   const name = { flyer: 'Flyer', image: 'Course picture' };
   for (const f of misnamed) {
-    fix.push(`**File name.** \`${f}\` is neither \`flyer.webp\` nor \`image.webp\`. Save the flyer and the course picture under those names.`);
+    (page?.completed ? look : fix).push(`**File name.** ${quote(f)} is neither “flyer.webp” nor “image.webp”. Save the flyer and the course picture under those names.`);
   }
   for (const [kind, bytes] of [['flyer', flyer], ['image', image]]) {
     if (!bytes || !changed[kind]) continue;
@@ -97,22 +119,26 @@ export async function checkProgram({ folder, page, live, flyer, image, changed, 
           'The page already gives these from the schedule. Take them out of the description, so that a later change to the schedule cannot leave it wrong.',
       );
     }
-    const mismatch = await registrationMismatch(codes, page.register, follow);
+    // While people cannot join (Coming soon, Registration closed) the page has no form to compare.
+    const mismatch = page.joinable && (await registrationMismatch(codes, page.register, follow));
     if (mismatch) {
-      const form = (f) => {
-        const zeffy = /^(Zeffy (?:donation )?form) (.+)$/.exec(f);
-        if (zeffy) return `the ${zeffy[1]} ${quote(zeffy[2])}`;
-        return f.startsWith('Google Form') ? 'a Google Form' : `a form on ${plain(new URL(f).hostname)}`;
-      };
+      const form = (f) =>
+        ({
+          zeffy: () => `the Zeffy form ${quote(f.name)}`,
+          donation: () => `the Zeffy donation form ${quote(f.name)}`,
+          google: () => 'a Google Form',
+          site: () => 'a page on this site',
+          other: () => `a form on ${plain(f.host)}`,
+        })[f.kind]();
       const { code, flyer, page: other } = mismatch;
       const scanned = `The flyer's QR code (${quote(code.replace(/^https?:\/\//, ''))}) leads to ${form(flyer)}`;
       const line = other
         ? `**Registration link.** ${scanned}, but the page's Register button leads to ` +
-          `${other.startsWith('Google Form') && flyer.startsWith('Google Form') ? 'a different Google Form' : form(other)}: ` +
+          `${other.kind === 'google' && flyer.kind === 'google' ? 'a different Google Form' : form(other)}: ` +
           'people who scan the flyer would register somewhere else. Ask which form is right, then correct the flyer or `registration`.'
         : `**Registration link.** ${scanned}, but the page has no registration form. ` +
           'Ask whether people register there; if they do, set `registration` to that form.';
-      const same = live && !changed.flyer && live.register?.href === page.register?.href;
+      const same = live?.joinable && !changed.flyer && live.register?.href === page.register?.href;
       if (same) look.push(`${line} This is on the site already, so it does not hold up this change, but please sort it out.`);
       else fix.push(line);
     }
@@ -137,15 +163,15 @@ export async function checkProgram({ folder, page, live, flyer, image, changed, 
           ? `The flyer says ${quote(c.flyer)}; the page says ${quote(c.page || c.writeup)}.`
           : `The facts at the top say ${quote(c.page)}; the description says ${quote(c.writeup)}.`;
       const line = `**${NAME[c.fact]}.** ${says}${sentence(c.why)}`;
-      if (alreadyLive(c, live, changed.flyer)) look.push(`${line} This is on the site already, so it does not hold up this change, but please sort it out.`);
+      if (alreadyLive(c, page, live, changed.flyer)) look.push(`${line} This is on the site already, so it does not hold up this change, but please sort it out.`);
       else fix.push(line);
     }
     for (const b of broken.value ?? []) {
       const rule = { 1: 'It carries details that belong on the page', 2: 'Something is cut off at an edge', 3: 'Its description does not fit it' }[b.rule];
       look.push(`**${name.image}.** ${rule}: ${quote(b.what)}.${sentence(b.why)}`);
     }
-    // Only slips this pull request brings: one the live page already has is left alone.
-    const fresh = (slips.value ?? []).filter((s) => !live?.writeup.includes(s.text));
+    // Only slips this pull request brings: one on a line the live page already has is left alone.
+    const fresh = (slips.value ?? []).filter((s) => !unchanged(s.text, page, live));
     if (fresh.length) {
       look.push(
         `**Typing slips.** ${fresh.map((s) => `${quote(s.text)} may be meant as ${quote(s.fix)}`).join('; ')}. ` +

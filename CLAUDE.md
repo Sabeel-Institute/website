@@ -78,22 +78,30 @@
   iterated, so `ruleProblem` checks whole numbers and `checkPart` catches
   iteration errors. Dates go through the schema's `day`, which takes only
   `YYYY-MM-DD` and holds UTC midnight; `z.coerce.date()` would read
-  `2026-9-14` as local midnight. A time may end before it starts only from
-  PM to AM, past midnight, or on a multi-day event. The count (“7
-  sessions”) is given for one part, or for unlabelled parts: labelled ones
-  are tracks or activities, blocks of dates one after another at different
-  places may be one camp run twice, and parts after midnight share days with
-  the evening's. Weekly parts that run side by side (`sideBySide`) are
-  counted whatever their places, and their lines leave out their dates. Up to
-  `LIST_SESSIONS` (4) counted sessions in one year, not all on consecutive
-  days, are listed by date instead (“Nov 1 & Nov 8”), without the count,
+  `2026-9-14` as local midnight. YAML itself turns an unquoted date that is
+  not on the calendar into the next real one (`2027-02-29` into March 1)
+  before the schema sees it, so the programs' `generateId` reads each file's
+  front matter for such dates (`impossibleDate`). An endless rule is followed
+  `COMPARE_DAYS` past its start and skips when checked, so a `start` off it
+  is named as such. A time may end before it starts, or at the minute it
+  starts, only past midnight (PM to AM) or on a multi-day event. The count
+  (“7 sessions”) is given for one part, or for unlabelled parts: labelled
+  ones are tracks or activities, blocks of dates one after another at
+  different places may be one camp run twice, and a session that starts
+  before `NIGHT_ENDS` (6:00 AM) shares the night before with the evening's
+  parts. A multi-day event counts as days only beside other days, never as
+  sessions. Weekly parts that run side by side (`sideBySide`) are counted
+  whatever their places, and their lines leave out their dates, unless parts
+  every other week share a weekday and so take turns. Up to `LIST_SESSIONS`
+  (4) sessions in one year, not all on consecutive days, are listed by date
+  (“Nov 1 & Nov 8”), without a count, whatever their labels or places,
   because “Nov 1–8 · 2 sessions” reads as every day between. `programLocation`
   words the program's format and venues, and gives map links for every
   building they are in: Google Maps search URLs built from its name and
   address, not a room's name, which Maps does not know.
 - How and where people attend is written once: on the program, or on the
   schedule's parts when it changes. `attendanceProblems`
-  (`src/content.config.ts`) refuses both at once, and a value every part
+  (`src/lib/attendance.ts`) refuses both at once, and a value every part
   repeats; `withAttendance`, the schema's transform, then gives every part
   its `format` and `venue` and the program the `format` that covers them, so
   code reads `format` and `venue` from either without asking where they were
@@ -209,18 +217,38 @@
   their bios, or to Teachers & Team when they are not listed, course
   categories to the area pages, donation pages to Support, testimonials to
   Hikam Foundations or the program they name, and WordPress's own archive
-  pages to the home page. Specific sources come before the catch-alls,
-  because Firebase uses the first match.
+  pages to the home page, and a course whose program is a draft to its area
+  page. Specific sources come before the catch-alls, because Firebase uses
+  the first match. Firebase's local emulator (superstatic) reads
+  `/my-courses/:rest*` as literal text when the destination does not use
+  `:rest`; Firebase Hosting itself matches it (checked 2026-12-17).
+- `scripts/site-checks.mjs` runs when the build ends (`astro:build:done`,
+  in `astro.config.mjs`) and fails it on a redirect whose destination the
+  site does not serve, a redirect whose literal source is a page's address
+  (so it would hide it; a source like `/index.html` names a file and may
+  redirect), and a straight quote in a page's text or alt text outside
+  `<code>`, `<pre>`, and scripts. Content text is made curly by `curlQuotes`
+  and Markdown by smartypants, so a straight quote there comes from a page
+  or component. Drafts and unlisted people lose their pages, which is how a
+  redirect breaks: the check makes that a build failure, not a 404.
+- `BaseLayout` asks `getImage` for the link-preview image at most 1200 px
+  wide and never wider than the image, so `og:image:width` and `height`
+  match the file served: `getImage` does not enlarge. The 404 page has no
+  canonical address or `og:url` (`canonical={false}`): it is served at
+  every missing address.
 - Deploys, the Google identity pool, and every setting to change when the
   project, account, repository, branch, or domain moves are documented in
   `docs/deployment.md`. `preview.yml` runs from `main` via `workflow_run` and
   must never execute pull-request code.
 - The visual comparison (`scripts/visual-diff/`, described in
-  `docs/deployment.md`) skips pages whose HTML is identical in both builds,
-  unless some other file differs. That relies on Astro naming what it
-  generates under `_astro/` after a hash, so a changed asset changes the
-  HTML that loads it; if `build.assets` or the asset naming changes, update
-  `classifyPages` in `run.mjs`. Tailwind reads class names only from `src/`
+  `docs/deployment.md`) skips pages whose HTML is identical in both builds
+  and names no other file that differs (`classifyPages` in `pages.mjs`).
+  That relies on Astro naming what it generates under `_astro/` after a
+  hash, so a changed asset changes the HTML that loads it; if
+  `build.assets` or the asset naming changes, update `classifyPages`. Its
+  `main` is the `site` artifact of the push that built it, which can be
+  days older than the pull request's build: anything that makes the build
+  depend on the date must also rebuild `main` in the job. Tailwind reads class names only from `src/`
   outside `src/content/` (top of `global.css`), so content, docs, and tooling
   edits leave the stylesheet, and with it every other page's HTML, unchanged.
 - BackstopJS only takes the screenshots (its `reference` command, both
@@ -273,14 +301,21 @@
   QR codes are therefore read in `site.yml`'s build job, which installs the
   packages and holds no key, by `scripts/flyer-codes.mjs` with `zxing-wasm`
   (ZXing compiled to WebAssembly, loaded from `node_modules`, not its CDN);
-  `run.mjs` keeps only short strings from that file, as it comes from
-  pull-request code. Zeffy links are never fetched (Zeffy refuses scripts).
+  `gather.mjs` keeps only short strings from that file, as it comes from
+  pull-request code, and reads a file the pull request deletes as missing,
+  not as `main`'s copy. Zeffy links are never fetched (Zeffy refuses scripts).
   Google Forms are compared only by the `/forms/d/e/` id: the editor's
   `/forms/d/` id is a different one for the same form.
   The key goes to one step through `env`, `ai.mjs` never puts DeepSeek's own
-  error text in its messages, and `plain` in `check.mjs` strips markup,
-  links, and mentions from everything the AI or a page says before it goes
-  in the comment.
+  error text in its messages, and `plain` in `check.mjs` escapes Markdown,
+  HTML, and `&` (so no entity is read), and puts a word joiner (U+2060) after
+  `@`, `#`, `GH`, `://`, and `www`, in everything a page, a file name, or the
+  AI says before it goes in the comment: GitHub links an issue reference
+  even after a backslash. A finding is already live only when every line of
+  the page that holds what it quotes is on the live page unchanged: the
+  live page's whole text would hold "Women" inside "Women and girls". The
+  AI's part ends `DEADLINE` (14 minutes) into the run, because a job that
+  reaches its `timeout-minutes` is cancelled before the status is set.
 - `flyer.md` makes the AI write down what the flyer, the facts, and the
   write-up each say about ten named facts before it judges them. Asking only
   for a list of differences found fewer of them from run to run. When

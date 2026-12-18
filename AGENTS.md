@@ -32,6 +32,7 @@ ask.
 npm ci            # install exact dependencies
 npm run dev       # live-reloading preview at http://localhost:4321
 npm run build     # type-check, validate all content, build to dist/
+npm test          # test the scripts in scripts/ (test/), in a second or two
 npm run preview   # serve the built dist/
 npm run --silent facts -- <folder>  # what a program's built page says
 npm run program-image -- <folder> <top> <bottom>  # image from its flyer
@@ -120,6 +121,7 @@ flowchart LR
 | `scripts/visual-diff/` | Screenshot comparison of each pull request with `main` (see docs/deployment.md) |
 | `scripts/program-image.mjs`, `scripts/program-facts.mjs` | `npm run program-image` and `npm run facts` (see Programs) |
 | `scripts/course-check/` | The course check: what it looks for, and what the AI is told (see After you open a pull request) |
+| `test/` | Tests of the scripts and the schedule code, run by `npm test` and by every build on GitHub |
 
 ## Programs
 
@@ -289,12 +291,15 @@ neither for a gathering that continues. A weekly rule names its days in
 of them. A rule uses only `FREQ` (`DAILY`, `WEEKLY`, `MONTHLY`), `INTERVAL`,
 `COUNT`, `UNTIL`, `BYDAY`, and `BYMONTHDAY`. The build stops on any other
 part, a weekly rule without `BYDAY`, a `start` the rule does not give, a
-`skip` that is not one of its dates, or a completed program whose rule has no
-end. To move one session, skip it and add a part for the new day.
+`skip` that is not one of its dates or that is `start`, a date that is not
+on the calendar, or a completed program whose rule has no end. To move one
+session, skip it and add a part for the new day; to move the first, start
+the rule at the second instead, with one less in `COUNT`.
 
 Sessions that follow a pattern are one part with `repeat`, never a part per
-date: the build stops on two or more one-session parts with the same time a
-day, a week, or two weeks apart, and names the part to write instead.
+date: the build stops on two or more one-session parts at the same time,
+each a day, a week, or two weeks after the one before, and names the part to
+write instead.
 
 Dates are in the year the flyer or the organisation gives. When they give
 none, a new program's dates are the next ones after today: run `date` for
@@ -332,9 +337,9 @@ each give theirs.
 `label` is the one text of your own in a schedule. People read it at the start
 of the part's line; the site does nothing with it. It has two uses: a name
 (“Book club”, “Girls 14+”, “First session”), and a time that has no clock
-time (“After Isha”, “Between Maghrib and Isha”). Parts with labels are taken
-as activities or groups people may not all attend, so the site gives no total
-of their sessions. The build stops on a label with a weekday, a date, a clock
+time (“After Isha”, “Between Maghrib and Isha”). Several parts with labels
+are taken as activities or groups people may not all attend, so the site
+gives no total of their sessions. The build stops on a label with a weekday, a date, a clock
 time, online or on-site, or a place in `venues.yaml`: each has its own field.
 
 ### Cards
@@ -664,7 +669,10 @@ still running, change only `status` to `closed`.
 in its rule.
 
 **Keep a program off the site.** Add `draft: true`; remove it to publish the
-program. Everything else about it stays as it is.
+program. Everything else about it stays as it is. If a redirect in
+`firebase.json` leads to its page, the build stops: while the program is
+off the site, that redirect leads to its area page instead (a structural
+change).
 
 **Recurring gathering.** A gathering on a fixed day, such as the last
 Wednesday of each month, has one repeating part in `schedule` and needs no
@@ -967,7 +975,8 @@ oursabeel.com served before this one to its match here: its courses
 pages, and its donation pages to Support. Firebase applies redirects before
 serving pages, so a redirect's `source` must never be the address of a page
 on this site, and a page that a redirect leads to keeps its address or gets
-a redirect of its own.
+a redirect of its own. The build stops on a redirect that breaks either
+rule.
 
 ### Staff guide
 
@@ -1028,7 +1037,9 @@ to it.
   a plain `<img>` for local images. Meaningful images have alt text;
   decorative ones use `alt=""`.
 - **Accessibility.** One `h1` per page; headings in order; icon-only controls
-  have a `label`; tap targets at least 44 px.
+  have a `label`. Buttons and other controls are at least 44 px tall, as
+  `btn` and the existing icon buttons are; text links (menus, the footer,
+  breadcrumbs, `link-arrow`, links in text) are the height of their text.
 - **Phone first.** Check every change at about 390 px wide as well as desktop.
 
 ## Writing conventions
@@ -1045,7 +1056,9 @@ to it.
 - Times with the zone: `10:00 AM–1:00 PM CT`. En dash for ranges: spaced
   between dates (`Sept 14 – Oct 26`), unspaced between times. Spaced em dash
   ( — ) inside sentences.
-- Curly apostrophes and quotes (’ “ ”) in visible text.
+- Curly apostrophes and quotes (’ “ ”) in visible text. Content files may
+  use straight ones, which the site makes curly; in pages and components,
+  type curly ones: the build stops on a straight one in a page's text.
 - Dates without a leading zero: `Nov 7`, `Dec 5`.
 - No emoji, even where a flyer or an announcement has them: they look
   different on every device, and Windows shows a flag as two letters. The
@@ -1136,7 +1149,8 @@ content, so the routine part can go live without waiting.
 
 ## Before you open a pull request
 
-1. `npm run build` ends with `0 errors`.
+1. `npm run build` ends with `0 errors`, and `npm test` passes if you
+   changed anything outside `src/content/`.
 2. Every changed page looks right in `npm run dev` at desktop and phone width,
    with no horizontal scrolling. If no browser will start on this computer,
    say so in the pull request's description; the person then checks the

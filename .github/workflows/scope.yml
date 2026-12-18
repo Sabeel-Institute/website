@@ -83,7 +83,7 @@ jobs:
             if (unlisted) list.push(`- more files than GitHub lists (${pr.changed_files} changed)`);
             const body = structural
               ? `${marker}\n**Structural change.** This pull request changes files outside routine content (courses, teachers, testimonials, places, the home page's photos, and page photos), so only the admin can merge it:\n\n${list.join('\n')}`
-              : `${marker}\n**Routine change.** Only routine content files changed, so it can be merged once the \`build\` check passes.`;
+              : `${marker}\n**Routine change.** Only routine content files changed, so any member of the organization can merge it once its checks pass.`;
             // A routine pull request gets a comment only to replace an earlier structural one.
             if (existing) {
               await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
