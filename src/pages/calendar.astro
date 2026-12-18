@@ -14,10 +14,6 @@ const { months, ends, runs } = await getCalendar();
   description="Every session of Sabeel Institute’s classes, gatherings, and programs, month by month."
 >
   <PageHero eyebrow="Calendar" title="What’s on at Sabeel.">
-    <p>
-      Every session of our classes, gatherings, and programs, from this month on. Choose one to open its program’s
-      page.
-    </p>
     <CalendarSubscribe slot="actions" />
   </PageHero>
 
@@ -28,7 +24,6 @@ const { months, ends, runs } = await getCalendar();
   </section>
 
   <CtaBand title="Not seeing the right program?">
-    <p>Browse every current program, or join the interest list to hear when new ones open.</p>
     <a slot="actions" href="/programs/" class="btn btn-primary px-7 text-base">View All Programs</a>
     <a slot="actions" href="/contact/?inquiry=interest-list" data-interest class="btn btn-outline px-7 text-base">
       Join the Interest List

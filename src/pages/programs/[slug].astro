@@ -77,10 +77,6 @@ const register =
       : { href: zeffy?.page ?? askHref, target: zeffy && '_blank', rel: zeffy && 'noopener', 'data-zeffy': 'register-dialog' };
 /** A current program without registration: asking a question is its main action. */
 const askOnly = registering && noRegistration;
-/** Closing text for pages that no longer take registrations. */
-const laterNote = completed
-  ? 'This page is kept as a record of the program. Join the interest list to hear when similar programs open.'
-  : 'Registration for this program has closed. Join the interest list to hear when it is offered again.';
 const { Content } = await render(program);
 const body = program.body?.trim();
 const instructors = await resolveInstructors(program);
@@ -295,7 +291,6 @@ const textLead = outcomes.length > 0 || Boolean(body);
       </CtaBand>
     ) : completed || closed ? (
       <CtaBand title="Interested in a future offering?" eyebrow={STATUS_LABEL[d.status]}>
-        <p>{laterNote}</p>
         <Fragment slot="actions">
           <a href="/contact/?inquiry=interest-list" data-interest class="btn btn-outline bg-surface/60 px-6 text-base">
             Join the Interest List

@@ -995,9 +995,9 @@ staff guide, `/course-guide-yild5ztlpf/` (see Staff guide).
 |---|---|
 | `BaseLayout` | Every page. Props: `title`, `description`, `shareImage` |
 | `Header`, `Footer` | The logo and menus on every page; the menus come from `mainNav` and `footerNav`. A header item with a `menu` opens a drop-down menu on wide screens, by hover or its arrow, and a list under it in the phone menu |
-| `PageHero` | Page opening: `eyebrow`, `title`, lead text (default slot), `actions` slot, and optionally a photo slot or `media` slot beside the text, or an `aside` slot of further text beside a larger lead |
+| `PageHero` | Page opening: `eyebrow`, `title`, optional lead text (default slot), `actions` slot, and optionally a photo slot or `media` slot beside the text, or an `aside` slot of further text beside a larger lead |
 | `SectionHeading` | Section opening: `eyebrow`, `title`, gold divider; the default slot is aside text on the right |
-| `CtaBand` | Closing band: `title`, optional `eyebrow`, text and an `actions` slot |
+| `CtaBand` | Closing band: `title`, optional `eyebrow` and text, and an `actions` slot |
 | `FactsBar` | A program's facts, three to a row (`facts=[{ label, value, places, note }]`): a value can be several lines, `places` are map links, `note` a line ending in a link |
 | `InfoCard` | A short card on a program page: its instructors, or formatted text (What to expect, Policies) |
 | `ProgramCard` | A program's card: the same lines for every current program (see Cards); completed ones show year and summary |
