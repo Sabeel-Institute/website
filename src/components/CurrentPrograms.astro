@@ -11,10 +11,10 @@ interface Props {
   level?: 'h3' | 'h4';
 }
 
-const GROUP: Record<Format, { icons: IconName[]; text: string }> = {
-  Online: { icons: ['laptop'], text: 'Join live from anywhere.' },
-  'On-site': { icons: ['map-pin'], text: 'In person in Houston.' },
-  'Online & on-site': { icons: ['map-pin', 'laptop'], text: 'Join in person in Houston or live online.' },
+const GROUP: Record<Format, { icons: IconName[] }> = {
+  Online: { icons: ['laptop'] },
+  'On-site': { icons: ['map-pin'] },
+  'Online & on-site': { icons: ['map-pin', 'laptop'] },
 };
 
 const { programs, level: Heading = 'h3' } = Astro.props;
@@ -39,7 +39,7 @@ const groups = FORMATS.map((format) => ({
           </span>
           <Heading class="font-display text-[1.75rem] leading-tight font-bold text-raspberry">{g.format}</Heading>
           <p class="text-[15px] text-ink">
-            {g.text} · {g.items.length} {g.items.length === 1 ? 'program' : 'programs'}
+            {g.items.length} {g.items.length === 1 ? 'program' : 'programs'}
           </p>
         </div>
         <ul class="card-grid mt-6">

@@ -43,10 +43,6 @@ const notJoinable = (
   description="Programs for women, teens, and children at Sabeel Institute: current programs, our three program areas, and past programs."
 >
   <PageHero eyebrow="Programs" title="Find your place to learn at Sabeel.">
-    <p>
-      Explore current programs, learn about our program areas, or browse previously offered
-      programs.
-    </p>
     <Collage
       slot="media"
       tiles={[
@@ -71,7 +67,6 @@ const notJoinable = (
   <section class="border-t border-border py-14 md:py-16" aria-labelledby="current-heading">
     <div class="container-page">
       <SectionHeading eyebrow="Join us" title="Current programs" id="current-heading">
-        <p>Grouped by where they meet: online, on site in Houston, or both. How to join, dates, and fees are on each program’s page.</p>
         <a href="/calendar/" class="link-arrow mt-3 font-semibold">
           <span class="inline-flex items-center gap-2"><Icon name="calendar" class="size-5" />See every session on the calendar</span>
           <Icon name="arrow-right" class="size-5" />
@@ -116,7 +111,6 @@ const notJoinable = (
     <div class="container-page grid items-center gap-6 md:grid-cols-[1.1fr_1fr] md:gap-12">
       <div>
         <h2 class="font-display text-[2rem] leading-tight font-bold text-raspberry">Not seeing the right program?</h2>
-        <p class="mt-2 text-ink-soft">Join the interest list to hear about upcoming programs for your learner group.</p>
       </div>
       <div class="flex flex-wrap gap-3 md:justify-end">
         <a href="/contact/?inquiry=interest-list" data-interest class="btn btn-primary px-6 text-base">Join the Interest List</a>
@@ -126,7 +120,6 @@ const notJoinable = (
   </section>
 
   <CtaBand title="Explore Sabeel’s past programs." eyebrow="Program archive">
-    <p>Browse previous programs by area and year to see what Sabeel has offered.</p>
     <a slot="actions" href="/past-programs/" class="btn btn-primary px-7 text-base">Browse the Program Archive</a>
   </CtaBand>
 </BaseLayout>
