@@ -212,13 +212,21 @@
   compares its occurrences with `meetings`. The sitemap lists pages only, so
   not the feed. `CalendarSubscribe` links Apple Calendar by `webcal://`,
   which without JavaScript is the button itself; Google Calendar by
-  `calendar.google.com/calendar/render?cid=<webcal address>`; and
-  Outlook.com by
-  `outlook.live.com/calendar/0/addfromweb?url=<address>&name=<name>`.
+  `calendar.google.com/calendar/render?cid=<calendar ID>`; and Outlook.com
+  by `outlook.live.com/calendar/0/addfromweb?url=<address>&name=<name>`.
   Neither company documents its link, which subscription buttons widely use.
-  Google's Android app cannot subscribe, so the dialog says to add it on a
-  computer. Where a browser refuses the clipboard, Copy link shows the link
-  in a field, selected, to copy by hand.
+  The Google link names `site.googleCalendar`, Google's copy of the feed
+  (`…@import.calendar.google.com`), made when a Sabeel account subscribed to
+  the feed's address on Google Calendar's website. Google's Android app adds
+  a calendar by its ID but not a feed by its address: given the address, it
+  asks for an account and adds nothing. The copy is public, so the same link
+  works on a phone and a computer, for any account (tested 2026-12-18), and
+  Google keeps it up to date from the feed. Keep that Sabeel subscription:
+  if the link ever stops adding the calendar, subscribe to the feed's
+  address again on a computer (Other calendars, +, From URL) and put the
+  calendar ID from its settings (Integrate calendar) in
+  `site.googleCalendar`. Where a browser refuses the clipboard, Copy link
+  shows the link in a field, selected, to copy by hand.
 - `src/assets/images/logo.png` is `sabeel-logo.png` from the brand
   repository (`skills/sabeel-brand/logo/`), scaled to 1600 px wide.
   `public/icon-*.png` are its `sabeel-icon.png` design: the calligraphy
