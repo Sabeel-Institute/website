@@ -78,40 +78,24 @@
   iterated, so `ruleProblem` checks whole numbers and `checkPart` catches
   iteration errors. Dates go through the schema's `day`, which takes only
   `YYYY-MM-DD` and holds UTC midnight; `z.coerce.date()` would read
-  `2026-9-14` as local midnight. YAML rolls an unquoted impossible date
-  such as `2027-02-29` into the next real day before the schema sees it, so
-  each program's `generateId` parses its front matter (`impossibleDate`:
-  Astro's own front-matter pattern, js-yaml with timestamps kept as text;
-  text fields are not scanned) and fails on a date field that is not on the
-  calendar. Before the loader runs, `checkProgramYaml` (`src/content.config.ts`,
-  through `frontmatterProblem` in `src/lib/content-checks.ts`) fails on
-  malformed YAML, naming the file and line (leading blank lines counted) with
-  the quoting and indentation rule, and on TOML front matter (`+++`), which
-  Astro would read but the date check does not. An endless rule is followed
-  `COMPARE_DAYS` (two years) past its start and skips when checked, so a
-  `start` off it is named as such; `ruleDays` follows endless rules to that
-  window, not just 500 occurrences. A time may end before it starts, or at the
-  minute it starts, only past midnight (PM to AM) or on a multi-day event.
-  The count (“7 sessions”) is given for one part, or for unlabelled parts:
-  labelled ones are tracks or activities, blocks of dates one after another
-  at different places may be one camp run twice, and a session that starts
-  before `NIGHT_ENDS` (6:00 AM) shares the night before with the evening's
-  parts. A multi-day event counts as days only beside other days, never as
-  sessions, and overlapping spans share days. A part's days are worded from
-  its rule, and skipped dates are never described: the dates and the count
-  show them, and the calendar lists each session. Finite rules name the
-  weekdays and monthly days their sessions actually fall on (so a rule cut
-  short by COUNT or UNTIL does not name a day it never reaches); monthly day
-  numbers above 28 are not called “of each month”, because the rule skips
-  months without that day. Open-ended rules use their rule parts. Weekly
-  parts that run side by side (`sideBySide`) are counted whatever their
-  places, and their lines leave out their dates, only when each part meets
-  on its weekdays through the program's range (skipped dates aside); parts
-  every other week that take turns or start in different weeks keep their
-  dates. Parts with the same start are ordered by a stable key so
-  equivalent schedules word alike. Up to `LIST_SESSIONS`
-  (4) sessions in one year, not all on consecutive days, are listed by date
-  (“Nov 1 & Nov 8”), without a count, whatever their labels or places,
+  `2026-9-14` as local midnight. YAML turns an unquoted impossible date such
+  as `2027-02-29` into the next real day before the schema sees it, so
+  `generateId` checks the file's text (`frontmatterProblem` in
+  `src/lib/content-checks.ts`); it also refuses TOML front matter (`+++`),
+  which Astro would read. A time may end before it starts only from PM to
+  AM, past midnight, or on a multi-day event. The count (“7 sessions”) is
+  given for one part, or for unlabelled parts: labelled ones are tracks or
+  activities, blocks of dates one after another at different places may be
+  one camp run twice, and parts after midnight share days with the
+  evening's. A part's days are worded from its rule, and skipped dates are
+  never described: the dates and the count show them. A finite rule names
+  only the days its sessions fall on, and a monthly day above 28 is not
+  called “of each month”, because the rule skips shorter months. Weekly parts
+  that run side by side through the program's dates (`sideBySide`) are
+  counted whatever their places, and their lines leave out their dates. Up
+  to `LIST_SESSIONS` (4) sessions in one year, not all on consecutive days,
+  are listed by date instead (“Nov 1 & Nov 8”), without the count, whatever
+  their labels or places,
   because “Nov 1–8 · 2 sessions” reads as every day between. `programLocation`
   words the program's format and venues, and gives map links for every
   building they are in: Google Maps search URLs built from its name and
@@ -124,11 +108,12 @@
   code reads `format` and `venue` from either without asking where they were
   written. A list in `venue` is only for a completed program whose record does
   not say which sessions met where. `overlappingParts` (`src/lib/schedule.ts`)
-  compares parts that have a clock time, sweeping their sessions in time
-  order: a finite part's every session, an endless one's up to
-  `COMPARE_DAYS` past the latest start, end, or skip any part names. Two
-  endless parts that first clash later than that are not found; the check
-  runs again whenever the schedule is edited. `NOT_A_LABEL` holds the patterns a label is refused
+  compares parts that have a clock time, session by session: every session
+  of a finite part, and an endless one's for `COMPARE_DAYS` (two years) past
+  the latest date any part names, the window `checkPart` also follows to
+  check a skip. A clash later than that is not found; the build checks the
+  schedule again whenever it is edited. `NOT_A_LABEL` holds the patterns a
+  label is refused
   for; places are checked in `assertProgramPlaces` (`src/lib/content.ts`),
   because the schema cannot read `venues.yaml`.
 - `expect` and `policies` are Markdown, rendered by `renderCardText`
@@ -239,67 +224,35 @@
   Hikam Foundations or the program they name, and WordPress's own archive
   pages to the home page, and a course whose program is a draft to its area
   page. Specific sources come before the catch-alls, because Firebase uses
-  the first match. Firebase's local emulator (superstatic) reads
-  `/my-courses/:rest*` as literal text when the destination does not use
-  `:rest`; Firebase Hosting itself matches it (checked 2026-12-17).
-- `scripts/site-checks.mjs` runs when the build ends (`astro:build:done`,
-  in `astro.config.mjs`) and fails it on a redirect whose destination the
-  site does not serve, a redirect whose source matches a built page's
-  address (literal or wildcard: brace alternatives are expanded and Firebase
-  globs are matched against the page routes, so `/testimonials{,/**}` hiding
-  a `/testimonials/` page is caught; a source like `/index.html` names a
-  file and may redirect), and a straight quote in a page's visible text,
-  visible/accessible attributes (`alt`, `title`, `aria-label`,
-  `placeholder`, input `value`), inline SVG text, or SVG accessible
-  attributes outside `<code>`, `<pre>`, scripts, and templates. Text across
-  inline tags is joined before checking; `option` and `button` values are
-  not visible text. Redirect source globs follow Firebase/minimatch: a lone
-  `*` path segment needs a non-slash character (`/dir/*` does not hide
-  `/dir/`, `/dir/**` does). Content text is made curly by `curlQuotes` and
-  Markdown by smartypants, so a straight quote there comes from a page or
-  component. Drafts and unlisted people lose their pages, which is how a
-  redirect breaks: the check makes that a build failure, not a 404.
-- `assertUniqueIds`, `assertProgramInstructors`, and `assertProgramPlaces`
-  (`src/lib/content.ts`, called from the program page's `getStaticPaths`)
-  fail the build when `venues.yaml` or `testimonials.yaml` is malformed,
-  has an entry without an id, or repeats an id (`duplicateId` in
-  `src/lib/content-checks.ts`; Astro's file loader only logs and keeps the
-  last), when an `instructors` reference names no team file, or when a venue
-  is missing; `getGalleryPhotos` names a missing gallery program instead of
-  dereferencing nothing. The Hikam page finds its intake by
-  `page: /hikam-foundations/` among published `upcoming` programs, so a
-  draft, open, completed, or renamed intake has no Coming soon section
-  instead of crashing or showing stale copy; the Teachers & Team founder
-  sections come from listed founders (with per-founder anchors for bio back
-  links), the bio paragraph is Sameera Shah's only, and hidden/absent
-  founders and lead names are omitted.
-- `BaseLayout` asks `getImage` for the link-preview image at most 1200 px
-  wide and never wider than the image, so `og:image:width` and `height`
-  match the file served: `getImage` does not enlarge. The 404 page has no
-  canonical address or `og:url` (`canonical={false}`): it is served at
-  every missing address.
+  the first match. Firebase's local emulator reads `/my-courses/:rest*` as
+  literal text when the destination does not use `:rest`; Firebase Hosting
+  matches it (checked 2026-12-17).
+- `scripts/site-checks.mjs` runs when the build ends (`astro.config.mjs`)
+  and fails it on a redirect whose destination the site does not serve, or
+  whose source, without wildcards, is a page's address. Hiding a person or
+  making a program a draft removes its page, which is how a redirect breaks.
+- `assertUniqueIds` and `assertProgramInstructors` (`src/lib/content.ts`)
+  fail the build, with a message, on a repeated or missing id in
+  `venues.yaml` or `testimonials.yaml` (Astro's file loader only logs it and
+  keeps the last entry) and on an instructor with no team file (Astro
+  crashes on it). The Hikam page shows Coming soon only while a published
+  `upcoming` program has `page: /hikam-foundations/`.
 - Deploys, the Google identity pool, and every setting to change when the
   project, account, repository, branch, or domain moves are documented in
   `docs/deployment.md`. `preview.yml` runs from `main` via `workflow_run` and
   must never execute pull-request code.
 - The visual comparison (`scripts/visual-diff/`, described in
-  `docs/deployment.md`) skips pages whose HTML is identical in both builds
-  and whose rendered resources did not change (`classifyPages` in
-  `pages.mjs`). It maps each changed file to the pages whose rendered
-  elements load it (relative URLs resolved from the HTML file's own
-  directory, inline styles and `data-src`/srcset included, comments
-  ignored), and changed styles/scripts to the pages that load those (CSS
-  URLs resolved from the CSS file, not bare basename substrings); only the
-  metadata files such as the favicon or link preview do not count. That
-  relies on Astro naming what it generates under `_astro/` after a hash, so
-  a changed asset changes the HTML that loads it; if `build.assets` or the
-  asset naming changes, update `classifyPages`. Its
-  `main` is the `site` artifact of the push that built it, which can be
-  days older than the pull request's build: the job reuses the push run's
-  build even while `deploy-live` is running or after it fails, and rebuilds
-  `main` when that run was created in another year (the footer prints the
-  build year). Anything else that makes the build depend on the date must
-  also rebuild `main` in the job. Tailwind reads class names only from `src/`
+  `docs/deployment.md`) screenshots only pages whose HTML differs between
+  the builds (`classifyPages` in `run.mjs`). That relies on Astro naming what
+  it generates under `_astro/` after a hash, so a changed asset changes the
+  HTML that loads it; files outside `_astro/` (icons, sitemap) are not drawn
+  on any page. If `build.assets` or the asset naming changes, or `public/`
+  gains a file a page shows, update `classifyPages`. Its `main` is the
+  `site` artifact of the push that built it, reused even while
+  `deploy-live` runs or after it fails, and rebuilt when that push was in an
+  earlier year, because the footer prints the build year; anything else
+  that makes the build depend on the date must also rebuild `main` there.
+  Tailwind reads class names only from `src/`
   outside `src/content/` (top of `global.css`), so content, docs, and tooling
   edits leave the stylesheet, and with it every other page's HTML, unchanged.
 - BackstopJS only takes the screenshots (its `reference` command, both
@@ -313,26 +266,22 @@
   itself whose HTML files each have a comment appended: every page must come
   out the same.
 - `engine/before.cjs` sets reduced motion, a fixed clock, and a seeded
-  `Math.random` before each page loads. `run.mjs`'s local server rewrites
-  lazy `<img loading="lazy">` tags to eager before the browser parses the
-  HTML, and gives sticky elements `will-change: transform`, so Chromium does
-  not draw a sticky flyer figure one pixel differently between identical
-  captures; the live pages are unchanged. `engine/ready.cjs` waits for the
-  page's load event, for every visible image to be `complete` (`img.decode()`
-  alone can reject before an image has loaded, for example when its request
-  is replaced), and for fonts, each for at most 10 seconds; its budget uses
-  `performance.now()` because `before.cjs` freezes `Date.now()`. Images in
-  hidden tab panels are not loaded or decoded, and visible images are
-  decoded one at a time: decoding every flyer on Past Programs at once with
-  several captures in parallel can crash Chromium. If anything is still
+  `Math.random` before each page loads. `run.mjs`'s local server makes lazy
+  images eager and gives sticky elements their own layer (`will-change`), so
+  identical builds give identical screenshots; the live pages are unchanged.
+  `engine/ready.cjs` waits for the page's load event, for every visible
+  image to be `complete` (`img.decode()` alone can reject before an image
+  has loaded, for example when its request is replaced), and for fonts, each
+  for at most 10 seconds, timed with `performance.now()` because
+  `before.cjs` freezes `Date.now()`. It decodes images one at a time:
+  decoding every flyer on Past Programs at once, in several captures in
+  parallel, can crash Chromium. If anything is still
   loading it logs the files and calls `window.stop()` (Playwright's
   screenshot otherwise waits for a font that never loads). It then finishes
-  or cancels every Web Animation. A screenshot that still fails is replaced by BackstopJS with a
-  small placeholder, which `run.mjs` detects by its width and reports as
-  "could not capture"; a screenshot file a browser crash never wrote is
-  reported the same way for that page, so the rest of the report is still
-  written. `run.mjs` compares and publishes images a few at a time in
-  parallel. Each step of the `visual-diff` job has its own time limit
+  or cancels every Web Animation. A screenshot that still fails is replaced
+  by BackstopJS with a small placeholder, which `run.mjs` detects by its
+  width and reports as "could not capture", as it does a screenshot a
+  browser crash never wrote. Each step of the `visual-diff` job has its own time limit
   because a step that times out fails (covered by `continue-on-error`), while
   a job that times out is cancelled, which would stop the preview.
 - Pages that differ or fail are captured a second time and the second
@@ -364,24 +313,16 @@
   (ZXing compiled to WebAssembly, loaded from `node_modules`, not its CDN);
   `gather.mjs` keeps only short strings from that file, as it comes from
   pull-request code, and reads a file the pull request deletes or renames
-  away (even to a path outside the program folder) as missing, not as
-  `main`'s copy; a `copied` file leaves the original in place. Every
-  registration QR code on a flyer must agree with Register, not just one of
-  them. Zeffy links are never fetched (Zeffy refuses scripts). Google Forms
-  are compared only by the `/forms/d/e/` id: the editor's `/forms/d/` id is
-  a different one for the same form. `typedDates` does not read bare
-  chapter-and-verse numbers as times, and a slash date is flagged only
-  outside grade/fraction/measurement context. `readProgramPage` keeps inline
-  links within a prose line for already-live quotes, but puts adjacent
-  `<a>` controls on separate lines.
+  away as missing. Every registration QR code on a flyer must agree with
+  Register. Zeffy links are never fetched (Zeffy refuses scripts). Google
+  Forms are compared only by the `/forms/d/e/` id: the editor's `/forms/d/`
+  id is a different one for the same form. `typedDates` reads a time only
+  with AM or PM, so verse numbers (“2:255”) are not times.
   The key goes to one step through `env`, `ai.mjs` never puts DeepSeek's own
-  error text in its messages, and `plain` in `check.mjs` escapes Markdown,
-  HTML, and `&` (so no entity is read), and puts a word joiner (U+2060) after
-  `@`, `#`, `GH`, `://`, and `www`, in everything a page, a file name, or the
-  AI says before it goes in the comment: GitHub links an issue reference
-  even after a backslash. A finding is already live only when every line of
-  the page that holds what it quotes is on the live page unchanged: the
-  live page's whole text would hold "Women" inside "Women and girls". The
+  error text in its messages, and `plain` in `check.mjs` escapes Markdown
+  and HTML, and puts a word joiner after `@`, `#`, `GH`, `://`, and `www`,
+  in everything a page, a file name, or the AI says before it goes in the
+  comment: GitHub links an issue reference even after a backslash. The
   AI's part ends `DEADLINE` (14 minutes) into the run, because a job that
   reaches its `timeout-minutes` is cancelled before the status is set.
 - `flyer.md` makes the AI write down what the flyer, the facts, and the
@@ -437,20 +378,15 @@
   closing and reopening the pull request starts new runs. Because an
   applicable policy exists, GitHub's default block no longer covers other
   workflow files, so a new `pull_request_target` workflow needs the same
-  review as these two. `find-pr` fails visibly when GitHub's pull request
-  lookup errors instead of treating the empty answer as a closed pull
-  request. The Playwright browser cache is keyed by the visual-diff lockfile but is scoped
-  to each pull request's merge ref, so it helps repeated runs of a pull
-  request, not a new pull request. Every visual-diff step has a time limit
-  and their sum fits inside the job's limit.
+  review as these two. The Playwright browser cache is scoped to each pull
+  request's merge ref, so it speeds up a pull request's later runs, not a
+  new pull request.
 - `preview.yml`'s `delete-preview` job runs on `pull_request_target`, which
   GitHub runs from `main` with `ref` set to `refs/heads/main`, so the identity
   pool's condition accepts it. It checks out only `main`'s Firebase settings
   and must never check out or run pull-request code. `deploy-preview` sets its
   channel's `retainedReleaseCount` to 1 through the Hosting API, with the
-  access token the auth step mints. `delete-preview` fails if Firebase cannot
-  list channels or returns malformed JSON; only a clean list with no matching
-  channel reports “No preview channel”.
+  access token the auth step mints.
 - `preview.yml` treats the `visual-diff` artifact as untrusted: it publishes
   only static files, drops the report if it is over 50 MB, and reads nothing
   from it except the five whole-number counts in `summary.json`, which must

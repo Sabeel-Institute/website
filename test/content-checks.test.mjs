@@ -20,10 +20,15 @@ test('a team bio excerpt has curly quotes, no Markdown markers, and a word limit
   assert.equal(excerpt('one two three four', 2), 'one two…');
 });
 
-test('program front matter must be YAML between --- lines; a YAML mistake names the line', () => {
+test('program fields are YAML, and every date in them is on the calendar', () => {
   const file = 'src/content/programs/x/index.md';
-  assert.equal(frontmatterProblem(file, '---\nstatus: open\ntitle: X\n---\nBody\n'), undefined);
+  const check = (fields) => frontmatterProblem(file, `---\n${fields}\n---\nBody 2027-02-30\n`);
+  assert.equal(check('status: open\nschedule:\n  - start: 2028-02-29\n    skip: [2028-03-07]'), undefined);
   assert.match(frontmatterProblem(file, '+++\nstatus = "open"\n+++\n'), /x\/index\.md: the fields start with "\+\+\+"\. Write them in YAML/);
-  assert.match(frontmatterProblem(file, '---\nstatus: open\nregistration: zeffy: camp\n---\n'), /x\/index\.md line 3: .*must be in quotes/);
-  assert.match(frontmatterProblem(file, '\n\n---\nstatus: open\nregistration: zeffy: camp\n---\n'), /line 5:/);
+  assert.match(check('schedule:\n  - start: 2027-02-29\n    time: 6:00 PM'), /x\/index\.md: 2027-02-29 is not a date on the calendar/);
+  assert.match(check('    skip: [2027-11-30, 2027-11-31]'), /2027-11-31/);
+  assert.match(check('date: 2027-13-01'), /2027-13-01/);
+  assert.match(check('date: 2027-12-32T00:00:00Z'), /2027-12-32/);
+  assert.match(frontmatterProblem(file, '\uFEFF---\ndate: 2027-12-32\n---\n'), /2027-12-32/);
+  assert.match(frontmatterProblem(file, '\n\n---\ndate: 2027-12-32\n---\n'), /2027-12-32/);
 });

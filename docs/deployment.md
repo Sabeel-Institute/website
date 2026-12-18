@@ -248,13 +248,10 @@ flowchart LR
   the pull request's `site` artifact too, so it compares exactly the files
   the preview serves.
 - `scripts/visual-diff/run.mjs` serves both builds on local ports and skips
-  every page that cannot look different (`pages.mjs`). Astro names the
-  files it generates under `_astro/` after a hash, so a page that loads a
-  changed stylesheet, script, font, or image has changed HTML. Any other
-  file that differs (a file from `public/`, or a generated file that kept
-  its name) is looked for by name: the pages whose HTML names it are
-  compared, and every page is when a stylesheet or script names it. A file
-  nothing names, such as the sitemap, changes no page.
+  every page whose HTML is identical in both. Astro names the files it
+  generates under `_astro/` after a hash, so a page that loads a changed
+  stylesheet, script, font, or image has changed HTML. The files outside
+  `_astro/` (icons, the sitemap, robots.txt) are not drawn on any page.
 - [BackstopJS](https://github.com/garris/BackstopJS) screenshots the
   remaining pages in both builds with Playwright's Chromium (the version
   pinned in `scripts/visual-diff/package-lock.json`): whole pages, after the

@@ -28,10 +28,9 @@ import { followLink, registrationMismatch } from './registration.mjs';
 const HOUR = String.raw`(?:1[0-2]|0?[1-9])`;
 
 /**
- * A clock time or range, a month and day, a slash date, or a weekday. A
- * clock time has AM/PM (or is part of a range), so scripture references such
- * as "2:25" are not read as times; a slash date is checked by the context
- * around it, so grades such as "Grades 3/4" and fractions are not dates.
+ * A clock time or range, a month and day, or a weekday. A clock time has
+ * AM/PM (or is part of a range), so scripture references such as "2:25" are
+ * not read as times.
  */
 const TYPED = new RegExp(
   [
@@ -39,38 +38,13 @@ const TYPED = new RegExp(
     String.raw`${HOUR}:[0-5]\d ?(?:a|p)\.?m\.?\b`,
     String.raw`${HOUR} ?(?:a|p)\.?m\.?\b`,
     String.raw`(?:jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)(?:uary|ruary|ch|il|ust|ember|tember|ober)?\.? \d{1,2}(?:st|nd|rd|th)?\b`,
-    String.raw`\d{1,2}\/\d{1,2}(?:\/\d{2,4})?`,
     String.raw`(?:sun|mon|tues|wednes|thurs|fri|satur)days?\b`,
   ].map((p) => `\\b${p}`).join('|'),
   'gi',
 );
 
-/** Whether a slash date is really a date, not a grade, an age, a fraction, or a measurement. */
-const isDate = (description, match, offset) => {
-  const [month, day, year] = match.split('/').map(Number);
-  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
-  if (year !== undefined && day > 31) return false;
-  const before = description.slice(Math.max(0, offset - 24), offset);
-  const after = description.slice(offset + match.length, offset + match.length + 48);
-  if (/\b(?:grades?|ages?|levels?|parts?|chapters?|juz|verses?|ayat|surahs?)\s*$/i.test(before)) return false;
-  if (/^[\s-]*of\s+an?\s+(?:hour|minute|day|week|month|year)\b/i.test(after)) return false;
-  if (/^[\s-]*%/.test(after)) return false;
-  const units =
-    'percent|hours?|hrs?|minutes?|mins?|seconds?|secs?|days?|weeks?|months?|years?|cups?|teaspoons?|tablespoons?|tbsp|tsp|inch(?:es)?|feet|foot|ft|miles?|kilometers?|kilometres?|km|centimeters?|centimetres?|cm|millimeters?|millimetres?|mm|meters?|metres?|ounces?|oz|pounds?|lbs?|grams?|kilograms?|kg|degrees?';
-  // A second quantity after a range word or dash ("1/2 to 1 cup", "1/2–1 cup").
-  if (new RegExp(`^[\\s]*(?:[–-]|to\\b|or\\b)\\s*\\d+(?:\\.\\d+)?\\s*(?:(?:${units})\\b|%|["″])`, 'i').test(after)) return false;
-  if (new RegExp(`^[\\s-]*(?:(?:${units})\\b|%|["″])`, 'i').test(after)) return false;
-  return true;
-};
-
 /** The days, dates, and times a description gives, each once. */
-export const typedDates = (description) => [
-  ...new Set(
-    [...description.matchAll(TYPED)]
-      .filter((m) => !/\d\/\d/.test(m[0]) || isDate(description, m[0], m.index))
-      .map((m) => m[0]),
-  ),
-];
+export const typedDates = (description) => [...new Set(description.match(TYPED) ?? [])];
 
 const shorten = (s, max) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
 

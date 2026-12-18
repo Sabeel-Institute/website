@@ -1,5 +1,4 @@
 import yaml from 'js-yaml';
-import { frontmatterOf } from './schedule.ts';
 
 /**
  * The error for a YAML list whose ids repeat, or undefined. Astro's file
@@ -32,29 +31,26 @@ export function duplicateId(file: string, source: string, what: string, see: str
   return undefined;
 }
 
+/** Front matter as Astro finds it: after an optional BOM or blank lines, between `---` (YAML) or `+++` (TOML) lines. */
+const FRONTMATTER = /(?:^\uFEFF?|^\s*\n)(---|\+\+\+)([\s\S]*?\n)(?:---|\+\+\+)/;
+
 /**
- * The error for a program file whose front matter is not YAML between `---`
- * lines, or is malformed YAML, naming the file and line; undefined when it
- * reads. Astro would also read TOML between `+++` lines, which the date check
- * does not read, so it is refused. A one-line `registration: zeffy: name` is
- * the usual YAML mistake.
+ * The error for a program file whose fields are TOML (Astro would read them,
+ * but programs are YAML), or that has a date not on the calendar, or
+ * undefined. YAML turns an unquoted `2027-02-29` into March 1 before the
+ * schema sees it, so dates are checked in the text.
  */
 export function frontmatterProblem(file: string, source: string): string | undefined {
-  const frontmatter = frontmatterOf(source);
-  if (!frontmatter) return undefined;
-  if (frontmatter.kind === 'toml') {
+  const match = FRONTMATTER.exec(source);
+  if (!match) return undefined;
+  if (match[1] === '+++') {
     return `${file}: the fields start with "+++". Write them in YAML between "---" lines, as every other program does (see Fields in AGENTS.md).`;
   }
-  try {
-    yaml.load(frontmatter.raw);
-    return undefined;
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    const mark = (error as { mark?: { line?: number } }).mark;
-    const line = typeof mark?.line === 'number' ? frontmatter.line + mark.line : undefined;
-    return (
-      `${file}${line ? ` line ${line}` : ''}: ${reason.split('\n')[0]}. In YAML, a line whose value contains ": " must be in quotes, ` +
-      'and a field with lines under it puts them on the next line, indented (see Fields in AGENTS.md).'
-    );
+  for (const [date, y, m, d] of match[2]!.matchAll(/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/g)) {
+    const day = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+    if (day.getUTCMonth() !== Number(m) - 1 || day.getUTCDate() !== Number(d)) {
+      return `${file}: ${date} is not a date on the calendar (see Schedule in AGENTS.md).`;
+    }
   }
+  return undefined;
 }

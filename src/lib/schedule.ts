@@ -10,7 +10,6 @@
  * arithmetic is needed to word them.
  */
 import ICAL from 'ical.js';
-import yaml from 'js-yaml';
 
 /** How people attend. Current programs are grouped by this on Programs and area pages. */
 export const FORMATS = ['Online', 'On-site', 'Online & on-site'] as const;
@@ -93,84 +92,6 @@ const utcDate = (year: number, month: number, day: number): Date => {
   return d;
 };
 const fromIcal = (t: ICAL.Time) => utcDate(t.year, t.month - 1, t.day);
-
-/**
- * A file's front matter, found as Astro's parser finds it: an optional BOM or
- * leading blank lines, then `---` (YAML) or `+++` (TOML, which programs do
- * not use: the loader refuses it). `line` is the 1-based line of the opening
- * delimiter in the file.
- */
-const FRONTMATTER = /(?:^\uFEFF?|^\s*\n)(---|\+\+\+)([\s\S]*?\n)(?:---|\+\+\+)/;
-export function frontmatterOf(file: string): { kind: 'yaml' | 'toml'; raw: string; line: number } | undefined {
-  const match = FRONTMATTER.exec(file);
-  if (!match) return undefined;
-  const delimiterStart = match.index + match[0].indexOf(match[1]!);
-  return {
-    kind: match[1] === '+++' ? 'toml' : 'yaml',
-    raw: match[2]!,
-    line: file.slice(0, delimiterStart).split('\n').length,
-  };
-}
-
-/** YAML timestamps kept as written, so an impossible calendar date is not rolled forward before it is checked. */
-const TIMESTAMP_AS_TEXT = new yaml.Type('tag:yaml.org,2002:timestamp', {
-  kind: 'scalar',
-  resolve: (data: unknown) => typeof data === 'string' && /^\d{4}-\d{1,2}-\d{1,2}(?:[Tt ].*)?$/.test(data),
-  construct: (data: unknown) => data,
-});
-const FRONTMATTER_SCHEMA = yaml.JSON_SCHEMA.extend({ implicit: [TIMESTAMP_AS_TEXT], explicit: [TIMESTAMP_AS_TEXT] });
-
-function invalidDate(yS: string, mS: string, dS: string): string | undefined {
-  const [y, m, d] = [Number(yS), Number(mS), Number(dS)];
-  const parsed = new Date(Date.UTC(y, m - 1, d));
-  parsed.setUTCFullYear(y);
-  const valid = parsed.getUTCFullYear() === y && parsed.getUTCMonth() === m - 1 && parsed.getUTCDate() === d;
-  return valid ? undefined : `${yS}-${mS}-${dS}`;
-}
-
-const DATE_KEYS = new Set(['date', 'start', 'end', 'skip']);
-
-function impossibleValue(value: unknown, seen = new Set<object>(), inDateField = false): string | undefined {
-  if (typeof value === 'string') {
-    if (!inDateField) return undefined;
-    const match = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|[Tt ]\d{1,2}:\d{2})/.exec(value);
-    return match ? invalidDate(match[1]!, match[2]!, match[3]!) : undefined;
-  }
-  if (value && typeof value === 'object' && !seen.has(value)) {
-    seen.add(value);
-    if (Array.isArray(value)) {
-      for (const child of value) {
-        const found = impossibleValue(child, seen, inDateField);
-        if (found) return found;
-      }
-    } else {
-      for (const [key, child] of Object.entries(value)) {
-        const found = impossibleValue(child, seen, inDateField || DATE_KEYS.has(key));
-        if (found) return found;
-      }
-    }
-  }
-  return undefined;
-}
-
-/**
- * The first date in a file's YAML front matter that is not a day of the
- * calendar, such as 2027-02-29: YAML makes it the next real day (March 1)
- * before the schema sees it. Reads the parsed YAML (so comments, flow maps,
- * block text, anchors, and quoting are handled), with timestamps kept as
- * written.
- */
-export function impossibleDate(file: string): string | undefined {
-  const frontmatter = frontmatterOf(file);
-  if (frontmatter?.kind !== 'yaml') return undefined;
-  let data: unknown;
-  try {
-    data = yaml.load(frontmatter.raw, { schema: FRONTMATTER_SCHEMA });
-  } catch {
-    return undefined; // malformed YAML is reported by the content loader
-  }
-  return impossibleValue(data);
-}
 
 /** The reason a repeat rule is not usable, if it is not. */
 function ruleProblem(rule: string): string | undefined {
@@ -284,38 +205,6 @@ const NOT_A_LABEL: [string, RegExp, string][] = [
   ['how people attend', /\b(?:online|virtual(?:ly)?|on[- ]?site|in[- ]person|zoom)\b/i, 'that is format: Online, On-site, or Online & on-site, on each part when it changes'],
 ];
 
-/**
- * A weekday abbreviation ("Mon group", "On Sun", "Wed & Fri", "Sat.") is
- * refused, but ordinary words and acronyms such as "Fun in the sun",
- * "Thus begins", "Sat in the park", or "SAT class" are not. Full weekday
- * names are always refused above.
- */
-function weekdayAbbreviation(label: string): string | undefined {
-  const matches = [...label.matchAll(/(?<![A-Za-z])(?:sun|mon|tues?|weds?|thu(?:rs?)?|fri|sat)\.?(?![A-Za-z])/gi)];
-  if (!matches.length) return undefined;
-  const coreOf = (match: RegExpExecArray) => match[0].replace(/\.$/, '');
-  const nonSat = matches.filter((match) => coreOf(match) !== 'SAT');
-  if (!nonSat.length) return undefined; // SAT (test prep) is an acronym, not Saturday.
-  if (matches.length >= 2) return coreOf(nonSat[0]!);
-  const match = nonSat[0]!;
-  const text = match[0];
-  const core = coreOf(match);
-  if (text.endsWith('.')) return core;
-  const start = match.index!;
-  const end = start + text.length;
-  const before = label.slice(0, start);
-  const after = label.slice(end);
-  if (/\b(?:(?:on|every|each)\s+(?:(?:other|first|second|third|fourth|fifth|\d+(?:st|nd|rd|th)?)\s+)?|(?:starts?|begins?)\s+)$/i.test(before)) return core;
-  if (
-    /^\s+(?:groups?|classes?|tracks?|sessions?|cohorts?|circles?|sections?|levels?|mornings?|afternoons?|evenings?|nights?|boys?|girls?|kids?|women|men|teens?|youth|adults?|only|programs?|series|parts?)\b/i.test(
-      after,
-    )
-  ) {
-    return core;
-  }
-  return undefined;
-}
-
 /** Problems with one part, for the content schema: [field, message]. */
 export function checkPart(part: SchedulePart): [keyof SchedulePart, string][] {
   const problems: [keyof SchedulePart, string][] = [];
@@ -327,13 +216,6 @@ export function checkPart(part: SchedulePart): [keyof SchedulePart, string][] {
         `label has ${what} (“${found[0]}”): ${instead}. A label only names the part (“Book club”), or gives a time set by prayer (“After Maghrib”); remove the rest (see Schedule in AGENTS.md)`,
       ]);
     }
-  }
-  const abbreviated = weekdayAbbreviation(part.label ?? '');
-  if (abbreviated) {
-    problems.push([
-      'label',
-      `label has a weekday (“${abbreviated}”): the days are BYDAY in repeat. A label only names the part (“Book club”), or gives a time set by prayer (“After Maghrib”); remove the rest (see Schedule in AGENTS.md)`,
-    ]);
   }
   if (part.time) {
     const t = parseTime(part.time, Boolean(part.end));

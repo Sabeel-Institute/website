@@ -984,8 +984,8 @@ oursabeel.com served before this one to its match here: its courses
 pages, and its donation pages to Support. Firebase applies redirects before
 serving pages, so a redirect's `source` must never be the address of a page
 on this site, and a page that a redirect leads to keeps its address or gets
-a redirect of its own. The build stops on a redirect that breaks either
-rule.
+a redirect of its own. The build stops on a redirect that leads to no page,
+or whose source is a page's address.
 
 ### Staff guide
 
@@ -1067,7 +1067,7 @@ to it.
   ( — ) inside sentences.
 - Curly apostrophes and quotes (’ “ ”) in visible text. Content files may
   use straight ones, which the site makes curly; in pages and components,
-  type curly ones: the build stops on a straight one in a page's text.
+  type curly ones.
 - Dates without a leading zero: `Nov 7`, `Dec 5`.
 - No emoji, even where a flyer or an announcement has them: they look
   different on every device, and Windows shows a flag as two letters. The

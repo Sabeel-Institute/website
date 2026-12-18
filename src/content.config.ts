@@ -8,10 +8,10 @@
 import { defineCollection, reference } from 'astro:content';
 import { glob, file } from 'astro/loaders';
 import { z } from 'astro/zod';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { attendanceProblems, withAttendance } from './lib/attendance';
 import { frontmatterProblem } from './lib/content-checks';
-import { FORMATS, checkPart, impossibleDate, overlappingParts, regularSessions, repeatsForever } from './lib/schedule';
+import { FORMATS, checkPart, overlappingParts, regularSessions, repeatsForever } from './lib/schedule';
 import { curlQuotes } from './lib/text';
 
 /** The three program areas that organise Programs and the archive. */
@@ -61,43 +61,24 @@ const day = z
   .transform((v) => (typeof v === 'string' ? new Date(`${v}T00:00:00Z`) : v))
   .refine((d) => d.toISOString().endsWith('T00:00:00.000Z'), DAY_FORM);
 
-/** Every program's front matter reads as YAML, or the build stops naming the file and line. */
-const PROGRAM_DIR = 'src/content/programs';
-function checkProgramYaml(): void {
-  for (const entry of readdirSync(PROGRAM_DIR, { withFileTypes: true })) {
-    const file = `${PROGRAM_DIR}/${entry.name}/index.md`;
-    if (!entry.isDirectory() || !existsSync(file)) continue;
-    const problem = frontmatterProblem(file, readFileSync(file, 'utf8'));
-    if (problem) throw new Error(problem);
-  }
-}
-
-const programFiles = glob({
-  pattern: '*/index.md',
-  base: './src/content/programs',
-  generateId: ({ entry, base }) => {
-    const id = entry.split('/')[0]!;
-    if (!slugPattern.test(id)) {
-      throw new Error(`Program folder "${id}" must be lowercase words joined by hyphens, e.g. "mommy-burnout-2026".`);
-    }
-    if (RESERVED_SLUGS.has(id)) {
-      throw new Error(`Program folder "${id}" is reserved for a program-area page; choose another name.`);
-    }
-    // Here, because the schema only sees the date YAML made of it.
-    const date = impossibleDate(readFileSync(new URL(`./${entry}`, base), 'utf8'));
-    if (date) throw new Error(`src/content/programs/${entry}: ${date} is not a date on the calendar (see Schedule in AGENTS.md).`);
-    return id;
-  },
-});
-
 const programs = defineCollection({
-  loader: {
-    name: programFiles.name,
-    load: async (context) => {
-      checkProgramYaml();
-      return programFiles.load(context);
+  loader: glob({
+    pattern: '*/index.md',
+    base: './src/content/programs',
+    generateId: ({ entry, base }) => {
+      const id = entry.split('/')[0]!;
+      if (!slugPattern.test(id)) {
+        throw new Error(`Program folder "${id}" must be lowercase words joined by hyphens, e.g. "mommy-burnout-2026".`);
+      }
+      if (RESERVED_SLUGS.has(id)) {
+        throw new Error(`Program folder "${id}" is reserved for a program-area page; choose another name.`);
+      }
+      // On the file's text, because the schema sees only the date YAML made of it.
+      const problem = frontmatterProblem(`src/content/programs/${entry}`, readFileSync(new URL(`./${entry}`, base), 'utf8'));
+      if (problem) throw new Error(problem);
+      return id;
     },
-  },
+  }),
   schema: ({ image }) => {
     /** A team member id (file name in src/content/team) or a guest written inline. */
     const instructor = z.union([
