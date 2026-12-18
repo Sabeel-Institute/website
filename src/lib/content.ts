@@ -3,7 +3,7 @@ import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
 import { satteri } from '@astrojs/markdown-satteri';
 import { readFileSync } from 'node:fs';
 import { site, type AreaId } from '../site.config';
-import { attendance, describeSchedule, lastDay, type ScheduleText } from './schedule';
+import { attendance, calendarMonths, describeSchedule, lastDay, meetings, type Meeting, type ScheduleText } from './schedule';
 import { duplicateId } from './content-checks';
 import { EMOJI } from './text';
 
@@ -344,29 +344,108 @@ export function assertProgramText(programs: Program[]): void {
 const ENDED_DAYS = 30;
 
 /**
- * A program that is not completed has sessions within the last
- * `ENDED_DAYS` days or later: one that ended earlier has dates in the wrong
- * year, or needs `status: completed`. Pull request and local builds check
- * it; the live site's build sets CHECK_PROGRAM_DATES=false, so a merged
- * change deploys whatever the date (see `.github/workflows/site.yml`).
+ * A program's status fits its dates. One that is not completed has sessions
+ * within the last `ENDED_DAYS` days or later: one that ended earlier has
+ * dates in the wrong year, or needs `status: completed`. A completed one has
+ * none after today, so its schedule is the record of the sessions held (the
+ * calendar shows them all). Pull request and local builds check it; the
+ * live site's build sets CHECK_PROGRAM_DATES=false, so a merged change
+ * deploys whatever the date (see `.github/workflows/site.yml`).
  */
 export function assertProgramDates(programs: Program[], now = new Date()): void {
   if (process.env.CHECK_PROGRAM_DATES === 'false') return;
   // Today in Houston, held as UTC midnight like the schedule's days.
   const today = new Date(`${now.toLocaleDateString('en-CA', { timeZone: 'America/Chicago' })}T00:00:00Z`);
-  const ended = programs.flatMap((p) => {
-    const last = p.data.status !== 'completed' && p.data.schedule ? lastDay(p.data.schedule) : undefined;
-    return last && (+today - +last) / 86_400_000 > ENDED_DAYS ? [{ p, last }] : [];
+  const when = new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeZone: 'UTC' });
+  const problems = programs.flatMap((p) => {
+    const last = p.data.schedule && lastDay(p.data.schedule);
+    if (!last) return [];
+    if (p.data.status === 'completed') {
+      return last > today
+        ? [
+            `Program "${p.id}" is completed, but its schedule has sessions until ${when.format(last)}, after today. ` +
+              'If it ended early, end its rule at its last session (UNTIL, or a smaller COUNT); if not, it is not completed yet (see Status in AGENTS.md).',
+          ]
+        : [];
+    }
+    return (+today - +last) / 86_400_000 > ENDED_DAYS
+      ? [
+          `Program "${p.id}" is ${p.data.status}, but its last session was ${when.format(last)}, more than ${ENDED_DAYS} days ago. ` +
+            'If it has ended, set its status to completed; if not, check the year of its dates (see Status in AGENTS.md).',
+        ]
+      : [];
   });
-  if (ended.length) {
-    const when = new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeZone: 'UTC' });
-    throw new Error(
-      ended
-        .map(({ p, last }) => `Program "${p.id}" is ${p.data.status}, but its last session was ${when.format(last)}, more than ${ENDED_DAYS} days ago.`)
-        .join('\n') +
-        '\nIf a program has ended, set its status to completed; if not, check the year of its dates (see Status in AGENTS.md).',
-    );
+  if (problems.length) throw new Error(problems.join('\n'));
+}
+
+/* ---------- Calendar ---------- */
+
+/** A day a program meets, as the calendar shows it. */
+export type Session = Meeting & {
+  program: Program;
+  /** Which part of the program's schedule it comes from. */
+  part: number;
+  /** Its schedule part's own words ("Book club", "Monthly"). */
+  label?: string;
+  /** How and where it meets: “Online”, its venue, or “<venue> or online”. */
+  place?: string;
+};
+
+/** A part's sessions on days in a row, in order: one bar or list entry on the calendar. */
+export type Run = Session[];
+
+/** Months the calendar shows at least after the visitor's own (see Calendar in AGENTS.md). */
+export const CALENDAR_AHEAD = 3;
+/** Months built beyond those, so a build stays right for that many months after it is made. */
+const CALENDAR_SPARE = 2;
+
+/**
+ * The calendar, from this month in Houston: its months, each as its first
+ * day, through the last day a schedule with an end meets, and at least
+ * `CALENDAR_AHEAD + CALENDAR_SPARE` months after this one; that last day
+ * (`ends`), from which visitors' browsers pick how far to show; and the runs
+ * of sessions in those months, in order of first day and time. A completed
+ * program's are the sessions it held (`assertProgramDates`). Programs with
+ * only `date` have none.
+ */
+export async function getCalendar(): Promise<{ months: Date[]; ends?: Date; runs: Run[] }> {
+  const [year, month] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' })
+    .format(new Date())
+    .split('-')
+    .map(Number);
+  const programs = await withStatus(['open', 'ongoing', 'closed', 'upcoming', 'completed']);
+  const parts = programs.flatMap((program) => program.data.schedule ?? []);
+  const ends = parts.reduce<Date | undefined>((last, part) => {
+    const end = lastDay([part]);
+    return end && (!last || end > last) ? end : last;
+  }, undefined);
+  const months = calendarMonths(new Date(Date.UTC(year!, month! - 1, 1)), CALENDAR_AHEAD + CALENDAR_SPARE, ends);
+  const from = months[0]!;
+  const last = months.at(-1)!;
+  const to = new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth() + 1, 0));
+  const venues = await venueIndex();
+  // Every part has its own format and venue (withAttendance in the schema).
+  const sessions: Session[] = programs.flatMap((program) =>
+    (program.data.schedule ?? []).flatMap((part, index) => {
+      const place = attendance(part.format, part.venue && venues.get(part.venue.id)!.name);
+      return meetings(part, from, to).map((m) => ({ ...m, program, part: index, label: part.label, place }));
+    }),
+  );
+  sessions.sort(
+    (a, b) => +a.day - +b.day || (a.starts ?? -1) - (b.starts ?? -1) || a.program.data.title.localeCompare(b.program.data.title),
+  );
+  const runs: Run[] = [];
+  const latest = new Map<string, Run>();
+  for (const s of sessions) {
+    const key = `${s.program.id}/${s.part}`;
+    const run = latest.get(key);
+    if (run && +s.day - +run.at(-1)!.day === 86_400_000) run.push(s);
+    else {
+      runs.push([s]);
+      latest.set(key, runs.at(-1)!);
+    }
   }
+  return { months, ends, runs };
 }
 
 /* ---------- Gallery ---------- */

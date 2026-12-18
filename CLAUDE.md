@@ -43,8 +43,8 @@
   `assertProgramText` (`src/lib/content.ts`) refuses emoji (`EMOJI`: flags,
   emoji-presentation characters, and symbols with U+FE0F) in a program's data
   and body. `assertProgramDates` refuses a program that is not completed and
-  whose `lastDay` is more than `ENDED_DAYS` (30) days before today in Houston;
-  it runs unless `CHECK_PROGRAM_DATES` is `false`, which `site.yml` sets for
+  whose `lastDay` is more than `ENDED_DAYS` (30) days before today in Houston,
+  and a completed one whose `lastDay` is after today; it runs unless `CHECK_PROGRAM_DATES` is `false`, which `site.yml` sets for
   the build that deploys `main` and for the visual comparison's build of
   `main`, so the date never stops a deploy. Flyers have no orientation check:
   the archive has square and landscape ones.
@@ -153,6 +153,40 @@
   can stay on a program that has ended. It orders programs with `byStatus`,
   the order of current programs, which places closed and coming-soon ones
   after them, and pinned programs by `homePriority` before that.
+- `getCalendar` (`src/lib/content.ts`) builds months from the build's month
+  in America/Chicago (`calendarMonths` in `src/lib/schedule.ts`): at least
+  `CALENDAR_AHEAD` (3) plus `CALENDAR_SPARE` (2) after it, or through the
+  month of `ends`, the last day of any part that has one (`lastDay` of the
+  part alone). So the build itself depends on the date. `EventCalendar`'s
+  script shows the visitor's month through `CALENDAR_AHEAD` months later or
+  `ends`' month, whichever is later, and marks today, earlier days, and
+  ended runs (`data-until`). `CALENDAR_SPARE` is how many months a build
+  stays right. A completed program's sessions are all shown:
+  `assertProgramDates` refuses one whose schedule has a session after
+  today, so its schedule is the record of what was held. `meetings` follows
+  an endless rule only up to the last day built. The calendar is only on
+  its own page: the home page and Programs link to it, and render none of
+  it. The home page's See the Calendar button shows today's day in Houston
+  on its small calendar page, set by an `is:inline` script right after it,
+  which runs as the page is read, so the button never shows another day
+  first (a module script runs after the first paint). The visual
+  comparison's fixed clock (2026-01-01, in `engine/before.cjs`) is before
+  every month built, so its screenshots show the build's month with no day
+  marked.
+- The large calendar is a grid per week. Day numbers fill its first row;
+  each run (a part's sessions on days in a row, matched by program and part
+  index) is a bar placed by `col-start` and `col-span`, and
+  `grid-flow-row-dense` puts each in the first row where its days are free.
+  The cells behind are a separate `aria-hidden` grid, so a bar's link says
+  its days in hidden text. A run's details are a `role="tooltip"` the link
+  names with `aria-describedby`, shown on hover or focus by CSS; Escape hides
+  it until the pointer or focus leaves (WCAG 1.4.13). Which side it opens on
+  comes from the bar's columns and the week's row. Nothing around it may set
+  `opacity`, `transform`, or `z-index`, which would make a stacking context
+  and put it under the next week's bars, so an ended run dims its link, not
+  the list item.
+  The small month on smaller screens is `aria-hidden`, its links out of the
+  tab order: the list under it holds the same sessions.
 - `src/assets/images/logo.png` is `sabeel-logo.png` from the brand
   repository (`skills/sabeel-brand/logo/`), scaled to 1600 px wide.
   `public/icon-*.png` are its `sabeel-icon.png` design: the calligraphy

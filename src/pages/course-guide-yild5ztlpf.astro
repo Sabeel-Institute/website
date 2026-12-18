@@ -65,6 +65,7 @@ function shot(name: string) {
         <li><a href="#stages">Stages</a></li>
         <li><a href="#card">The course card</a></li>
         <li><a href="#home">The home page</a></li>
+        <li><a href="#calendar">The calendar</a></li>
         <li><a href="#page">The course page</a></li>
         <li><a href="#dates">Dates and times</a></li>
         <li><a href="#fees">Prices</a></li>
@@ -95,7 +96,7 @@ function shot(name: string) {
         <div class="divider"><span></span></div>
         <p>Every course on the website comes from one place: the course’s own information, kept in its folder with its flyer and picture. Nobody edits the pages themselves. When the information changes, every place the course appears changes with it.</p>
         <p>You don’t edit the information yourself either. You tell your agent what you want, in plain words. The agent knows the website’s rules, makes the change, and sends it for review with a preview you can click through.</p>
-        <div class="flow" role="img" aria-label="You tell your agent; the agent updates the course information; the website builds the course page, its card, its place in lists, the archive, and link previews from it.">
+        <div class="flow" role="img" aria-label="You tell your agent; the agent updates the course information; the website builds the course page, its card, its place in lists, the archive, link previews, and the calendar from it.">
           <div class="flow-steps">
             <div class="node you">You<small>say what you want</small></div>
             <div class="node">Your agent<small>updates the course information</small></div>
@@ -107,7 +108,7 @@ function shot(name: string) {
             <div class="node">Lists on Programs<small>Coming soon, Registration closed</small></div>
             <div class="node">Past Programs<small>the flyer archive, by year</small></div>
             <div class="node">Link previews<small>when shared on WhatsApp or by email</small></div>
-            <div class="node">A future calendar<small>the dates are stored ready for one</small></div>
+            <div class="node">The calendar<small>each session, month by month</small></div>
           </div>
         </div>
         <div class="rule">
@@ -122,13 +123,14 @@ function shot(name: string) {
         <h2>A course’s stage decides where it appears</h2>
         <div class="divider"><span></span></div>
         <p>Each course is at one stage. The stage puts the course in the right lists and chooses its buttons. It never changes by itself on a date: when registration closes or the course ends, ask your agent to change it.</p>
+        <p>At every stage, the course’s sessions are also on the calendar; once it is completed, only the ones already held, paler (see <a href="#calendar">The calendar</a>).</p>
         <div class="stages">
           <div class="stage"><p class="eyebrow">Coming soon</p><p><b>Shows in</b> the Coming soon list on Programs and on its area page, and on the home page only if you ask (see <a href="#home">The home page</a>).</p><p><b>Main button:</b> Join the Interest List.</p></div>
           <div class="stage"><p class="eyebrow">Registration open</p><p><b>Shows on</b> the home page (see <a href="#home">The home page</a>), Programs, and its area page.</p><p><b>Buttons:</b> Register and Ask a Question.</p></div>
           <div class="stage"><p class="eyebrow">No registration needed</p><p>An open course anyone can just come to. <b>Shows in</b> the same places.</p><p><b>Main button:</b> Ask a Question.</p></div>
           <div class="stage"><p class="eyebrow">Ongoing series</p><p>Already started, still taking people. <b>Shows</b> after the open courses.</p><p><b>Buttons:</b> Register and Ask a Question.</p></div>
           <div class="stage"><p class="eyebrow">Registration closed</p><p>Still running, no longer taking people. <b>Shows in</b> the Registration closed list, and on the home page when there is room.</p><p><b>Main button:</b> Join the Interest List.</p></div>
-          <div class="stage"><p class="eyebrow">Program completed</p><p>Finished. <b>Moves to</b> Past Programs. The page stays as a record, and shared links keep working. Its record leaves out the Fee, and a longer write-up with no points is headed “About the program”.</p><p><b>Main button:</b> Join the Interest List.</p></div>
+          <div class="stage"><p class="eyebrow">Program completed</p><p>Finished. If it ended before its last planned session, ask for its dates to end at the last one held. <b>Moves to</b> Past Programs. The page stays as a record, and shared links keep working. Its record leaves out the Fee, and a longer write-up with no points is headed “About the program”.</p><p><b>Main button:</b> Join the Interest List.</p></div>
         </div>
         <div class="say">
           <div class="tag"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg> Tell your agent</div>
@@ -227,6 +229,34 @@ function shot(name: string) {
         <div class="word-line">Your agent’s words: <span class="word">home</span>, and <span class="word">homePriority</span> for the order.</div>
       </section>
   
+      <!-- Calendar -->
+      <section class="part" id="calendar">
+        <p class="eyebrow">Every session, by day</p>
+        <h2>The calendar</h2>
+        <div class="divider"><span></span></div>
+        <p>The Calendar page (See the Calendar at the top of the home page, the last link in the Programs menu, and a link beside Current programs on Programs) shows every session of every course that has dates, from this month to at least three months ahead, and further when a course’s dates run later: through its last session. A completed course shows the sessions it held this month, paler. Each session sits on its day and opens the course page when chosen; days in a row, such as a camp or a weekend trip, are one bar across them. On a computer, pointing at a session shows its details; on a phone, a small month sits above a list of the month’s sessions, and tapping a day goes to its sessions.</p>
+        <figure class="shot">
+          <div class="frame"><Image {...shot('calendar')} alt="The calendar for a month with numbered markers: the month and its arrows, the area buttons, today’s date, a session, and the details of a session pointed at." sizes="(min-width: 1000px) 912px, calc(100vw - 32px)" /></div>
+          <figcaption>
+            <ol class="legend">
+              <li><span class="num">1</span><div><b>The month.</b> The arrows go to next month and back. <span class="auto">Automatic</span></div></li>
+              <li><span class="num">2</span><div><b>Areas</b> (Women’s Learning, Youth &amp; Children, Hikam Foundations). Each has its own colour: raspberry, sage, and gold. Choose one to hide or show its sessions. <span class="auto">Automatic</span></div></li>
+              <li><span class="num">3</span><div><b>Today.</b> Earlier days and sessions that have ended are paler. <span class="auto">Automatic</span></div></li>
+              <li><span class="num">4</span><div><b>A session:</b> its start time and the course title, from the course’s dates. Days in a row are one bar. <span class="auto">Automatic</span></div></li>
+              <li><span class="num">5</span><div><b>Its details:</b> area and stage, days, time, place, and who it’s for. <span class="auto">Automatic</span></div></li>
+            </ol>
+          </figcaption>
+        </figure>
+        <p>There is nothing to ask for: a course appears on the calendar as soon as it has dates, and moves when its dates change. A course whose dates are not decided yet (only a year) is not on it. Your own wording for a part of the schedule, such as “Monthly” or “Book club”, shows with its time.</p>
+        <div class="say">
+          <div class="tag"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg> Tell your agent, to change a session there</div>
+          <ul>
+            <li>There is no [course name] class on [date].</li>
+            <li>The [date] session of [course name] moves to [new date], same time.</li>
+          </ul>
+        </div>
+      </section>
+
       <!-- Page -->
       <section class="part" id="page">
         <p class="eyebrow">Every course’s own page</p>
@@ -382,7 +412,7 @@ function shot(name: string) {
         <p class="eyebrow">The schedule</p>
         <h2>Dates and times</h2>
         <div class="divider"><span></span></div>
-        <p>Tell your agent the dates the way you would tell a person. The site then writes them the same way on the card, the page, and the lists, works out how many sessions there are, and keeps them ready for a calendar later. Times are always Central time; the site adds “CT”.</p>
+        <p>Tell your agent the dates the way you would tell a person. The site then writes them the same way on the card, the page, and the lists, works out how many sessions there are, and puts each session on the calendar. Times are always Central time; the site adds “CT”.</p>
         <p class="muted">Each example shows what you might say and what the card then shows. Examples marked “Example” are made up; the others are real courses.</p>
         <div class="examples">
           <div class="ex"><span class="who">Investing workshop · one session</span><blockquote>Saturday, October 24, 3 to 5 pm.</blockquote><div class="lines"><span><svg class="ic" aria-hidden="true"><use href="#i-cal"/></svg>Saturday, Oct 24</span><span><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>3:00–5:00 PM CT</span></div></div>
@@ -709,7 +739,7 @@ function shot(name: string) {
         <div class="divider"><span></span></div>
         <p>Your agent works under your own GitHub account, and checks with you that it is signed in as you before it sends anything. It sends each change for review (on GitHub this is a “pull request”). A few minutes later a comment appears on it with two links:</p>
         <div class="split">
-          <div class="panel"><h3>Preview</h3><ul><li>The whole website with your change in it.</li><li>Open the course page, its card on Programs, and the home page.</li><li>Look at it on your phone too.</li></ul></div>
+          <div class="panel"><h3>Preview</h3><ul><li>The whole website with your change in it.</li><li>Open the course page, its card on Programs, the home page, and the calendar.</li><li>Look at it on your phone too.</li></ul></div>
           <div class="panel"><h3>Visual changes</h3><ul><li>Before-and-after pictures of every page that looks different.</li><li>Check that only the pages you expected changed.</li></ul></div>
         </div>
         <div class="rule">

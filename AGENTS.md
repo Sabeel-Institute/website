@@ -69,10 +69,11 @@ change; change that, never the check.
 | Rename or move a page | Pages and components → Moving or removing a page |
 | The staff guide to what a program can show | Pages and components → Staff guide |
 
-The home page, Programs, the area pages, and Past Programs list programs from
-each program's `status`, and the home page also from its `home` (see Home
-page). Never edit those pages to add, move, or remove a program; the one
-exception is the series of past programs on Youth & Children (see Areas).
+The home page, Programs, the area pages, the calendar, and Past Programs list
+programs from each program's `status`, the home page also from its `home`
+(see Home page), and the calendar from its `schedule` (see Calendar). Never
+edit those pages to add, move, or remove a program; the one exception is the
+series of past programs on Youth & Children (see Areas).
 
 ## How the site is put together
 
@@ -177,11 +178,11 @@ stateDiagram-v2
 
 | `status` | Use when | Shown as | Listed on | Its page offers |
 |---|---|---|---|---|
-| `open` | People can join: registration is open, or none is needed | Registration open, or No registration needed | Home (see Home page), Programs, its area page | Register buttons, unless no registration is needed (see Registration) |
+| `open` | People can join: registration is open, or none is needed | Registration open, or No registration needed | Home (see Home page), Programs, its area page, the calendar | Register buttons, unless no registration is needed (see Registration) |
 | `ongoing` | A series has begun and people can still join | Ongoing series | Same places, after open programs | The same as `open` |
-| `closed` | Registration has closed; the program is still running | Registration closed | “Registration closed” on Programs and its area page; Home when there is room (see Home page) | Join the Interest List |
-| `upcoming` | Announced; registration is not open yet | Coming soon | “Coming soon” on Programs and its area page; Home only with `home: always` | Join the Interest List |
-| `completed` | The program has ended | Program completed | Past Programs | Join the Interest List; kept as a record |
+| `closed` | Registration has closed; the program is still running | Registration closed | “Registration closed” on Programs and its area page; Home when there is room (see Home page); the calendar | Join the Interest List |
+| `upcoming` | Announced; registration is not open yet | Coming soon | “Coming soon” on Programs and its area page; Home only with `home: always`; the calendar | Join the Interest List |
+| `completed` | The program has ended | Program completed | Past Programs; the calendar, dimmed, for its sessions this month (see Calendar) | Join the Interest List; kept as a record |
 
 Current programs (open and ongoing) are listed open before ongoing, latest
 start date first. When registration closes before a program ends, change only
@@ -192,7 +193,10 @@ links keep working.
 
 The build of a pull request stops on a program that is not `completed` and
 whose last session was more than 30 days ago, naming it: if it has ended, set
-it to `completed`; if not, its dates are in the wrong year.
+it to `completed`; if not, its dates are in the wrong year. It also stops on a
+`completed` program whose schedule has a session after today: a program that
+ended early has its rule end at its last session (`UNTIL`, or a smaller
+`COUNT`), so its schedule says which sessions were held.
 
 ### Format and place
 
@@ -341,6 +345,7 @@ time (“After Isha”, “Between Maghrib and Isha”). Several parts with labe
 are taken as activities or groups people may not all attend, so the site
 gives no total of their sessions. The build stops on a label with a weekday, a date, a clock
 time, online or on-site, or a place in `venues.yaml`: each has its own field.
+The calendar shows each session on its day (see Calendar).
 
 ### Cards
 
@@ -390,6 +395,41 @@ there only with `home: always`; either way it stays on Programs and its area
 page. A program leaves the home page when it is completed, so `home` can stay
 on it. The build stops, naming them, if more programs have `home: always` than
 the home page shows.
+
+### Calendar
+
+The calendar, `/calendar/`, shows every session of each program that has a
+`schedule`: open, ongoing, closed, and coming-soon programs alike, and a
+completed program's sessions, dimmed. It shows the visitor's month and at
+least the next three (`CALENDAR_AHEAD` in `src/lib/content.ts`), and further
+when a schedule with an end meets later: through the month of its last
+session. A repeat with no end does not make it longer. Each session sits on
+its day with its start time, coloured by area, and links to its program's
+page. The areas' colours are raspberry for Women's Learning, sage for Youth &
+Children, and gold for Hikam Foundations. A part that meets on days in a row,
+such as a four-day camp or a weekend trip (`end`), is one bar across those
+days. On a large screen, pointing at a session or focusing it shows its area,
+status, days, time, place, and audience. On smaller screens, a small month,
+with a dot for each area that meets on a day, leads to a list of the month's
+sessions, where days in a row are one entry that says when they end. Visitors
+can hide an area's sessions.
+
+Three links lead to it: See the Calendar beside Explore Programs at the top
+of the home page, a button whose small calendar page shows today's date; the
+last item in the Programs menu; and the link beside Current programs on
+Programs. The last two have a calendar icon.
+
+It needs no edit of its own: a program appears, moves, or leaves as its
+`schedule` and `status` change, and a skipped date (`skip`) is not shown. A
+program with only `date` has no sessions to show. A part's `label` appears
+with its time, and its place is how and where it meets, as its format and
+venue say (see Format and place).
+
+The site is built with at least six months, from the month it is built in
+(Houston time), and each visitor's browser picks their own month and those
+after it, and marks today. A build therefore stays right for two months;
+after that, until the site is next built, visitors see fewer months ahead,
+and once every month built has passed, the last of them, its days all past.
 
 ### Standard and bespoke pages
 
@@ -655,8 +695,9 @@ and its error says what to change.
    pull request. Text follows the Writing conventions: curly quotes and
    apostrophes, no emoji (build), dates without a leading zero (`Nov 7`).
 7. `image.webp` has nothing touching its edges (see Program images).
-8. `status` fits today: `completed` only after the last session; a program
-   that ended more than 30 days ago is `completed` (build).
+8. `status` fits today: `completed` only after the last session, and a
+   program that ended early has its rule end there; a program that ended
+   more than 30 days ago is `completed` (build).
 9. `npm run build` ends with `0 errors`. Then
    `npm run --silent facts -- <folder>` prints what the program's page
    says: compare it with the flyer line by line, and paste its output,
@@ -670,8 +711,9 @@ and its error says what to change.
 still running, change only `status` to `closed`.
 
 **Retire a program.** After its last session, change `status` to
-`completed` and keep every other field. A gathering that repeats with no end also gets `UNTIL`, its last day,
-in its rule.
+`completed` and keep every other field. A gathering that repeats with no end
+also gets `UNTIL`, its last day, in its rule, and so does one that ended
+before its schedule did.
 
 **Keep a program off the site.** Add `draft: true`; remove it to publish the
 program. Everything else about it stays as it is. If a redirect in
@@ -892,9 +934,10 @@ Contact and finance emails (`email`, and `financeEmail` for financial aid
 questions and larger gifts), location, social links, financial-aid form, the
 Zeffy donation campaign, tax ID, `mailingListAction`, how many programs the
 home page shows (`homeProgramCount`), program areas, and the header
-(`mainNav`) and footer (`footerNav`) menus. A header item's `menu`
-lists the links in its drop-down menu; Programs lists the program areas that
-have a page. Change a value here, never by typing it into a page.
+(`mainNav`) and footer (`footerNav`) menus. A header item's `menu` lists the
+links in its drop-down menu (a link with `icon` comes after a rule, with that
+icon); Programs lists the program areas that have a page, then the calendar.
+Change a value here, never by typing it into a page.
 
 #### Newsletter
 
@@ -926,7 +969,7 @@ asks only for the amount and how often to give.
 
 Routes: `/`, `/about/`, `/programs/`, `/programs/<slug>/`,
 `/programs/womens-learning/`, `/programs/youth-children/`,
-`/hikam-foundations/`, `/past-programs/`, `/teachers-and-team/`,
+`/hikam-foundations/`, `/calendar/`, `/past-programs/`, `/teachers-and-team/`,
 `/teachers-and-team/<slug>/`, `/support/`, `/contact/`, `/financial-aid/`, the
 404 page, and the unlisted staff guide, `/course-guide-yild5ztlpf/` (see Staff
 guide).
@@ -946,6 +989,7 @@ guide).
 | `FlyerArchive` | Completed programs' flyers, one tab per year; the page also includes `Lightbox` |
 | `AreaPage` | A whole program-area page: Women’s Learning |
 | `AreaPrograms` | An area's programs that are not over: open and ongoing ones by format, then Coming soon and Registration closed |
+| `EventCalendar` | The calendar of sessions, a month at a time (see Calendar) |
 | `TeamCard` | A person |
 | `Photo` | A photo slot (`slot=`) or a specific image (`image=`), with the pattern fallback (never for people; see Photos) |
 | `Collage` | Three photo slots side by side, the same size, with captions |
@@ -960,11 +1004,13 @@ guide).
 Queries and helpers in `src/lib/content.ts`: `getCurrentPrograms(area?)`,
 `getUpcomingPrograms(area?)`, `getClosedPrograms(area?)`,
 `getCompletedPrograms(area?)`, `getHomePrograms()` (see Home page),
-`programHref`, `statusLabel` (a program's status as cards and pages show it),
-`STATUS_LABEL`, `programSchedule` (the schedule as cards and pages word it),
-`programLocation`, `firstDay`, `programYear`, `asLines`, `resolveInstructors`,
-`getGalleryPhotos`, `getTeamGroup`, `displayName`, `teamHasPage`, `excerpt`.
-`src/lib/schedule.ts` reads and words schedules.
+`getCalendar()` (see Calendar), `programHref`, `statusLabel` (a program's
+status as cards and pages show it), `STATUS_LABEL`, `programSchedule` (the
+schedule as cards and pages word it), `programLocation`, `firstDay`,
+`programYear`, `asLines`, `resolveInstructors`, `getGalleryPhotos`,
+`getTeamGroup`, `displayName`, `teamHasPage`, `excerpt`.
+`src/lib/schedule.ts` reads and words schedules, and lists the days a part
+meets for the calendar.
 
 **A new page** is a file in `src/pages/` wrapped in `BaseLayout`, opening with
 `PageHero`, with sections that open with `SectionHeading`, and ending with a

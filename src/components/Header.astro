@@ -55,12 +55,13 @@ const isActive = (item: (typeof nav)[number]) =>
                   <div id={`nav-menu-${i}`} class="absolute top-full -left-2 hidden pt-1 peer-aria-expanded:block">
                     <ul class="min-w-60 rounded-card border border-gold/60 bg-surface p-2 shadow-card">
                       {item.menu.map((link) => (
-                        <li>
+                        <li class:list={[link.icon && 'mt-1 border-t border-border pt-1']}>
                           <a
                             href={link.href}
                             aria-current={path === link.href ? 'page' : undefined}
-                            class="flex min-h-11 items-center rounded-lg px-3 text-base text-ink transition-colors hover:bg-canvas hover:text-raspberry aria-[current=page]:font-semibold aria-[current=page]:text-raspberry"
+                            class="flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-base text-ink transition-colors hover:bg-canvas hover:text-raspberry aria-[current=page]:font-semibold aria-[current=page]:text-raspberry"
                           >
+                            {link.icon && <Icon name={link.icon} class="size-5 text-raspberry" />}
                             {link.label}
                           </a>
                         </li>
@@ -129,8 +130,9 @@ const isActive = (item: (typeof nav)[number]) =>
                     <a
                       href={link.href}
                       aria-current={path === link.href ? 'page' : undefined}
-                      class="flex min-h-11 items-center text-base text-ink aria-[current=page]:font-semibold aria-[current=page]:text-raspberry"
+                      class="flex min-h-11 items-center gap-2.5 text-base text-ink aria-[current=page]:font-semibold aria-[current=page]:text-raspberry"
                     >
+                      {link.icon && <Icon name={link.icon} class="size-5 text-raspberry" />}
                       {link.label}
                     </a>
                   </li>

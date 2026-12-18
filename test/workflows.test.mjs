@@ -50,7 +50,7 @@ test('every visual-diff job step has a time limit, and they fit inside the job l
   assert.ok(total <= job['timeout-minutes'], `step limits sum to ${total}, over the job's ${job['timeout-minutes']}`);
 });
 
-test("Find main's build falls back to rebuilding main when gh fails", () => {
+test("Find main's build rebuilds main when gh fails or main's build is from another month", () => {
   const step = site.jobs['visual-diff'].steps.find((s) => s.name === "Find main's build");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'find-main-'));
   const bin = path.join(dir, 'bin');
@@ -75,7 +75,9 @@ test("Find main's build falls back to rebuilding main when gh fails", () => {
   assert.equal(run(), 'run=');
   gh('echo "123 2020-01-01T00:00:00Z"');
   assert.equal(run(), 'run=');
-  const year = new Date().getUTCFullYear();
-  gh(`echo "123 ${year}-06-01T00:00:00Z"`);
+  gh(`echo "123 ${new Date().toISOString()}"`);
   assert.equal(run(), 'run=123');
+  // The calendar starts at the build's month, so a build from another month is not reused.
+  gh(`echo "123 ${new Date(Date.now() - 40 * 86_400_000).toISOString()}"`);
+  assert.equal(run(), 'run=');
 });
