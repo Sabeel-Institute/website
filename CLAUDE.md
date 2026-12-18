@@ -156,22 +156,22 @@
 - `getCalendar` (`src/lib/content.ts`) builds months from the build's month
   in America/Chicago (`calendarMonths` in `src/lib/schedule.ts`): at least
   `CALENDAR_AHEAD` (3) plus `CALENDAR_SPARE` (2) after it, or through the
-  month of `ends`, the last day of any part that has one (`lastDay` of the
-  part alone). So the build itself depends on the date. `EventCalendar`'s
-  script shows the visitor's month through `CALENDAR_AHEAD` months later or
-  `ends`' month, whichever is later, and marks today, earlier days, and
-  ended runs (`data-until`). `CALENDAR_SPARE` is how many months a build
-  stays right. Completed programs give only sessions before the build's
-  day, so a cancelled program's remaining dates never show. `meetings`
-  follows an endless rule only up to the last day built. The calendar is
-  only on its own page: the home page and Programs link to it, and render
-  none of it. The home page's See the Calendar button shows today's day in
-  Houston on its small calendar page, set by an `is:inline` script right
-  after it, which runs as the page is read, so the button never shows
-  another day first (a module script runs after the first paint). The
-  visual comparison's fixed clock (2026-01-01, in `engine/before.cjs`) is
-  before every month built, so its screenshots show the build's month with
-  no day marked.
+  month of `ends`, the last day of any part that has one in a program that
+  is not completed (`lastDay` of the part alone). So the build itself
+  depends on the date. `EventCalendar`'s script shows the visitor's month
+  through `CALENDAR_AHEAD` months later or `ends`' month, whichever is
+  later, and marks today, earlier days, and ended runs (`data-until`).
+  `CALENDAR_SPARE` is how many months a build stays right. Completed
+  programs give only sessions before the build's day, so a cancelled
+  program's remaining dates never show. `meetings` follows an endless rule
+  only up to the last day built. The calendar is only on its own page: the
+  home page and Programs link to it, and render none of it. The home page's
+  See the Calendar button shows today's day in Houston on its small
+  calendar page, set by an `is:inline` script right after it, which runs as
+  the page is read, so the button never shows another day first (a module
+  script runs after the first paint). The visual comparison's fixed clock
+  (2026-01-01, in `engine/before.cjs`) is before every month built, so its
+  screenshots show the build's month with no day marked.
 - The large calendar is a grid per week. Day numbers fill its first row;
   each run (a part's sessions on days in a row, matched by program and part
   index) is a bar placed by `col-start` and `col-span`, and

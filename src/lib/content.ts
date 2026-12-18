@@ -392,7 +392,8 @@ const CALENDAR_SPARE = 2;
 
 /**
  * The calendar, from this month in Houston: its months, each as its first
- * day, through the last day a schedule with an end meets, and at least
+ * day, through the last day a schedule with an end meets (in a program that
+ * is not completed), and at least
  * `CALENDAR_AHEAD + CALENDAR_SPARE` months after this one; that last day
  * (`ends`), from which visitors' browsers pick how far to show; and the runs
  * of sessions in those months, in order of first day and time. Completed
@@ -406,7 +407,8 @@ export async function getCalendar(): Promise<{ months: Date[]; ends?: Date; runs
     .map(Number);
   const built = new Date(Date.UTC(year!, month! - 1, day!));
   const programs = await withStatus(['open', 'ongoing', 'closed', 'upcoming', 'completed']);
-  const parts = programs.flatMap((program) => program.data.schedule ?? []);
+  // A completed program's later dates are not shown, so they do not lengthen the calendar.
+  const parts = programs.flatMap((program) => (program.data.status === 'completed' ? [] : (program.data.schedule ?? [])));
   const ends = parts.reduce<Date | undefined>((last, part) => {
     const end = lastDay([part]);
     return end && (!last || end > last) ? end : last;

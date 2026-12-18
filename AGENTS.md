@@ -400,14 +400,15 @@ The calendar, `/calendar/`, shows every session of each program that has a
 completed program's sessions before it was completed, dimmed. It shows the
 visitor's month and at least the next three (`CALENDAR_AHEAD` in
 `src/lib/content.ts`), and further when a schedule with an end meets later:
-through the month of its last session. A repeat with no end does not make it
-longer. Each session sits on its day with its start time, coloured by area,
-and links to its program's page. The areas' colours are raspberry for Women's
-Learning, sage for Youth & Children, and gold for Hikam Foundations. A part
-that meets on days in a row, such as a four-day camp or a weekend trip
-(`end`), is one bar across those days. On a large screen, pointing at a
-session or focusing it shows its area, status, days, time, place, and
-audience. On smaller screens, a small month leads to a list of the month's
+through the month of its last session. A repeat with no end, and a completed
+program's later dates, do not make it longer. Each session sits on its day
+with its start time, coloured by area, and links to its program's page. The
+areas' colours are raspberry for Women's Learning, sage for Youth & Children,
+and gold for Hikam Foundations. A part that meets on days in a row, such as a
+four-day camp or a weekend trip (`end`), is one bar across those days. On a
+large screen, pointing at a session or focusing it shows its area, status,
+days, time, place, and audience. On smaller screens, a small month, with a
+dot for each area that meets on a day, leads to a list of the month's
 sessions, where days in a row are one entry that says when they end. Visitors
 can hide an area's sessions.
 

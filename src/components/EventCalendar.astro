@@ -43,11 +43,9 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 const monthTitle = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const longDay = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
-/** The areas of each day's sessions, in order of time, for the small month's dots. */
-const dots = new Map<string, AreaId[]>();
-for (const s of runs.flat().sort((a, b) => +a.day - +b.day || (a.starts ?? -1) - (b.starts ?? -1))) {
-  dots.set(iso(s.day), [...(dots.get(iso(s.day)) ?? []), s.program.data.area]);
-}
+/** The areas that meet on each day, for the small month's dots. */
+const dots = new Map<string, Set<AreaId>>();
+for (const s of runs.flat()) dots.set(iso(s.day), (dots.get(iso(s.day)) ?? new Set()).add(s.program.data.area));
 /** Areas with sessions; the filter appears when there is more than one. */
 const shownAreas = (Object.keys(areas) as AreaId[]).filter((a) => runs.some((r) => r[0]!.program.data.area === a));
 
@@ -136,9 +134,9 @@ function details(run: Run) {
             type="button"
             aria-pressed="true"
             data-cal-area={a}
-            class="group/area inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-canvas px-2.5 text-[13px] text-ink-soft transition-colors hover:border-gold aria-pressed:border-gold/60 aria-pressed:bg-surface aria-pressed:text-ink sm:gap-2.5 sm:px-4 sm:text-[15px]"
+            class="group/area inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-canvas px-2.5 text-[13px] text-ink-soft hover:border-gold aria-pressed:border-gold/60 aria-pressed:bg-surface aria-pressed:text-ink sm:gap-2.5 sm:px-4 sm:text-[15px]"
           >
-            <span class:list={['size-2.5 rounded-full transition-opacity group-aria-[pressed=false]/area:opacity-30', TONE[a].dot]} />
+            <span class:list={['size-2.5 rounded-full group-aria-[pressed=false]/area:opacity-30', TONE[a].dot]} />
             {areas[a].label}
           </button>
         ))}
@@ -212,7 +210,9 @@ function details(run: Run) {
                               ]}
                             >
                               <span class="sr-only">{details(bar.run)[0]!.text}: </span>
-                              {bar.first.short && <span class="block font-label text-xs font-semibold text-ink-soft">{bar.first.short}</span>}{' '}
+                              {!bar.before && (bar.first.short ?? bar.first.label) && (
+                                <span class="block font-label text-xs font-semibold text-ink-soft">{bar.first.short ?? bar.first.label}</span>
+                              )}{' '}
                               <span class="line-clamp-2 text-[13px] leading-snug font-semibold text-ink">{d.title}</span>
                             </a>
                             <div
@@ -263,7 +263,7 @@ function details(run: Run) {
           <div class="mt-1 grid grid-cols-7 gap-y-1 text-center">
             {m.weeks.flat().map((day) => {
               if (!day) return <span />;
-              const here = dots.get(iso(day)) ?? [];
+              const here = (Object.keys(areas) as AreaId[]).filter((a) => dots.get(iso(day))?.has(a));
               const number = (
                 <span class="grid size-8 place-items-center rounded-full font-label text-[15px] font-semibold group-data-past/day:text-muted group-data-today/day:bg-raspberry group-data-today/day:text-on-raspberry">
                   {day.getUTCDate()}
@@ -278,7 +278,7 @@ function details(run: Run) {
                 >
                   {number}
                   <span class="mt-0.5 flex gap-1">
-                    {here.slice(0, 3).map((a) => (
+                    {here.map((a) => (
                       <span data-area={a} class:list={['size-1.5 rounded-full', TONE[a].dot]} />
                     ))}
                   </span>
@@ -409,6 +409,10 @@ function details(run: Run) {
         button.hidden = !folded || count === 0;
         button.querySelector('[data-cal-earlier-text]')!.textContent = `Show ${count} earlier ${count === 1 ? 'session' : 'sessions'} this month`;
         panel.querySelector<HTMLElement>('[data-cal-empty]')!.hidden = listed.length > 0;
+        // A day in the small month whose areas are all hidden has nothing to lead to.
+        for (const link of panel.querySelectorAll<HTMLElement>('a[href^="#day-"]')) {
+          link.classList.toggle('pointer-events-none', !link.querySelector('[data-area]:not([hidden])'));
+        }
       }
     };
 
