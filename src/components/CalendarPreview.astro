@@ -1,0 +1,139 @@
+---
+/**
+ * The calendar on the home page: the visitor's month, small, beside the next
+ * sessions from today under the day each starts, a run of days in a row as
+ * one, and a button to the calendar. The script picks the month and the sessions by Houston's date;
+ * without it, the build's month and the sessions from the build's day show.
+ */
+import Icon from './Icon.astro';
+import MiniMonth from './MiniMonth.astro';
+import { AREA_TONE } from './area-tone';
+import { areas, type AreaId } from '../site.config';
+import { programHref, type Run } from '../lib/content';
+import { dayParts, dayRange, shortDay } from '../lib/schedule';
+
+interface Props {
+  /** `getCalendar`'s. */
+  built: Date;
+  months: Date[];
+  runs: Run[];
+  class?: string;
+}
+
+const { built, months, runs, class: className } = Astro.props;
+/** How many sessions the list shows. */
+const SHOWN = 5;
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const monthTitle = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const upcoming = runs.filter((r) => r.at(-1)!.day >= built);
+/** The list: runs under the day they start, the first `SHOWN` of them shown. */
+const days = new Map<string, Run[]>();
+for (const run of upcoming) days.set(iso(run[0]!.day), [...(days.get(iso(run[0]!.day)) ?? []), run]);
+const shown = new Set(upcoming.slice(0, SHOWN));
+/** Areas with sessions, for the key to the small month's dots. */
+const shownAreas = (Object.keys(areas) as AreaId[]).filter((a) => runs.some((r) => r[0]!.program.data.area === a));
+---
+
+<div
+  data-cal-preview
+  data-shown={SHOWN}
+  class:list={[
+    'grid overflow-hidden rounded-card border border-gold/60 border-t-4 border-t-gold bg-surface shadow-card md:grid-cols-[19rem_1fr] lg:grid-cols-[21rem_1fr]',
+    className,
+  ]}
+>
+  <div class="hidden border-r border-border p-6 md:block lg:p-7">
+    {
+      months.map((m, i) => (
+        <div data-preview-month={iso(m).slice(0, 7)} hidden={i !== 0}>
+          <p class="font-display text-[1.65rem] leading-tight font-bold text-raspberry">{monthTitle.format(m)}</p>
+          <MiniMonth month={m} runs={runs} link={() => '/calendar/'} class="mt-3" />
+        </div>
+      ))
+    }
+    {
+      shownAreas.length > 1 && (
+        <ul aria-hidden="true" class="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 border-t border-border pt-4 text-[13px] text-ink-soft">
+          {shownAreas.map((a) => (
+            <li class="flex items-center gap-1.5">
+              <span class:list={['size-2 rounded-full', AREA_TONE[a].dot]} />
+              {areas[a].label}
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </div>
+
+  <div class="flex flex-col p-4 sm:p-6 lg:p-7">
+    <p class="px-2 font-label text-[13px] font-bold tracking-[0.08em] text-gold-text uppercase">Coming up · Times are Central (CT)</p>
+    <ol class="mt-3 flex flex-col gap-3">
+      {
+        [...days].map(([day, listed]) => {
+          const tile = dayParts(listed[0]![0]!.day);
+          return (
+            <li data-group hidden={!listed.some((r) => shown.has(r))} class="flex gap-4 px-2">
+              <span
+                aria-hidden="true"
+                data-day={day}
+                class="flex h-[4.5rem] w-14 shrink-0 flex-col items-center justify-center rounded-lg border border-gold/50 bg-canvas leading-none data-today:border-raspberry data-today:bg-raspberry [&[data-today]>*]:text-on-raspberry"
+              >
+                <span class="font-label text-[11px] font-bold tracking-[0.08em] text-gold-text uppercase">{tile.weekday}</span>
+                <span class="mt-1 font-display text-[1.7rem] font-bold text-raspberry">{tile.day}</span>
+                <span class="mt-1 font-label text-[11px] font-bold tracking-[0.08em] text-ink-soft uppercase">{tile.month}</span>
+              </span>
+              <ul class="flex min-w-0 flex-1 flex-col justify-center gap-3">
+                {listed.map((run) => {
+                  const s = run[0]!;
+                  const last = run.at(-1)!;
+                  const d = s.program.data;
+                  return (
+                    <li data-run data-until={iso(last.day)} hidden={!shown.has(run)}>
+                      <a href={programHref(s.program)} class:list={['group block border-l-[3px] py-0.5 pl-3.5', AREA_TONE[d.area].edge]}>
+                        <span class="sr-only">{dayRange(s.day, last.day)}: </span>
+                        <span class="block leading-snug font-semibold text-raspberry group-hover:underline">{d.title}</span>
+                        <span class="mt-0.5 block text-sm leading-snug text-ink-soft">
+                          {[s.short, s !== last && `Through ${shortDay(last.day)}`, s.label, s.place].filter(Boolean).join(' · ')}
+                        </span>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          );
+        })
+      }
+    </ol>
+    <p data-preview-none hidden={upcoming.length > 0} class="px-2 pt-2 text-ink-soft">
+      New sessions appear here as programs are scheduled.
+    </p>
+    <div class="mt-auto px-2 pt-6">
+      <a href="/calendar/" class="btn btn-primary px-6 text-base">
+        <Icon name="calendar" class="size-5" /> Open the calendar
+      </a>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Shows the visitor's month and the next sessions from today, by Houston's date.
+  import { houstonToday, markDays, monthAt } from '../lib/calendar-client';
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-cal-preview]')) {
+    const today = houstonToday();
+    markDays(root, today);
+    const panels = [...root.querySelectorAll<HTMLElement>('[data-preview-month]')];
+    const at = monthAt(
+      panels.map((p) => p.dataset.previewMonth!),
+      today,
+    );
+    panels.forEach((p, i) => (p.hidden = i !== at));
+    const runs = [...root.querySelectorAll<HTMLElement>('[data-run]')];
+    const next = runs.filter((r) => r.dataset.past === undefined).slice(0, Number(root.dataset.shown));
+    for (const r of runs) r.hidden = !next.includes(r);
+    for (const g of root.querySelectorAll<HTMLElement>('[data-group]')) g.hidden = !g.querySelector('[data-run]:not([hidden])');
+    root.querySelector<HTMLElement>('[data-preview-none]')!.hidden = next.length > 0;
+  }
+</script>

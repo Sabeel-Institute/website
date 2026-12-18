@@ -1,0 +1,74 @@
+---
+/**
+ * A small month: weekday initials, day numbers, and a dot for each session
+ * on a day, coloured by area. Drawn for the eye (`aria-hidden`): the page
+ * holds the same sessions in words. A day with sessions links to `link(day)`,
+ * out of the tab order. Scripts mark today and earlier days (`markDays`).
+ */
+import { AREA_TONE } from './area-tone';
+import type { AreaId } from '../site.config';
+import type { Run } from '../lib/content';
+import { monthWeeks } from '../lib/schedule';
+
+interface Props {
+  /** The month's first day. */
+  month: Date;
+  runs: Run[];
+  link: (day: string) => string;
+  class?: string;
+  hidden?: boolean;
+  [data: `data-${string}`]: string;
+}
+
+const { month, runs, link, class: className, ...rest } = Astro.props;
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const key = iso(month).slice(0, 7);
+/** The areas of each day's sessions, in order of time, by "YYYY-MM-DD". */
+const dots = new Map<string, AreaId[]>();
+for (const s of runs
+  .flat()
+  .filter((s) => iso(s.day).startsWith(key))
+  .sort((a, b) => +a.day - +b.day || (a.starts ?? -1) - (b.starts ?? -1))) {
+  dots.set(iso(s.day), [...(dots.get(iso(s.day)) ?? []), s.program.data.area]);
+}
+---
+
+<div aria-hidden="true" class={className} {...rest}>
+  <div class="grid grid-cols-7 text-center font-label text-xs font-bold tracking-[0.08em] text-gold-text uppercase">
+    {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((w) => <span class="py-1">{w}</span>)}
+  </div>
+  <div class="mt-1 grid grid-cols-7 gap-y-1 text-center">
+    {
+      monthWeeks(month)
+        .flat()
+        .map((day) => {
+          if (!day) return <span />;
+          const here = dots.get(iso(day)) ?? [];
+          const number = (
+            <span class="grid size-8 place-items-center rounded-full font-label text-[15px] font-semibold group-data-past/day:text-muted group-data-today/day:bg-raspberry group-data-today/day:text-on-raspberry">
+              {day.getUTCDate()}
+            </span>
+          );
+          return here.length ? (
+            <a
+              href={link(iso(day))}
+              tabindex="-1"
+              data-day={iso(day)}
+              class="group/day flex h-12 flex-col items-center rounded-lg pt-0.5 text-ink transition-colors hover:bg-canvas"
+            >
+              {number}
+              <span class="mt-0.5 flex gap-1">
+                {here.slice(0, 3).map((a) => (
+                  <span data-area={a} class:list={['size-1.5 rounded-full', AREA_TONE[a].dot]} />
+                ))}
+              </span>
+            </a>
+          ) : (
+            <span data-day={iso(day)} class="group/day flex h-12 flex-col items-center pt-0.5 text-ink-soft">
+              {number}
+            </span>
+          );
+        })
+    }
+  </div>
+</div>

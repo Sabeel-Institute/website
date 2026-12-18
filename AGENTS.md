@@ -182,7 +182,7 @@ stateDiagram-v2
 | `ongoing` | A series has begun and people can still join | Ongoing series | Same places, after open programs | The same as `open` |
 | `closed` | Registration has closed; the program is still running | Registration closed | “Registration closed” on Programs and its area page; Home when there is room (see Home page); the calendar | Join the Interest List |
 | `upcoming` | Announced; registration is not open yet | Coming soon | “Coming soon” on Programs and its area page; Home only with `home: always`; the calendar | Join the Interest List |
-| `completed` | The program has ended | Program completed | Past Programs | Join the Interest List; kept as a record |
+| `completed` | The program has ended | Program completed | Past Programs; the calendar, dimmed, for its sessions this month (see Calendar) | Join the Interest List; kept as a record |
 
 Current programs (open and ongoing) are listed open before ongoing, latest
 start date first. When registration closes before a program ends, change only
@@ -393,13 +393,22 @@ page. A program leaves the home page when it is completed, so `home` can stay
 on it. The build stops, naming them, if more programs have `home: always` than
 the home page shows.
 
+Below the programs, What's on shows the visitor's month, small, and the next
+five sessions from the calendar (see Calendar), with a button to it. It needs
+no edit of its own.
+
 ### Calendar
 
-The calendar, `/calendar/` (last in the Programs menu), shows the visitor's
-month and the next, with every session of each program that has a
-`schedule` and is not completed: open, ongoing, closed, and coming-soon
-programs alike. Each session sits on its day with its start time, coloured
-by area, and links to its program's page. A part that meets on days in a
+The calendar, `/calendar/` (last in the Programs menu), shows every session
+of each program that has a `schedule`: open, ongoing, closed, and
+coming-soon programs alike, and a completed program's sessions before it was
+completed, dimmed. It shows the visitor's month and at least the next three
+(`CALENDAR_AHEAD` in `src/lib/content.ts`), and further when a schedule with
+an end meets later: through the month of its last session. A repeat with no
+end does not make it longer. Each session sits on its day with its start
+time, coloured by area, and links to its program's page. The areas'
+colours are raspberry for Women's Learning, sage for Youth & Children, and
+gold for Hikam Foundations. A part that meets on days in a
 row, such as a four-day camp or a weekend trip (`end`), is one bar across
 those days. On a large screen, pointing at a session or focusing it shows
 its area, status, days, time, place, and audience. On smaller screens, a
@@ -412,10 +421,11 @@ program with only `date` has no sessions to show. A part's `label` appears
 with its time, and its place is how and where it meets, as its format and
 venue say (see Format and place).
 
-The site is built with three months, from the month it is built in (Houston
-time), and the visitor's browser picks their month and the next from them
-and marks today. Until the site is next built, a visitor in the last of those
-months sees that month alone.
+The site is built with at least six months, from the month it is built in
+(Houston time), and each visitor's browser picks their own month and those
+after it, and marks today. A build therefore stays right for two months;
+after that, until the site is next built, visitors see fewer months ahead. A
+completed program's sessions are those before the day the site was built.
 
 ### Standard and bespoke pages
 
@@ -974,6 +984,8 @@ guide).
 | `AreaPage` | A whole program-area page: Women’s Learning |
 | `AreaPrograms` | An area's programs that are not over: open and ongoing ones by format, then Coming soon and Registration closed |
 | `EventCalendar` | The calendar of sessions, a month at a time (see Calendar) |
+| `CalendarPreview` | What's on, on the home page: the visitor's month, small, and the next sessions (see Home page) |
+| `MiniMonth` | A small month with a dot for each session, for `EventCalendar` on smaller screens and `CalendarPreview` |
 | `TeamCard` | A person |
 | `Photo` | A photo slot (`slot=`) or a specific image (`image=`), with the pattern fallback (never for people; see Photos) |
 | `Collage` | Three photo slots side by side, the same size, with captions |

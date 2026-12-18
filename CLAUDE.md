@@ -153,15 +153,21 @@
   can stay on a program that has ended. It orders programs with `byStatus`,
   the order of current programs, which places closed and coming-soon ones
   after them, and pinned programs by `homePriority` before that.
-- `getCalendar` (`src/lib/content.ts`) builds `CALENDAR_MONTHS` (3) months
-  from the build's month in America/Chicago, so the build itself depends on
-  the date. `EventCalendar`'s script picks the visitor's month and the next
-  from those, by the same time zone, and marks today and earlier days; a
-  build therefore stays right until its last month begins. `meetings`
-  (`src/lib/schedule.ts`) follows an endless rule only up to the last day
-  built. The visual comparison's fixed clock (2026-01-01, in
-  `engine/before.cjs`) is before every month built, so its screenshots show
-  the build's month with no day marked.
+- `getCalendar` (`src/lib/content.ts`) builds months from the build's month
+  in America/Chicago (`calendarMonths` in `src/lib/schedule.ts`): at least
+  `CALENDAR_AHEAD` (3) plus `CALENDAR_SPARE` (2) after it, or through the
+  month of `ends`, the last day of any part that has one (`lastDay` of the
+  part alone). So the build itself depends on the date. The browser scripts
+  share `src/lib/calendar-client.ts`: `EventCalendar`'s shows the visitor's
+  month through `CALENDAR_AHEAD` months later or `ends`' month, whichever is
+  later, and both mark today, earlier days, and ended runs (`data-until`).
+  `CALENDAR_SPARE` is how many months a build stays right. Completed
+  programs give only sessions before the build's day, so a cancelled
+  program's remaining dates never show. `meetings` follows an endless rule
+  only up to the last day built. Runs are made once, in `getCalendar`,
+  for both `EventCalendar` and `CalendarPreview`. The visual comparison's
+  fixed clock (2026-01-01, in `engine/before.cjs`) is before every month
+  built, so its screenshots show the build's month with no day marked.
 - The large calendar is a grid per week. Day numbers fill its first row;
   each run (a part's sessions on days in a row, matched by program and part
   index) is a bar placed by `col-start` and `col-span`, and

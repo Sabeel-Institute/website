@@ -381,6 +381,11 @@ const longDate = (d: Date) => longFormat.format(d);
 const md = (d: Date) => `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 /** A day as the calendar words it in short: "Thu, Dec 24", "Mon, Sept 14". */
 export const shortDay = (d: Date) => `${DAYS_SHORT[d.getUTCDay()]}, ${md(d)}`;
+const dayFormat = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+/** Days in a row as the calendar words them: "Saturday, December 5", "Mon, Dec 21 – Thu, Dec 24". */
+export const dayRange = (a: Date, b: Date) => (+a === +b ? dayFormat.format(a) : `${shortDay(a)} – ${shortDay(b)}`);
+/** A day's weekday and month in short, and its number, for a date tile: Thu, Dec, 24. */
+export const dayParts = (d: Date) => ({ weekday: DAYS_SHORT[d.getUTCDay()]!, month: MONTHS[d.getUTCMonth()]!, day: d.getUTCDate() });
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const and = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} & ${xs.at(-1)}`);
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
@@ -560,6 +565,28 @@ export type Meeting = {
   /** The part's whole time: "7:00–8:00 PM CT", "Fri 4:00 PM – Sun 2:00 PM CT". */
   time?: string;
 };
+
+/**
+ * The months the calendar is built with, each as its first day: from `first`
+ * through `extra` months after it, or through the month of `ends` (the last
+ * day a schedule with an end meets) when that is later.
+ */
+export function calendarMonths(first: Date, extra: number, ends?: Date): Date[] {
+  const index = (d: Date) => d.getUTCFullYear() * 12 + d.getUTCMonth();
+  const count = Math.max(extra, ends ? index(ends) - index(first) : 0) + 1;
+  return Array.from({ length: count }, (_, i) => new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + i, 1)));
+}
+
+/** A month's weeks, Sunday first, from its first day; days of other months are undefined. */
+export function monthWeeks(first: Date): (Date | undefined)[][] {
+  const end = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0));
+  const lead = first.getUTCDay();
+  const cells = Array.from({ length: Math.ceil((lead + end.getUTCDate()) / 7) * 7 }, (_, i) => {
+    const d = new Date(+first + (i - lead) * DAY_MS);
+    return d >= first && d <= end ? d : undefined;
+  });
+  return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7));
+}
 
 /**
  * The days a part meets on from `from` to `to`, both included: its sessions,

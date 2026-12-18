@@ -3,7 +3,7 @@ import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
 import { satteri } from '@astrojs/markdown-satteri';
 import { readFileSync } from 'node:fs';
 import { site, type AreaId } from '../site.config';
-import { attendance, describeSchedule, lastDay, meetings, type Meeting, type ScheduleText } from './schedule';
+import { attendance, calendarMonths, describeSchedule, lastDay, meetings, type Meeting, type ScheduleText } from './schedule';
 import { duplicateId } from './content-checks';
 import { EMOJI } from './text';
 
@@ -382,39 +382,64 @@ export type Session = Meeting & {
   place?: string;
 };
 
-/**
- * How many months the calendar is built with, from the month the site is
- * built in. Visitors see their own month and the next (see Calendar in
- * AGENTS.md), so the last one covers a month that begins before the next
- * build.
- */
-const CALENDAR_MONTHS = 3;
+/** A part's sessions on days in a row, in order: one bar or list entry on the calendar. */
+export type Run = Session[];
+
+/** Months the calendar shows at least after the visitor's own (see Calendar in AGENTS.md). */
+export const CALENDAR_AHEAD = 3;
+/** Months built beyond those, so a build stays right for that many months after it is made. */
+const CALENDAR_SPARE = 2;
 
 /**
- * The calendar's months, each as its first day, from this month in Houston;
- * and every session in them of the programs on the site that are not
- * completed, in order of day and time. Programs with only `date` have none.
+ * The calendar, from this month in Houston: the day it is built (`built`);
+ * its months, each as its first day, through the last day a schedule with an
+ * end meets, and at least `CALENDAR_AHEAD + CALENDAR_SPARE` months after this
+ * one; that last day (`ends`), from which visitors' browsers pick how far to
+ * show; and the runs of sessions in those months, in order of first day and
+ * time. Completed programs give their sessions before the day it is built,
+ * the days they were held. Programs with only `date` have none.
  */
-export async function getCalendar(): Promise<{ months: Date[]; sessions: Session[] }> {
-  const [year, month] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit' })
+export async function getCalendar(): Promise<{ built: Date; months: Date[]; ends?: Date; runs: Run[] }> {
+  const [year, month, day] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' })
     .format(new Date())
     .split('-')
     .map(Number);
-  const months = Array.from({ length: CALENDAR_MONTHS }, (_, i) => new Date(Date.UTC(year!, month! - 1 + i, 1)));
+  const built = new Date(Date.UTC(year!, month! - 1, day!));
+  const programs = await withStatus(['open', 'ongoing', 'closed', 'upcoming', 'completed']);
+  const parts = programs.flatMap((program) => program.data.schedule ?? []);
+  const ends = parts.reduce<Date | undefined>((last, part) => {
+    const end = lastDay([part]);
+    return end && (!last || end > last) ? end : last;
+  }, undefined);
+  const months = calendarMonths(new Date(Date.UTC(year!, month! - 1, 1)), CALENDAR_AHEAD + CALENDAR_SPARE, ends);
   const from = months[0]!;
-  const to = new Date(Date.UTC(year!, month! - 1 + CALENDAR_MONTHS, 0));
+  const last = months.at(-1)!;
+  const to = new Date(Date.UTC(last.getUTCFullYear(), last.getUTCMonth() + 1, 0));
   const venues = await venueIndex();
-  const programs = await withStatus(['open', 'ongoing', 'closed', 'upcoming']);
   // Every part has its own format and venue (withAttendance in the schema).
-  const sessions = programs.flatMap((program) =>
+  const sessions: Session[] = programs.flatMap((program) =>
     (program.data.schedule ?? []).flatMap((part, index) => {
       const place = attendance(part.format, part.venue && venues.get(part.venue.id)!.name);
-      return meetings(part, from, to).map((m) => ({ ...m, program, part: index, label: part.label, place }));
+      return meetings(part, from, to)
+        .filter((m) => program.data.status !== 'completed' || m.day < built)
+        .map((m) => ({ ...m, program, part: index, label: part.label, place }));
     }),
   );
-  const order = (a: Session, b: Session) =>
-    +a.day - +b.day || (a.starts ?? -1) - (b.starts ?? -1) || a.program.data.title.localeCompare(b.program.data.title);
-  return { months, sessions: sessions.sort(order) };
+  sessions.sort(
+    (a, b) => +a.day - +b.day || (a.starts ?? -1) - (b.starts ?? -1) || a.program.data.title.localeCompare(b.program.data.title),
+  );
+  const runs: Run[] = [];
+  const latest = new Map<string, Run>();
+  for (const s of sessions) {
+    const key = `${s.program.id}/${s.part}`;
+    const run = latest.get(key);
+    if (run && +s.day - +run.at(-1)!.day === 86_400_000) run.push(s);
+    else {
+      runs.push([s]);
+      latest.set(key, runs.at(-1)!);
+    }
+  }
+  return { built, months, ends, runs };
 }
 
 /* ---------- Gallery ---------- */

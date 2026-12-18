@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { attendanceProblems } from '../src/lib/attendance.ts';
-import { checkPart, describeSchedule, lastDay, overlappingParts, regularSessions } from '../src/lib/schedule.ts';
+import { calendarMonths, checkPart, describeSchedule, lastDay, monthWeeks, overlappingParts, regularSessions } from '../src/lib/schedule.ts';
 
 const day = (iso) => new Date(`${iso}T00:00:00Z`);
 const part = (o = {}) => ({ start: day('2027-01-12'), time: '6:00–7:30 PM', repeat: 'FREQ=WEEKLY;BYDAY=TU;COUNT=3', ...o });
@@ -366,4 +366,22 @@ test('an on-site program names its place, and an online one names none', () => {
   assert.deepEqual(fields(attendanceProblems(open({ format: 'On-site', venue: [place('a'), place('b')] }))), ['venue']);
   assert.deepEqual(attendanceProblems({ status: 'completed', format: 'On-site', venue: [place('a'), place('b')], schedule: [tuesday] }), []);
   assert.deepEqual(attendanceProblems({ status: 'upcoming', format: 'On-site', schedule: [tuesday] }), []);
+});
+
+test('the calendar is built through extra months, or to the last day a schedule with an end meets', () => {
+  const keys = (months) => months.map((m) => m.toISOString().slice(0, 7)).join(' ');
+  const december = new Date(Date.UTC(2026, 11, 1));
+  assert.equal(keys(calendarMonths(december, 5)), '2026-12 2027-01 2027-02 2027-03 2027-04 2027-05');
+  assert.equal(keys(calendarMonths(december, 5, new Date(Date.UTC(2027, 2, 31)))), '2026-12 2027-01 2027-02 2027-03 2027-04 2027-05');
+  assert.equal(calendarMonths(december, 5, new Date(Date.UTC(2027, 8, 10))).length, 10);
+  assert.equal(keys(calendarMonths(december, 5, new Date(Date.UTC(2026, 10, 30)))).split(' ').length, 6);
+});
+
+test('weeks start on Sunday and leave out days of other months', () => {
+  const weeks = monthWeeks(new Date(Date.UTC(2026, 11, 1)));
+  assert.equal(weeks.length, 5);
+  assert.deepEqual(weeks[0].map((d) => d?.getUTCDate()), [undefined, undefined, 1, 2, 3, 4, 5]);
+  assert.deepEqual(weeks[4].map((d) => d?.getUTCDate()), [27, 28, 29, 30, 31, undefined, undefined]);
+  // February 2026 begins on a Sunday and fills four weeks exactly.
+  assert.equal(monthWeeks(new Date(Date.UTC(2026, 1, 1))).length, 4);
 });

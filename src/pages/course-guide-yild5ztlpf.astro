@@ -108,7 +108,7 @@ function shot(name: string) {
             <div class="node">Lists on Programs<small>Coming soon, Registration closed</small></div>
             <div class="node">Past Programs<small>the flyer archive, by year</small></div>
             <div class="node">Link previews<small>when shared on WhatsApp or by email</small></div>
-            <div class="node">The calendar<small>each session, this month and next</small></div>
+            <div class="node">The calendar<small>each session, month by month</small></div>
           </div>
         </div>
         <div class="rule">
@@ -123,7 +123,7 @@ function shot(name: string) {
         <h2>A course’s stage decides where it appears</h2>
         <div class="divider"><span></span></div>
         <p>Each course is at one stage. The stage puts the course in the right lists and chooses its buttons. It never changes by itself on a date: when registration closes or the course ends, ask your agent to change it.</p>
-        <p>At every stage but Program completed, the course’s sessions are also on the calendar (see <a href="#calendar">The calendar</a>).</p>
+        <p>At every stage, the course’s sessions are also on the calendar; once it is completed, only the ones already held, paler (see <a href="#calendar">The calendar</a>).</p>
         <div class="stages">
           <div class="stage"><p class="eyebrow">Coming soon</p><p><b>Shows in</b> the Coming soon list on Programs and on its area page, and on the home page only if you ask (see <a href="#home">The home page</a>).</p><p><b>Main button:</b> Join the Interest List.</p></div>
           <div class="stage"><p class="eyebrow">Registration open</p><p><b>Shows on</b> the home page (see <a href="#home">The home page</a>), Programs, and its area page.</p><p><b>Buttons:</b> Register and Ask a Question.</p></div>
@@ -198,7 +198,7 @@ function shot(name: string) {
         <p class="eyebrow">Which courses it shows</p>
         <h2>The home page</h2>
         <div class="divider"><span></span></div>
-        <p>The home page shows up to three course cards. A course leaves it by itself when it is completed.</p>
+        <p>The home page shows up to three course cards. A course leaves it by itself when it is completed. Below the cards, What’s on shows this month and the next five sessions from the calendar, by itself.</p>
         <div class="split">
           <div class="panel">
             <h3>Chosen in this order</h3>
@@ -234,20 +234,20 @@ function shot(name: string) {
         <p class="eyebrow">Every session, by day</p>
         <h2>The calendar</h2>
         <div class="divider"><span></span></div>
-        <p>The Calendar page (the last link in the Programs menu) shows this month and the next, with every session of every course that has dates, at every stage but Program completed. Each session sits on its day and opens the course page when chosen; days in a row, such as a camp or a weekend trip, are one bar across them. On a computer, pointing at a session shows its details; on a phone, a small month sits above a list of the month’s sessions, and tapping a day goes to its sessions.</p>
+        <p>The Calendar page (the last link in the Programs menu) shows every session of every course that has dates, from this month to at least three months ahead, and further when a course’s dates run later: through its last session. A completed course shows the sessions it held this month, paler. Each session sits on its day and opens the course page when chosen; days in a row, such as a camp or a weekend trip, are one bar across them. On a computer, pointing at a session shows its details; on a phone, a small month sits above a list of the month’s sessions, and tapping a day goes to its sessions.</p>
         <figure class="shot">
           <div class="frame"><Image {...shot('calendar')} alt="The calendar for a month with numbered markers: the month and its arrows, the area buttons, today’s date, a session, and the details of a session pointed at." sizes="(min-width: 1000px) 912px, calc(100vw - 32px)" /></div>
           <figcaption>
             <ol class="legend">
               <li><span class="num">1</span><div><b>The month.</b> The arrows go to next month and back. <span class="auto">Automatic</span></div></li>
-              <li><span class="num">2</span><div><b>Areas.</b> Each area has its own colour; choose one to hide or show its sessions. <span class="auto">Automatic</span></div></li>
+              <li><span class="num">2</span><div><b>Areas</b> (Women’s Learning, Youth &amp; Children, Hikam Foundations). Each has its own colour: raspberry, sage, and gold. Choose one to hide or show its sessions. <span class="auto">Automatic</span></div></li>
               <li><span class="num">3</span><div><b>Today.</b> Earlier days and sessions that have ended are paler. <span class="auto">Automatic</span></div></li>
               <li><span class="num">4</span><div><b>A session:</b> its start time and the course title, from the course’s dates. Days in a row are one bar. <span class="auto">Automatic</span></div></li>
               <li><span class="num">5</span><div><b>Its details:</b> area and stage, days, time, place, and who it’s for. <span class="auto">Automatic</span></div></li>
             </ol>
           </figcaption>
         </figure>
-        <p>There is nothing to ask for: a course appears on the calendar as soon as it has dates, and moves or leaves when its dates or stage change. A course whose dates are not decided yet (only a year) is not on it. Your own wording for a part of the schedule, such as “Monthly” or “Book club”, shows with its time.</p>
+        <p>There is nothing to ask for: a course appears on the calendar as soon as it has dates, and moves when its dates change. A course whose dates are not decided yet (only a year) is not on it. Your own wording for a part of the schedule, such as “Monthly” or “Book club”, shows with its time.</p>
         <div class="say">
           <div class="tag"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg> Tell your agent, to change a session there</div>
           <ul>

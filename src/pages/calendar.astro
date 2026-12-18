@@ -5,23 +5,23 @@ import EventCalendar from '../components/EventCalendar.astro';
 import CtaBand from '../components/CtaBand.astro';
 import { getCalendar } from '../lib/content';
 
-const { months, sessions } = await getCalendar();
+const { months, ends, runs } = await getCalendar();
 ---
 
 <BaseLayout
   title="Calendar"
-  description="Every session of Sabeel Institute’s current classes, gatherings, and programs, this month and next."
+  description="Every session of Sabeel Institute’s classes, gatherings, and programs, month by month."
 >
   <PageHero eyebrow="Calendar" title="What’s on at Sabeel.">
     <p>
-      Every session of our current classes, gatherings, and programs, this month and next. Choose one to open its
-      program’s page.
+      Every session of our classes, gatherings, and programs, from this month on. Choose one to open its program’s
+      page.
     </p>
   </PageHero>
 
   <section class="py-14 md:py-16">
     <div class="container-page">
-      <EventCalendar months={months} sessions={sessions} />
+      <EventCalendar months={months} ends={ends} runs={runs} />
     </div>
   </section>
 

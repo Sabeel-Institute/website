@@ -29,6 +29,8 @@
   --color-sage: #a8b89a;
   --color-sage-wash: color-mix(in oklab, #a8b89a 50%, #f6ebdd);
   --color-sage-mist: color-mix(in oklab, #a8b89a 26%, #f6ebdd);
+  /* Sage darkened for a mark that must be seen, such as a dot (~4.3:1). */
+  --color-sage-deep: #4e7a43;
   --color-accent-soft: #e6ccc9;
 
   --color-ink: #3a2f28;
@@ -41,6 +43,8 @@
 
   --color-gold: #c6a15b;
   --color-gold-text: #795e2a;
+  /* Gold deepened for a mark that must be seen, such as a dot (~3.6:1). */
+  --color-gold-deep: #977535;
   --color-border: #dfd1c1;
   --color-border-strong: #c9b7a7;
   --color-success: #4e7a43;

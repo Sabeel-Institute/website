@@ -9,12 +9,14 @@ import ProgramCard from '../components/ProgramCard.astro';
 import MailingListForm from '../components/MailingListForm.astro';
 import SabeelDifference from '../components/SabeelDifference.astro';
 import Gallery from '../components/Gallery.astro';
+import CalendarPreview from '../components/CalendarPreview.astro';
 import teacherPhoto from '../assets/photos/team-hero.webp';
 import servicePhoto from '../assets/photos/about-hero.webp';
-import { getGalleryPhotos, getHomePrograms } from '../lib/content';
+import { getCalendar, getGalleryPhotos, getHomePrograms } from '../lib/content';
 
 const featured = await getHomePrograms();
 const gallery = await getGalleryPhotos();
+const calendar = await getCalendar();
 ---
 
 <BaseLayout>
@@ -37,14 +39,9 @@ const gallery = await getGalleryPhotos();
     <div class="container-page">
       <SectionHeading eyebrow="Join us" title="Current programs" id="current-heading">
         <p>Explore current classes, gatherings, and programs for women, teens, and children.</p>
-        <p class="mt-3 flex flex-wrap gap-x-8 gap-y-2">
-          <a href="/programs/" class="link-arrow font-semibold">
-            View all programs <Icon name="arrow-right" class="size-5" />
-          </a>
-          <a href="/calendar/" class="link-arrow font-semibold">
-            See the calendar <Icon name="arrow-right" class="size-5" />
-          </a>
-        </p>
+        <a href="/programs/" class="link-arrow mt-3 font-semibold">
+          View all programs <Icon name="arrow-right" class="size-5" />
+        </a>
       </SectionHeading>
       {
         featured.length > 0 ? (
@@ -64,8 +61,18 @@ const gallery = await getGalleryPhotos();
     </div>
   </section>
 
+  <!-- What's on -->
+  <section class="border-t border-border py-14 md:py-16" aria-labelledby="whats-on-heading">
+    <div class="container-page">
+      <SectionHeading eyebrow="What’s on" title="Coming up at Sabeel" id="whats-on-heading">
+        <p>The next classes and gatherings, with this month at a glance.</p>
+      </SectionHeading>
+      <CalendarPreview built={calendar.built} months={calendar.months} runs={calendar.runs} class="mt-10" />
+    </div>
+  </section>
+
   <!-- Teachers and service -->
-  <section class="pb-14 md:pb-20">
+  <section class="border-t border-border py-14 md:pt-16 md:pb-20">
     <div class="container-page grid gap-5 lg:grid-cols-2">
       {
         [
