@@ -1,0 +1,97 @@
+---
+/**
+ * Subscribe to the calendar: a button that opens a dialog with the ways to
+ * add the calendar feed, `/calendar.ics`, to a calendar app (see Calendar in
+ * AGENTS.md). Without JavaScript the button is the Apple Calendar link.
+ */
+import Icon from './Icon.astro';
+import { site } from '../site.config';
+
+const feed = new URL('/calendar.ics', Astro.site).href;
+const webcal = feed.replace(/^https:/, 'webcal:');
+const apps = [
+  { name: 'Apple Calendar', href: webcal },
+  { name: 'Google Calendar', note: 'On a computer', href: `https://calendar.google.com/calendar/render?cid=${encodeURIComponent(webcal)}` },
+  {
+    name: 'Outlook',
+    href: `https://outlook.live.com/calendar/0/addfromweb?url=${encodeURIComponent(feed)}&name=${encodeURIComponent(site.name)}`,
+  },
+];
+const option =
+  'flex min-h-14 w-full items-center justify-between gap-4 rounded-card border border-border bg-canvas px-5 py-3 text-left font-semibold text-ink transition-colors hover:border-gold hover:bg-surface';
+---
+
+<a href={webcal} data-subscribe class="btn btn-primary w-full gap-2.5 px-7 text-sm tracking-wide uppercase sm:w-auto">
+  <Icon name="calendar-plus" class="size-5" />
+  Subscribe to the Calendar
+</a>
+
+<dialog
+  id="subscribe-dialog"
+  aria-labelledby="subscribe-title"
+  class="m-auto w-[calc(100%-2rem)] max-w-md rounded-card bg-surface p-0 shadow-card backdrop:bg-ink/60 backdrop:backdrop-blur-sm"
+>
+  <div class="relative p-7 sm:p-8">
+    <button
+      type="button"
+      data-subscribe-close
+      class="absolute top-4 right-4 flex size-11 items-center justify-center rounded-full text-ink hover:bg-inset"
+    >
+      <Icon name="x" class="size-5" label="Close" />
+    </button>
+    <h2 id="subscribe-title" class="display-md pr-10">Subscribe to the calendar</h2>
+    <ul class="mt-6 grid gap-3">
+      {
+        apps.map((app, i) => (
+          <li>
+            <a href={app.href} {...(i ? { target: '_blank', rel: 'noopener' } : {})} class={option}>
+              <span>
+                {app.name}
+                {app.note && <span class="block text-[15px] font-normal text-ink-soft">{app.note}</span>}
+              </span>
+              <Icon name={i ? 'external' : 'arrow-right'} class="size-5 shrink-0 text-raspberry" />
+            </a>
+          </li>
+        ))
+      }
+      <li>
+        <button type="button" data-subscribe-copy class={option}>
+          <span data-subscribe-copied aria-live="polite">Copy link</span>
+          <Icon name="copy" class="size-5 shrink-0 text-raspberry" />
+        </button>
+        <input
+          hidden
+          readonly
+          aria-label="Calendar link"
+          value={feed}
+          class="mt-2 min-h-11 w-full rounded-lg border border-border-strong bg-surface px-4 text-[15px] text-ink"
+        />
+      </li>
+    </ul>
+  </div>
+</dialog>
+
+<script>
+  const dialog = document.getElementById('subscribe-dialog') as HTMLDialogElement;
+  const status = dialog.querySelector<HTMLElement>('[data-subscribe-copied]')!;
+  const field = dialog.querySelector<HTMLInputElement>('input')!;
+  document.querySelector('[data-subscribe]')!.addEventListener('click', (e) => {
+    e.preventDefault();
+    status.textContent = 'Copy link';
+    dialog.showModal();
+  });
+  dialog.querySelector('[data-subscribe-close]')!.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (e) => {
+    if (e.target === dialog) dialog.close();
+  });
+  dialog.querySelector('[data-subscribe-copy]')!.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(field.value);
+      status.textContent = 'Link copied';
+    } catch {
+      // Some in-app browsers refuse the clipboard: show the link, selected, to copy by hand.
+      field.hidden = false;
+      field.select();
+    }
+  });
+</script>
