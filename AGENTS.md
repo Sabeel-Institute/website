@@ -393,27 +393,27 @@ page. A program leaves the home page when it is completed, so `home` can stay
 on it. The build stops, naming them, if more programs have `home: always` than
 the home page shows.
 
-Below the programs, What's on shows the visitor's month, small, and the next
-five sessions from the calendar (see Calendar), with a button to it. It needs
-no edit of its own.
-
 ### Calendar
 
-The calendar, `/calendar/` (last in the Programs menu), shows every session
-of each program that has a `schedule`: open, ongoing, closed, and
-coming-soon programs alike, and a completed program's sessions before it was
-completed, dimmed. It shows the visitor's month and at least the next three
-(`CALENDAR_AHEAD` in `src/lib/content.ts`), and further when a schedule with
-an end meets later: through the month of its last session. A repeat with no
-end does not make it longer. Each session sits on its day with its start
-time, coloured by area, and links to its program's page. The areas'
-colours are raspberry for Women's Learning, sage for Youth & Children, and
-gold for Hikam Foundations. A part that meets on days in a
-row, such as a four-day camp or a weekend trip (`end`), is one bar across
-those days. On a large screen, pointing at a session or focusing it shows
-its area, status, days, time, place, and audience. On smaller screens, a
-small month leads to a list of the month's sessions, where days in a row are
-one entry that says when they end. Visitors can hide an area's sessions.
+The calendar, `/calendar/`, shows every session of each program that has a
+`schedule`: open, ongoing, closed, and coming-soon programs alike, and a
+completed program's sessions before it was completed, dimmed. It shows the
+visitor's month and at least the next three (`CALENDAR_AHEAD` in
+`src/lib/content.ts`), and further when a schedule with an end meets later:
+through the month of its last session. A repeat with no end does not make it
+longer. Each session sits on its day with its start time, coloured by area,
+and links to its program's page. The areas' colours are raspberry for Women's
+Learning, sage for Youth & Children, and gold for Hikam Foundations. A part
+that meets on days in a row, such as a four-day camp or a weekend trip
+(`end`), is one bar across those days. On a large screen, pointing at a
+session or focusing it shows its area, status, days, time, place, and
+audience. On smaller screens, a small month leads to a list of the month's
+sessions, where days in a row are one entry that says when they end. Visitors
+can hide an area's sessions.
+
+Three links lead to it, each with a calendar icon: the last item in the
+Programs menu, and the links beside Current programs on the home page and on
+Programs.
 
 It needs no edit of its own: a program appears, moves, or leaves as its
 `schedule` and `status` change, and a skipped date (`skip`) is not shown. A
@@ -928,10 +928,10 @@ Contact and finance emails (`email`, and `financeEmail` for financial aid
 questions and larger gifts), location, social links, financial-aid form, the
 Zeffy donation campaign, tax ID, `mailingListAction`, how many programs the
 home page shows (`homeProgramCount`), program areas, and the header
-(`mainNav`) and footer (`footerNav`) menus. A header item's `menu`
-lists the links in its drop-down menu; Programs lists the program areas that
-have a page, then the calendar. Change a value here, never by typing it into
-a page.
+(`mainNav`) and footer (`footerNav`) menus. A header item's `menu` lists the
+links in its drop-down menu (a link with `icon` comes after a rule, with that
+icon); Programs lists the program areas that have a page, then the calendar.
+Change a value here, never by typing it into a page.
 
 #### Newsletter
 
@@ -984,8 +984,6 @@ guide).
 | `AreaPage` | A whole program-area page: Women’s Learning |
 | `AreaPrograms` | An area's programs that are not over: open and ongoing ones by format, then Coming soon and Registration closed |
 | `EventCalendar` | The calendar of sessions, a month at a time (see Calendar) |
-| `CalendarPreview` | What's on, on the home page: the visitor's month, small, and the next sessions (see Home page) |
-| `MiniMonth` | A small month with a dot for each session, for `EventCalendar` on smaller screens and `CalendarPreview` |
 | `TeamCard` | A person |
 | `Photo` | A photo slot (`slot=`) or a specific image (`image=`), with the pattern fallback (never for people; see Photos) |
 | `Collage` | Three photo slots side by side, the same size, with captions |

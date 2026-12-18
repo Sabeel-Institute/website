@@ -384,8 +384,6 @@ export const shortDay = (d: Date) => `${DAYS_SHORT[d.getUTCDay()]}, ${md(d)}`;
 const dayFormat = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
 /** Days in a row as the calendar words them: "Saturday, December 5", "Mon, Dec 21 – Thu, Dec 24". */
 export const dayRange = (a: Date, b: Date) => (+a === +b ? dayFormat.format(a) : `${shortDay(a)} – ${shortDay(b)}`);
-/** A day's weekday and month in short, and its number, for a date tile: Thu, Dec, 24. */
-export const dayParts = (d: Date) => ({ weekday: DAYS_SHORT[d.getUTCDay()]!, month: MONTHS[d.getUTCMonth()]!, day: d.getUTCDate() });
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const and = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} & ${xs.at(-1)}`);
 const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;

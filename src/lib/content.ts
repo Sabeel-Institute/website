@@ -391,15 +391,15 @@ export const CALENDAR_AHEAD = 3;
 const CALENDAR_SPARE = 2;
 
 /**
- * The calendar, from this month in Houston: the day it is built (`built`);
- * its months, each as its first day, through the last day a schedule with an
- * end meets, and at least `CALENDAR_AHEAD + CALENDAR_SPARE` months after this
- * one; that last day (`ends`), from which visitors' browsers pick how far to
- * show; and the runs of sessions in those months, in order of first day and
- * time. Completed programs give their sessions before the day it is built,
- * the days they were held. Programs with only `date` have none.
+ * The calendar, from this month in Houston: its months, each as its first
+ * day, through the last day a schedule with an end meets, and at least
+ * `CALENDAR_AHEAD + CALENDAR_SPARE` months after this one; that last day
+ * (`ends`), from which visitors' browsers pick how far to show; and the runs
+ * of sessions in those months, in order of first day and time. Completed
+ * programs give their sessions before the day it is built, the days they
+ * were held. Programs with only `date` have none.
  */
-export async function getCalendar(): Promise<{ built: Date; months: Date[]; ends?: Date; runs: Run[] }> {
+export async function getCalendar(): Promise<{ months: Date[]; ends?: Date; runs: Run[] }> {
   const [year, month, day] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' })
     .format(new Date())
     .split('-')
@@ -439,7 +439,7 @@ export async function getCalendar(): Promise<{ built: Date; months: Date[]; ends
       latest.set(key, runs.at(-1)!);
     }
   }
-  return { built, months, ends, runs };
+  return { months, ends, runs };
 }
 
 /* ---------- Gallery ---------- */

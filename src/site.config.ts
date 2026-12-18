@@ -83,8 +83,8 @@ export const areas: Record<
   },
 };
 
-/** A link in a menu. */
-export type NavLink = { label: string; href: string };
+/** A link in a menu; `icon` sets it apart, after a rule, with that icon. */
+export type NavLink = { label: string; href: string; icon?: 'calendar' };
 
 /**
  * `match` lists extra path prefixes that mark the item as the current section;
@@ -100,7 +100,7 @@ export const mainNav: NavItem[] = [
     label: 'Programs',
     href: '/programs/',
     match: ['/past-programs/', '/calendar/'],
-    menu: [...areaLinks, { label: 'Calendar', href: '/calendar/' }],
+    menu: [...areaLinks, { label: 'Calendar', href: '/calendar/', icon: 'calendar' }],
   },
   { label: 'Hikam Foundations', href: '/hikam-foundations/' },
   { label: 'About', href: '/about/' },
