@@ -45,7 +45,7 @@ export function renderSummary({ pages, shown, groups, summary, viewports }) {
   <ul class="legend">${Object.entries(KIND_LABEL).map(([kind, label]) => `<li class="k-${kind}">${label}</li>`).join('')}</ul>
   ${pictured.map((group, index) => change(group, index, viewports, different)).join('\n')}${
     rest.length
-      ? `\n  <p>And ${rest.length} more:</p>\n  <ul class="plain">${rest.map((group) => `<li>${describeArea(Object.values(group.screens)[0].area)} ${onPages(group, different)}</li>`).join('')}</ul>`
+      ? `\n  <p>And ${rest.length} more:</p>\n  <ul class="plain">${rest.map((group) => `<li>${describeArea(Object.values(group.screens)[0].area, sameHeading(group))} ${onPages(group, different)}</li>`).join('')}</ul>`
       : ''
   }`,
       ),
@@ -188,13 +188,17 @@ function describe(change) {
 
 const LIST_MAX = 8;
 
-function describeArea(area) {
+// heading: the heading every page the area is on has above it, if any.
+function describeArea(area, heading) {
   const lines = area.changes.slice(0, LIST_MAX).map((change) => `<li class="k-${KIND_CLASS[change.kind]}">${describe(change)}</li>`);
   if (area.changes.length > LIST_MAX) lines.push(`<li>and ${area.changes.length - LIST_MAX} more changes here</li>`);
-  const section = area.changes.find((change) => change.section)?.section;
-  const under = section && !area.changes.every((change) => change.text === section) ? `<p class="under">Under ${quote(section, 80)}</p>` : '';
+  const under = heading && !area.changes.every((change) => change.text === heading) ? `<p class="under">Under ${quote(heading, 80)}</p>` : '';
   return `${under}<ul class="what">${lines.join('')}</ul>`;
 }
+
+// A heading named only when the change comes under it on every page: a
+// footer's heading differs from page to page.
+const sameHeading = (group) => (group.headings.size === 1 ? [...group.headings][0] : '');
 
 let changeId = 0;
 
@@ -220,7 +224,7 @@ function change(group, index, viewports, different) {
         return `<figure><figcaption>${capitalize(kind)}</figcaption><div class="crop"><img src="${escape(crop.src)}" width="${crop.width}" height="${crop.height}" alt="${capitalize(kind)} on a ${label}" loading="lazy" decoding="async">${marks}</div>${crop.cut ? '<p class="cut">The picture ends here; the change goes on below.</p>' : ''}</figure>`;
       };
       const wide = Math.max(crops.before.width, crops.after.width) > 900 ? ' wide' : '';
-      return `<div class="pair${wide}" data-screen="${label}"${label === first ? '' : ' hidden'}>${describeArea(area)}<div class="sides">${side('before')}${side('after')}</div></div>`;
+      return `<div class="pair${wide}" data-screen="${label}"${label === first ? '' : ' hidden'}>${describeArea(area, sameHeading(group))}<div class="sides">${side('before')}${side('after')}</div></div>`;
     })
     .join('');
   return `<article class="change" data-change="${id}">

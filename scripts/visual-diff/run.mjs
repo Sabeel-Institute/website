@@ -242,14 +242,18 @@ function groupChanges(pages) {
       if (!shot.differs) continue;
       for (const area of shot.changes.areas) {
         let group = groups.get(area.signature);
-        if (!group) groups.set(area.signature, (group = { pages: [], screens: {} }));
+        if (!group) groups.set(area.signature, (group = { pages: [], screens: {}, headings: new Set() }));
         if (!group.pages.includes(page)) group.pages.push(page);
+        group.headings.add(heading(area));
         group.screens[label] ??= { page, shot, area };
       }
     }
   }
   return [...groups.values()].sort((a, b) => b.pages.length - a.pages.length);
 }
+
+// The heading the area's first change comes under.
+const heading = (area) => area.changes.find((change) => change.section)?.section ?? '';
 
 // Writes pictures of one area of a page, before and after, cut from the
 // screenshots with some of the page around it. Both pictures cover the same
