@@ -4,7 +4,9 @@
 //
 // Both builds are served locally. Playwright's Chromium screenshots, in both
 // builds, each page whose HTML differs, on a phone and a desktop screen, and
-// pixelmatch compares the screenshots pixel for pixel. A
+// pixelmatch compares the screenshots pixel for pixel. For a page that
+// differs, changes.mjs pairs what the two versions show and says what
+// changed, from the lists collect.mjs makes of each. A
 // page that cannot be captured is reported as such rather than stopping the
 // run. The report folder holds index.html (the page reviewers read),
 // summary.json (counts for the pull request comment) and the images it shows.
@@ -23,6 +25,8 @@ import { parseArgs } from 'node:util';
 import pixelmatch from 'pixelmatch';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
+import { findChanges } from './changes.mjs';
+import { collect } from './collect.mjs';
 import { renderSummary } from './summary.mjs';
 
 const VIEWPORTS = [
@@ -39,6 +43,14 @@ const CLOCK = new Date('2026-01-01T12:00:00Z');
 // Pages that look different are captured a second time, and the second result
 // stands, when there are at most this many of them.
 const RECHECK_MAX = 40;
+// Changes shown with pictures; the report lists any more in words. A change
+// that looks the same on several pages counts once.
+const PICTURED_MAX = 60;
+// Pixels of the page beside and above and below a change in its pictures,
+// so the heading it comes under is usually in them, and their most height.
+const CROP_SIDE = 48;
+const CROP_MARGIN = 120;
+const CROP_HEIGHT = 1600;
 // Screenshots taken at the same time on the first pass: GitHub's runners
 // have four cores, and more at once can crash Chromium on the tallest pages.
 const CAPTURES = Math.min(os.availableParallelism(), 4);
@@ -75,7 +87,7 @@ async function main() {
   const { before, after, out } = await readArgs();
   const pages = await classifyPages(before, after);
   const work = await fs.mkdtemp(path.join(os.tmpdir(), 'visual-diff-'));
-  const shown = await compareAndPublish(pages, { before, after, work, out }).finally(() =>
+  const { shown, groups } = await compareAndPublish(pages, { before, after, work, out }).finally(() =>
     fs.rm(work, { recursive: true, force: true }),
   );
 
@@ -88,7 +100,7 @@ async function main() {
     unchanged: count('unchanged', 'same'),
   };
   await fs.writeFile(path.join(out, 'summary.json'), `${JSON.stringify(summary, null, 2)}\n`);
-  await fs.writeFile(path.join(out, 'index.html'), renderSummary({ pages, shown, summary, viewports: VIEWPORTS }));
+  await fs.writeFile(path.join(out, 'index.html'), renderSummary({ pages, shown, groups, summary, viewports: VIEWPORTS }));
   console.log(
     `${summary.different} different, ${summary.added} added, ${summary.removed} removed, ` +
       `${summary.failed} not captured, ${summary.unchanged} unchanged. Report: ${path.join(out, 'index.html')}`,
@@ -208,7 +220,71 @@ async function compareAndPublish(pages, { before, after, work, out }) {
   await eachLimit(shown, Math.max(1, Math.min(os.availableParallelism(), 4)), async (page, index) => {
     page.images = await publishImages(page, index, out);
   });
-  return shown;
+  const groups = groupChanges(pages);
+  await eachLimit(groups.slice(0, PICTURED_MAX), Math.max(1, Math.min(os.availableParallelism(), 4)), async (group, index) => {
+    for (const [label, example] of Object.entries(group.screens)) {
+      example.crops = await publishCrops(example, path.join(work, `crop-${index}-${label}`), path.join(out, 'images', `change-${index}-${label}`));
+    }
+  });
+  return { shown, groups };
+}
+
+// The changes of every page that looks different, each change once: an area
+// of a page that changed the same way on other pages or the other screen
+// (a new line in the footer, say) is one group, which names its pages.
+// Groups on more pages come first, then in the order of the pages.
+function groupChanges(pages) {
+  const groups = new Map();
+  for (const page of pages) {
+    if (page.status !== 'different') continue;
+    for (const { label } of VIEWPORTS) {
+      const shot = page.shots[label];
+      if (!shot.differs) continue;
+      for (const area of shot.changes.areas) {
+        let group = groups.get(area.signature);
+        if (!group) groups.set(area.signature, (group = { pages: [], screens: {}, headings: new Set() }));
+        if (!group.pages.includes(page)) group.pages.push(page);
+        group.headings.add(heading(area));
+        group.screens[label] ??= { page, shot, area };
+      }
+    }
+  }
+  return [...groups.values()].sort((a, b) => b.pages.length - a.pages.length);
+}
+
+// The heading the area's first change comes under.
+const heading = (area) => area.changes.find((change) => change.section)?.section ?? '';
+
+// Writes pictures of one area of a page, before and after, cut from the
+// screenshots with some of the page around it. Both pictures cover the same
+// columns, so they line up side by side. Returns them with each change's
+// rectangle on each, in percent of the picture.
+async function publishCrops({ shot, area }, scratch, target) {
+  const crops = {};
+  const x0 = Math.max(0, Math.floor(Math.min(area.before[0], area.after[0]) - CROP_SIDE));
+  const x1 = Math.ceil(Math.max(area.before[0] + area.before[2], area.after[0] + area.after[2]) + CROP_SIDE);
+  for (const side of ['before', 'after']) {
+    const { width, height } = await sharp(shot[side]).metadata();
+    const r = area[side];
+    const left = Math.min(x0, width - 1);
+    const top = Math.min(height - 1, Math.max(0, Math.floor(r[1] - CROP_MARGIN)));
+    const box = {
+      left,
+      top,
+      width: Math.max(1, Math.min(width, x1) - left),
+      height: Math.max(1, Math.min(height, Math.ceil(r[1] + r[3] + CROP_MARGIN), top + CROP_HEIGHT) - top),
+    };
+    await sharp(shot[side]).extract(box).png({ compressionLevel: 1 }).toFile(`${scratch}-${side}.png`);
+    const marks = area.changes
+      .filter((change) => change.missing !== side && !(side === 'before' && change.kind === 'added') && !(side === 'after' && change.kind === 'removed'))
+      .map((change) => {
+        const [x, y, w, h] = change[side];
+        const pct = (n, of) => +((100 * n) / of).toFixed(3);
+        return { kind: change.kind, left: pct(x - box.left, box.width), top: pct(y - box.top, box.height), width: pct(w, box.width), height: pct(h, box.height) };
+      });
+    crops[side] = { ...(await publish(`${scratch}-${side}.png`, `${target}-${side}`)), marks, cut: r[1] + r[3] + CROP_MARGIN > box.top + box.height };
+  }
+  return crops;
 }
 
 /** Runs `fn` over `items`, at most `limit` at a time, keeping their order. */
@@ -325,7 +401,8 @@ async function capture(pages, before, after, dir, limit) {
 
 // Loads one page in its own browser context and screenshots the whole of it.
 // Reduced motion, a fixed clock, and a seeded Math.random make two loads of
-// the same page behave the same way. Returns the images and fonts still
+// the same page behave the same way. Writes what the page shows, from
+// collect(), next to the screenshot. Returns the images and fonts still
 // loading when the wait ran out.
 async function screenshot(browser, { url, viewport, file }) {
   const context = await browser.newContext({
@@ -346,6 +423,7 @@ async function screenshot(browser, { url, viewport, file }) {
     await page.goto(url, { waitUntil: 'domcontentloaded' });
     const pending = await page.evaluate(settle, WAIT);
     await page.screenshot({ path: file, fullPage: true });
+    await fs.writeFile(itemsFile(file), JSON.stringify(await page.evaluate(collect)));
     return pending;
   } finally {
     await context.close();
@@ -411,11 +489,14 @@ async function settle(wait) {
   return pending;
 }
 
+const itemsFile = (screenshot) => screenshot.replace(/\.png$/, '.json');
+
 const encodeRoute = (route) => route.split('/').map(encodeURIComponent).join('/');
 
 // Compares two screenshots exactly. Screenshots of different sizes are
 // compared on the larger size, where pixels only one of them has count as
-// changed. Writes the difference image to diffFile when they differ.
+// changed. Writes the difference image to diffFile when they differ, and
+// finds what changed between them (changes.mjs).
 async function compare(shot, diffFile) {
   const [a, b] = await Promise.all([fs.readFile(shot.before), fs.readFile(shot.after)]);
   if (a.equals(b)) return { differs: false, mismatch: 0 };
@@ -437,30 +518,35 @@ async function compare(shot, diffFile) {
   const commonHeight = Math.min(one.info.height, two.info.height);
   const pixels = new Uint32Array(diff.buffer, diff.byteOffset, width * height);
   const changed = new Uint32Array(new Uint8Array([...CHANGED, 255]).buffer)[0];
-  const bands = [];
   let count = 0;
+  const bounds = [Infinity, Infinity, -1, -1];
   for (let y = 0; y < height; y++) {
-    let rowChanged = false;
     for (let x = 0; x < width; x++) {
       const i = y * width + x;
       if (x >= commonWidth || y >= commonHeight) pixels[i] = changed;
-      if (pixels[i] === changed) {
-        count++;
-        rowChanged = true;
-      }
+      if (pixels[i] !== changed) continue;
+      count++;
+      [bounds[0], bounds[1], bounds[2], bounds[3]] = [Math.min(bounds[0], x), Math.min(bounds[1], y), Math.max(bounds[2], x), Math.max(bounds[3], y)];
     }
-    if (!rowChanged) continue;
-    // Changed rows closer than 60 pixels form one band.
-    const last = bands.at(-1);
-    if (last && y - last[1] <= 60) last[1] = y;
-    else bands.push([y, y]);
   }
   // The files can differ while the pixels are the same.
   if (!count) return { differs: false, mismatch: 0 };
   await sharp(diff, { raw: { width, height, channels: 4 } })
     .png({ compressionLevel: 1 })
     .toFile(diffFile);
-  return { differs: true, diff: diffFile, bands, mismatch: (100 * count) / (width * height) };
+  const side = async (png, file) => ({
+    items: JSON.parse(await fs.readFile(itemsFile(file), 'utf8')),
+    image: { data: png.data, width: png.info.width, height: png.info.height },
+  });
+  const changes = findChanges(await side(one, shot.before), await side(two, shot.after));
+  // Pixels can differ where nothing on the page explains it, such as a
+  // shift of part of a pixel: then the area is wherever they differ.
+  if (!changes.areas.length) {
+    const r = [bounds[0], bounds[1], bounds[2] - bounds[0] + 1, bounds[3] - bounds[1] + 1];
+    const change = { kind: 'other', what: 'region', before: r, after: r };
+    changes.areas.push({ before: r, after: r, changes: [change], signature: `pixels|${shot.index}|${r}` });
+  }
+  return { differs: true, diff: diffFile, changes, mismatch: (100 * count) / (width * height) };
 }
 
 // Writes the images the summary shows for a page into out/images: the new
@@ -478,7 +564,8 @@ async function publishImages(page, index, out) {
         before: await publish(shot.before, name('before')),
         after: await publish(shot.after, name('after')),
         diff: await publish(shot.diff, name('diff')),
-        changes: shot.bands,
+        changes: shot.changes.areas.map((area) => [Math.round(area.after[1])]),
+        shifts: shot.changes.shifts,
       };
     }
   }

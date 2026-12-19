@@ -221,11 +221,13 @@ JSON
 
 Each pull request's preview includes a report at `<preview URL>/_visual-diff/`,
 linked from the **Visual changes** line of the preview comment and from the
-`visual changes` status. It lists the pages that look different from `main`,
-new pages, removed pages, and pages that could not be captured, with
-screenshots on a phone (390 × 844) and a desktop (1440 × 900) screen that
-reviewers can compare with a slider, side by side, or with the changed pixels
-marked in pink.
+`visual changes` status. It starts with what changed on the pages that look
+different from `main`, on a phone (390 × 844) and a desktop (1440 × 900)
+screen: each change once, however many pages it is on, in words and in
+pictures of that part of the page before and after with the changes
+outlined. Then it shows whole-page screenshots, which reviewers can compare
+with a slider, side by side, or with the changed pixels marked in pink, and
+new pages, removed pages, and pages that could not be captured.
 
 ```mermaid
 flowchart LR
@@ -269,6 +271,19 @@ flowchart LR
   report is unaffected. Animations the browser draws itself (animated GIFs, an
   indeterminate progress bar, a marquee) cannot be held still and would show
   as changes.
+- For each page that looks different, `changes.mjs` works out what changed
+  from the list `collect.mjs` makes of what each version shows: blocks of
+  text, images, icons, form fields, and boxes (anything with a background,
+  border, or shadow), with where each is drawn. It pairs the two lists (an
+  item kept in the same order, moved elsewhere in it, or edited in place),
+  compares each pair's pixels, and reports what was added, removed, edited,
+  moved, restyled, or resized. A pair whose pixels are the same in another
+  place only moved and is counted, not reported. What differs between
+  items, such as a line or a background, is found by comparing each pixel
+  with the one it came from under the shift of the items near it. Changes
+  close together are one area of the page, and areas that changed the same
+  way on several pages or on both screens (a new line in the footer, say)
+  are one change in the report, which shows pictures of at most 60 of them.
 - The report is uploaded as the `visual-diff` artifact (kept 7 days).
   `preview.yml` adds it to the preview under `/_visual-diff/` if it is under
   50 MB and its `summary.json` is a single object of five whole-number

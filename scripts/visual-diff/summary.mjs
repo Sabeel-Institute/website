@@ -9,13 +9,15 @@ const count = (n, one, many) => `<strong>${n}</strong> ${n === 1 ? one : many}`;
 const capitalize = (word) => word[0].toUpperCase() + word.slice(1);
 
 // pages: every page, in route order. shown: the pages with images, most
-// changed first.
-export function renderSummary({ pages, shown, summary, viewports }) {
+// changed first. groups: what changed on the pages that look different, each
+// change once, with the pages it is on (run.mjs).
+export function renderSummary({ pages, shown, groups, summary, viewports }) {
   const cards = (status) =>
     shown
       .filter((page) => page.status === status)
       .map((page) => card(page, viewports))
       .join('\n');
+  const different = pages.filter((page) => page.status === 'different').length;
   const unshown = pages.filter((page) => ['different', 'added', 'removed'].includes(page.status) && !page.images);
   const same = pages.filter((page) => page.status === 'same');
   const failed = pages.filter((page) => page.status === 'failed');
@@ -33,8 +35,30 @@ export function renderSummary({ pages, shown, summary, viewports }) {
   if (!summary.different && !summary.added && !summary.removed && !summary.failed) {
     sections.push(section('No visual changes', '<p>Every page looks exactly as it does on main.</p>'));
   }
+  if (groups.length) {
+    const pictured = groups.filter((group) => Object.values(group.screens).some((example) => example.crops));
+    const rest = groups.slice(pictured.length);
+    sections.push(
+      section(
+        groups.length === 1 ? 'What changed' : `What changed: ${groups.length} changes`,
+        `<p>Each change is shown once, however many pages it is on. Content that only moved, because something above it changed, is not marked.</p>
+  <ul class="legend">${Object.entries(KIND_LABEL).map(([kind, label]) => `<li class="k-${kind}">${label}</li>`).join('')}</ul>
+  ${pictured.map((group, index) => change(group, index, viewports, different)).join('\n')}${
+    rest.length
+      ? `\n  <p>And ${rest.length} more:</p>\n  <ul class="plain">${rest.map((group) => `<li>${describeArea(Object.values(group.screens)[0].area, sameHeading(group))} ${onPages(group, different)}</li>`).join('')}</ul>`
+      : ''
+  }`,
+      ),
+    );
+  }
+  const whole = cards('different');
   sections.push(
-    section('Pages that look different', cards('different')),
+    whole
+      ? section(
+          'Whole pages',
+          `<p>Before and after screenshots of the pages that look different, with the largest changes first. Compare them with the slider, side by side, or with the changed pixels marked in pink.</p>\n${whole}`,
+        )
+      : '',
     section('New pages', cards('added')),
     section('Removed pages', cards('removed')),
   );
@@ -97,6 +121,118 @@ ${sections.filter(Boolean).join('\n')}
 
 const STATUS = { different: 'looks different', added: 'new page', removed: 'removed' };
 
+const KIND_LABEL = { added: 'Added', removed: 'Removed', changed: 'Changed', moved: 'Moved', other: 'Other' };
+const KIND_CLASS = { added: 'added', removed: 'removed', edited: 'changed', restyled: 'changed', resized: 'changed', looks: 'changed', moved: 'moved', other: 'other' };
+
+const quote = (text, max = 100) => {
+  const words = String(text ?? '');
+  return `“${escape(words.length > max ? `${words.slice(0, max - 1)}…` : words)}”`;
+};
+
+// Which pages a change is on: the page, or how many, with their list.
+function onPages(group, different) {
+  if (group.pages.length === 1) return `<span class="where">on ${pageLink(group.pages[0])}</span>`;
+  const all = group.pages.length === different ? `every page that changed (${different})` : `${group.pages.length} pages`;
+  return `<details class="where"><summary>on ${all}</summary><ul class="plain">${group.pages.map((page) => `<li>${pageLink(page)}</li>`).join('')}</ul></details>`;
+}
+
+// The words of an edited text, with what was taken out and put in marked and
+// a few words around them.
+function textChange(old, now) {
+  const a = old.split(' ');
+  const b = now.split(' ');
+  let start = 0;
+  while (start < a.length && start < b.length && a[start] === b[start]) start++;
+  let end = 0;
+  while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
+  const AROUND = 6;
+  const lead = a.slice(Math.max(0, start - AROUND), start).join(' ');
+  const tail = a.slice(a.length - end, a.length - end + AROUND).join(' ');
+  const taken = a.slice(start, a.length - end).join(' ');
+  const put = b.slice(start, b.length - end).join(' ');
+  return `“${start > AROUND ? '…' : ''}${escape(lead)}${lead ? ' ' : ''}${taken ? `<del>${escape(taken)}</del>` : ''}${taken && put ? ' ' : ''}${put ? `<ins>${escape(put)}</ins>` : ''}${tail ? ' ' : ''}${escape(tail)}${end > AROUND ? '…' : ''}”`;
+}
+
+const THING = { image: 'Image', icon: 'Icon', field: 'Form field', box: 'Box', region: 'Area' };
+const fileName = (key) => escape(decodeURIComponent(String(key).replace(/^image:/, '').split('/').pop()));
+const styleList = (styles) =>
+  styles.map((s) => `${escape(s.name)} ${escape(s.from)} → ${escape(s.to)}`).join('; ');
+
+// One sentence for one change.
+function describe(change) {
+  const thing = change.what === 'text' ? '' : THING[change.what];
+  const what = change.text ? quote(change.text) : change.what === 'image' ? fileName(change.key) : '';
+  switch (change.kind) {
+    case 'added':
+      return thing ? `New ${thing.toLowerCase()} ${what}` : `New text ${what}`;
+    case 'removed':
+      return thing ? `${thing} removed ${what}` : `Text removed ${what}`;
+    case 'edited':
+      if (change.what === 'text') return `Text changed: ${textChange(change.old, change.new)}${change.styles.length ? ` (and ${styleList(change.styles)})` : ''}`;
+      if (change.what === 'image') return `Image replaced${what ? `: ${what}` : ''}`;
+      return `${thing} replaced`;
+    case 'moved': {
+      const from = change.from && change.from !== change.section ? ` from under ${quote(change.from, 60)}` : '';
+      return `${thing || 'Text'} moved${from}${what ? `: ${what}` : ''}`;
+    }
+    case 'restyled':
+      return `${thing ? `${thing} ` : ''}${what ? `${what} ` : ''}changed style: ${styleList(change.styles)}`;
+    case 'resized':
+      return `${thing ? `${thing} ` : ''}${what ? `${what} ` : ''}changed size`;
+    case 'looks':
+      return `${thing ? `${thing} ` : ''}${what ? `${what} ` : ''}looks different`;
+    default:
+      return 'Background, border, or spacing changed';
+  }
+}
+
+const LIST_MAX = 8;
+
+// heading: the heading every page the area is on has above it, if any.
+function describeArea(area, heading) {
+  const lines = area.changes.slice(0, LIST_MAX).map((change) => `<li class="k-${KIND_CLASS[change.kind]}">${describe(change)}</li>`);
+  if (area.changes.length > LIST_MAX) lines.push(`<li>and ${area.changes.length - LIST_MAX} more changes here</li>`);
+  const under = heading && !area.changes.every((change) => change.text === heading) ? `<p class="under">Under ${quote(heading, 80)}</p>` : '';
+  return `${under}<ul class="what">${lines.join('')}</ul>`;
+}
+
+// A heading named only when the change comes under it on every page: a
+// footer's heading differs from page to page.
+const sameHeading = (group) => (group.headings.size === 1 ? [...group.headings][0] : '');
+
+let changeId = 0;
+
+// One change: what it is, the pages it is on, and pictures of it before and
+// after on each screen it is on.
+function change(group, index, viewports, different) {
+  const id = ++changeId;
+  const labels = viewports.map((v) => v.label).filter((label) => group.screens[label]);
+  const first = labels.at(-1);
+  const screens = labels.length > 1
+    ? `<fieldset class="toggle"><legend>Screen</legend>${labels
+        .map((label) => `<label><input type="radio" name="cscreen-${id}" value="${label}"${label === first ? ' checked' : ''}> ${capitalize(label)}</label>`)
+        .join('')}</fieldset>`
+    : `<p class="screen-only">${capitalize(labels[0])} only</p>`;
+  const pictures = labels
+    .map((label) => {
+      const { crops, area } = group.screens[label];
+      const side = (kind) => {
+        const crop = crops[kind];
+        const marks = crop.marks
+          .map((m) => `<span class="mark k-${KIND_CLASS[m.kind]}" style="left:${m.left}%;top:${m.top}%;width:${m.width}%;height:${m.height}%"></span>`)
+          .join('');
+        return `<figure><figcaption>${capitalize(kind)}</figcaption><div class="crop"><img src="${escape(crop.src)}" width="${crop.width}" height="${crop.height}" alt="${capitalize(kind)} on a ${label}" loading="lazy" decoding="async">${marks}</div>${crop.cut ? '<p class="cut">The picture ends here; the change goes on below.</p>' : ''}</figure>`;
+      };
+      const wide = Math.max(crops.before.width, crops.after.width) > 900 ? ' wide' : '';
+      return `<div class="pair${wide}" data-screen="${label}"${label === first ? '' : ' hidden'}>${describeArea(area, sameHeading(group))}<div class="sides">${side('before')}${side('after')}</div></div>`;
+    })
+    .join('');
+  return `<article class="change" data-change="${id}">
+  <div class="change-head"><h3>${index + 1}.</h3>${onPages(group, different)}${screens}</div>
+  ${pictures}
+</article>`;
+}
+
 function section(heading, body) {
   if (!body) return '';
   return `<section>
@@ -136,14 +272,17 @@ function card(page, viewports) {
       <label><input type="radio" name="view-${id}" value="highlight"> Highlight changes</label>
     </fieldset>`
     : '';
-  return `<article class="page">
-  <h3>${pageLink(page)}</h3>
+  // A page that looks different can be folded away once reviewed.
+  const [open, close] = compare
+    ? [`<details class="page" open><summary><h3>${pageLink(page)}</h3></summary>`, '</details>']
+    : [`<article class="page">\n  <h3>${pageLink(page)}</h3>`, '</article>'];
+  return `${open}
   <div class="controls">
     <fieldset class="toggle"><legend>Screen</legend>${screens}</fieldset>
     ${views}
   </div>
   ${viewports.map((viewport) => shot(page, viewport)).join('\n  ')}
-</article>`;
+${close}`;
 }
 
 function shot(page, viewport) {
@@ -166,12 +305,15 @@ function shot(page, viewport) {
     <div class="stack">${img(kind, `${capitalize(kind)}: ${page.title} ${on}`)}</div>
   </div>`;
   }
+  const moved = images.shifts.reduce((n, s) => n + s.count, 0);
+  const note = moved ? `<p class="moved">${moved} ${moved === 1 ? 'item only moved' : 'items only moved'} ${on}, and look the same otherwise.</p>` : '';
   const jumps = images.changes
     .slice(0, 12)
     .map(([top], i) => `<button type="button" data-y="${top}">${i + 1}</button>`)
     .join('');
   const more = images.changes.length > 12 ? ` <span>and ${images.changes.length - 12} more</span>` : '';
   return `${open}; --pos: 50%">
+    ${note}
     <div class="toolbar">
       <input class="reveal" type="range" min="0" max="100" value="50" aria-label="Divider between before and after ${on}">
       <div class="jumps" role="group" aria-label="Go to change">Go to change ${jumps}${more}</div>
@@ -187,6 +329,11 @@ function shot(page, viewport) {
 }
 
 const SCRIPT = `
+for (const input of document.querySelectorAll('.change .toggle input')) {
+  input.addEventListener('change', () => {
+    for (const pair of input.closest('.change').querySelectorAll('.pair')) pair.hidden = pair.dataset.screen !== input.value;
+  });
+}
 for (const input of document.querySelectorAll('.reveal')) {
   input.addEventListener('input', () => input.closest('.shot').style.setProperty('--pos', input.value + '%'));
 }
@@ -259,5 +406,36 @@ a { color: var(--raspberry); }
 .page:has([value="side"]:checked) :is(.reveal, .divider) { display: none; }
 .page:has([value="highlight"]:checked) :is(.reveal, .divider, .before, .after, .labels span) { display: none; }
 .page:has([value="highlight"]:checked) :is(.diff, .labels .hl) { display: block; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; list-style: none; padding: 0; margin: 0 0 20px; font-size: 0.9rem; }
+.legend li::before { content: ""; display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px;
+  border: 3px solid var(--mark); border-radius: 3px; }
+.k-added { --mark: #2e7d32; } .k-removed { --mark: #c62828; } .k-changed { --mark: #83114f; }
+.k-moved { --mark: #b07d12; } .k-other { --mark: #1565c0; }
+details.page > summary { cursor: pointer; list-style-position: outside; }
+details.page > summary h3 { display: inline; }
+details.page[open] > summary { margin-bottom: 12px; }
+.moved { margin: 0 0 8px; font-size: 0.9rem; color: var(--ink-soft); }
+.change { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--gold);
+  border-radius: 14px; padding: 16px 20px; margin: 0 0 24px; }
+.change-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 8px; }
+.change-head h3 { margin: 0; font-size: 1.2rem; }
+.where summary { cursor: pointer; color: var(--raspberry); }
+.where ul { margin-top: 6px; columns: 2 260px; }
+.screen-only { margin: 0; font-size: 0.85rem; color: var(--ink-soft); }
+.under { margin: 0 0 4px; font-size: 0.85rem; color: var(--ink-soft); }
+.what { margin: 0 0 12px; padding-left: 0; list-style: none; }
+.what li { padding: 2px 0 2px 22px; position: relative; overflow-wrap: anywhere; }
+.what li::before { content: ""; position: absolute; left: 0; top: 7px; width: 10px; height: 10px; border: 3px solid var(--mark, var(--border-strong)); border-radius: 3px; }
+del { background: #fde2e2; color: #8e1b1b; text-decoration: line-through; }
+ins { background: #e0f2e1; color: #1b5e20; text-decoration: none; }
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.wide .sides { grid-template-columns: 1fr; }
+figure { margin: 0; min-width: 0; }
+figcaption { font-size: 0.85rem; font-weight: 600; color: var(--ink-soft); margin-bottom: 4px; }
+.crop { position: relative; width: fit-content; max-width: 100%; border: 1px solid var(--border); background: #fff; }
+.crop img { display: block; max-width: 100%; height: auto; }
+.mark { position: absolute; border: 3px solid var(--mark); border-radius: 4px; margin: -5px; padding: 2px; box-sizing: content-box; pointer-events: none; }
+.cut { margin: 4px 0 0; font-size: 0.85rem; color: var(--ink-soft); }
+@media (max-width: 640px) { .sides { grid-template-columns: 1fr; } }
 footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--ink-soft); font-size: 0.9rem; }
 `;
