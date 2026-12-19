@@ -56,7 +56,7 @@ export function renderSummary({ pages, shown, groups, summary, viewports }) {
     whole
       ? section(
           'Whole pages',
-          `<p>Before and after screenshots of the pages that look different, with the largest changes first.</p>\n${whole}`,
+          `<p>Before and after screenshots of the pages that look different, with the largest changes first. Compare them with the slider, side by side, or with the changed pixels marked in pink.</p>\n${whole}`,
         )
       : '',
     section('New pages', cards('added')),
@@ -268,10 +268,9 @@ function card(page, viewports) {
       <label><input type="radio" name="view-${id}" value="highlight"> Highlight changes</label>
     </fieldset>`
     : '';
-  // Pages that look different open on request: the changes above show what
-  // differs, and their screenshots load only when opened.
+  // A page that looks different can be folded away once reviewed.
   const [open, close] = compare
-    ? [`<details class="page"><summary><h3>${pageLink(page)}</h3></summary>`, '</details>']
+    ? [`<details class="page" open><summary><h3>${pageLink(page)}</h3></summary>`, '</details>']
     : [`<article class="page">\n  <h3>${pageLink(page)}</h3>`, '</article>'];
   return `${open}
   <div class="controls">
