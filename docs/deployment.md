@@ -252,9 +252,9 @@ flowchart LR
   generates under `_astro/` after a hash, so a page that loads a changed
   stylesheet, script, font, or image has changed HTML. The files outside
   `_astro/` (icons, the sitemap, robots.txt) are not drawn on any page.
-- [BackstopJS](https://github.com/garris/BackstopJS) screenshots the
-  remaining pages in both builds with Playwright's Chromium (the version
-  pinned in `scripts/visual-diff/package-lock.json`): whole pages, after the
+- [Playwright](https://playwright.dev) screenshots the remaining pages in
+  both builds with its Chromium (the version pinned in
+  `scripts/visual-diff/package-lock.json`), four at a time: whole pages, after the
   page, its images, and its fonts have loaded (each wait gives up after 10
   seconds), with reduced motion, a fixed clock, a repeatable `Math.random`,
   and every animation brought to a fixed state, so that two captures of an
@@ -262,8 +262,8 @@ flowchart LR
   then compares each pair exactly. Screenshots of different sizes are
   compared on the larger size, with the extra area counted as changed, so a
   page that starts to scroll sideways on a phone shows up. Pages that look
-  different, or whose screenshot failed, are captured a second time and the
-  second result stands (when 40 or fewer pages differ), which clears a rare
+  different, or whose screenshot failed, are captured a second time, one at
+  a time, and the second result stands (when 40 or fewer pages differ), which clears a rare
   one-off difference caused by timing on a busy machine. A page whose
   screenshot still fails is listed as not captured, and the rest of the
   report is unaffected. Animations the browser draws itself (animated GIFs, an
