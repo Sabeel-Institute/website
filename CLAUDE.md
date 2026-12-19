@@ -170,7 +170,7 @@
   on its small calendar page, set by an `is:inline` script right after it,
   which runs as the page is read, so the button never shows another day
   first (a module script runs after the first paint). The visual
-  comparison's fixed clock (2026-01-01, in `engine/before.cjs`) is before
+  comparison's fixed clock (2026-01-01, `CLOCK` in its `run.mjs`) is before
   every month built, so its screenshots show the build's month with no day
   marked.
 - The large calendar is a grid per week. Day numbers fill its first row;
@@ -332,47 +332,44 @@
   Tailwind reads class names only from `src/`
   outside `src/content/` (top of `global.css`), so content, docs, and tooling
   edits leave the stylesheet, and with it every other page's HTML, unchanged.
-- BackstopJS only takes the screenshots (its `reference` command, both
-  builds in one run); pixelmatch compares them exactly (threshold 0,
-  anti-aliasing counted), after padding both to the larger size. Exact
-  comparison works because capture is repeatable: screenshots use the
-  Chromium build that matches the Playwright version in
+- Playwright takes the screenshots, both builds in one run, `CAPTURES` (4)
+  at a time, each page in its own browser context; pixelmatch compares them
+  exactly (threshold 0, anti-aliasing counted), after padding both to the
+  larger size. Exact comparison works because capture is repeatable:
+  screenshots use the Chromium build that matches the Playwright version in
   `scripts/visual-diff/package-lock.json`, not the system Chrome, which lays
   some full-page screenshots out at the wrong width when its version is far
   from Playwright's. To check repeatability, compare a build with a copy of
   itself whose HTML files each have a comment appended: every page must come
   out the same.
-- `engine/before.cjs` sets reduced motion, a fixed clock, and a seeded
+- `screenshot` in `run.mjs` sets reduced motion, a fixed clock, and a seeded
   `Math.random` before each page loads. `run.mjs`'s local server makes lazy
   images eager and gives sticky elements their own layer (`will-change`), so
   identical builds give identical screenshots; the live pages are unchanged.
-  `engine/ready.cjs` waits for the page's load event, for every visible
-  image to be `complete` (`img.decode()` alone can reject before an image
-  has loaded, for example when its request is replaced), and for fonts, each
-  for at most 10 seconds, timed with `performance.now()` because
-  `before.cjs` freezes `Date.now()`. It decodes images one at a time:
+  `settle`, run in the page, waits for the page's load event, for every
+  visible image to be `complete` (`img.decode()` alone can reject before an
+  image has loaded, for example when its request is replaced), and for
+  fonts, each for at most 10 seconds, timed with `performance.now()` because
+  the fixed clock freezes `Date.now()`. It decodes images one at a time:
   decoding every flyer on Past Programs at once, in several captures in
-  parallel, can crash Chromium. If anything is still
-  loading it logs the files and calls `window.stop()` (Playwright's
+  parallel, can crash Chromium. If anything is still loading it returns the
+  files, which `run.mjs` logs, and calls `window.stop()` (Playwright's
   screenshot otherwise waits for a font that never loads). It then finishes
-  or cancels every Web Animation. A screenshot that still fails is replaced
-  by BackstopJS with a small placeholder, which `run.mjs` detects by its
-  width and reports as "could not capture", as it does a screenshot a
-  browser crash never wrote. Each step of the `visual-diff` job has its own time limit
-  because a step that times out fails (covered by `continue-on-error`), while
-  a job that times out is cancelled, which would stop the preview.
-- Pages that differ or fail are captured a second time and the second
-  result stands, when there are at most `RECHECK_MAX` (40) of them. On
-  GitHub's four-core runners a capture occasionally shows an image not yet
-  painted; the second capture clears it.
+  or cancels every Web Animation. A screenshot that fails, by a time limit
+  or a crash, is reported as "could not capture"; when a crash closes the
+  browser, the captures after it start a new one. Each step of the
+  `visual-diff` job has its own time limit because a step that times out
+  fails (covered by `continue-on-error`), while a job that times out is
+  cancelled, which would stop the preview.
+- Pages that differ or fail are captured a second time, one at a time, and
+  the second result stands, when there are at most `RECHECK_MAX` (40) of
+  them. On GitHub's four-core runners a capture occasionally shows an image
+  not yet painted, and the tallest pages (Past Programs, the staff guide)
+  can crash Chromium while others are captured beside them; the second
+  capture clears both.
 - The viewports and the 20-page cap are `VIEWPORTS` and `MAX_SHOWN` in
   `run.mjs`; the report's screen switch is generated from `VIEWPORTS`. Update
   the figures in `docs/deployment.md` and AGENTS.md when changing them.
-- BackstopJS requires Puppeteer when it loads, although it drives Playwright
-  here. `overrides` in `scripts/visual-diff/package.json` pins a Puppeteer
-  release whose dependencies have no known vulnerabilities, and
-  `allowScripts` (honoured by npm 11.18 and later) stops Puppeteer
-  downloading its own Chrome.
 - The ruleset requires `preview.yml`'s `preview` status (from GitHub
   Actions) as well as `build` and `change scope`, so a pull request cannot
   be merged before its preview is deployed. Staff agents often cannot start

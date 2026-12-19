@@ -2,9 +2,9 @@
 //
 //   node scripts/visual-diff/run.mjs --before <dist> --after <dist> --out <dir>
 //
-// Both builds are served locally. BackstopJS screenshots, in both builds, each
-// page whose HTML differs, on a phone and a desktop screen, and pixelmatch
-// compares the screenshots pixel for pixel. A
+// Both builds are served locally. Playwright's Chromium screenshots, in both
+// builds, each page whose HTML differs, on a phone and a desktop screen, and
+// pixelmatch compares the screenshots pixel for pixel. A
 // page that cannot be captured is reported as such rather than stopping the
 // run. The report folder holds index.html (the page reviewers read),
 // summary.json (counts for the pull request comment) and the images it shows.
@@ -17,11 +17,11 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import { createServer } from 'node:http';
-import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import pixelmatch from 'pixelmatch';
+import { chromium } from 'playwright';
 import sharp from 'sharp';
 import { renderSummary } from './summary.mjs';
 
@@ -30,9 +30,18 @@ const VIEWPORTS = [
   { label: 'desktop', width: 1440, height: 900 },
 ];
 const MAX_SHOWN = 20;
+// How long a page may take to load its images and fonts before it is
+// screenshotted as it is.
+const WAIT = 10000;
+// The clock every page sees, so that anything worked out from today's date
+// is the same in both builds.
+const CLOCK = new Date('2026-01-01T12:00:00Z');
 // Pages that look different are captured a second time, and the second result
 // stands, when there are at most this many of them.
 const RECHECK_MAX = 40;
+// Screenshots taken at the same time on the first pass: GitHub's runners
+// have four cores, and more at once can crash Chromium on the tallest pages.
+const CAPTURES = Math.min(os.availableParallelism(), 4);
 // Colour of changed pixels in the difference images.
 const CHANGED = [255, 0, 255];
 // WebP cannot encode taller images; those are published as JPEG, and images
@@ -182,14 +191,16 @@ async function compareAndPublish(pages, { before, after, work, out }) {
   console.log(`${pages.length} pages, ${compared.length} to compare`);
   for (const page of compared) page.kind = page.status;
   if (compared.length) {
-    await assess(compared, before, after, path.join(work, 'first'));
+    await assess(compared, before, after, path.join(work, 'first'), CAPTURES);
     // Captures are repeatable, but a rare timing problem on a busy machine can
-    // still spoil one. Pages that look different or failed are captured again,
-    // unless so many changed that one spoiled capture would not matter.
+    // still spoil one, and a very tall page can crash Chromium while others
+    // are captured beside it. Pages that look different or failed are captured
+    // again, one at a time, unless so many changed that one spoiled capture
+    // would not matter.
     const recheck = compared.filter((page) => page.status === 'different' || page.status === 'failed');
     if (recheck.length && recheck.length <= RECHECK_MAX) {
       console.log(`Capturing again the pages that differ or failed: ${recheck.length}`);
-      await assess(recheck, before, after, path.join(work, 'again'));
+      await assess(recheck, before, after, path.join(work, 'again'), 1);
     }
   }
   const shown = pick(pages);
@@ -215,8 +226,8 @@ async function eachLimit(items, limit, fn) {
 // Screenshots the pages in both builds into dir and sets each page's status:
 // failed if a screenshot failed, otherwise added or removed as classified, or
 // different or same once the screenshots of a changed page are compared.
-async function assess(pages, before, after, dir) {
-  const shots = await capture(pages, before, after, dir);
+async function assess(pages, before, after, dir, limit) {
+  const shots = await capture(pages, before, after, dir, limit);
   await eachLimit(pages, Math.max(1, Math.min(os.availableParallelism(), 4)), async (page) => {
     page.shots = shots.get(page.route);
     page.failures = Object.entries(page.shots).flatMap(([label, shot]) => shot.failed.map((side) => `${side} on a ${label}`));
@@ -249,88 +260,155 @@ function score(page) {
   return Math.max(...Object.values(page.shots).map((shot) => shot.mismatch));
 }
 
-// Screenshots the given pages in both builds with BackstopJS into dir.
-// Returns, for each route and viewport, the two screenshot files.
-async function capture(pages, before, after, dir) {
+// Screenshots the given pages in both builds into dir, limit at a time.
+// Returns, for each route and viewport, the two screenshot files and the
+// sides whose screenshot failed.
+async function capture(pages, before, after, dir, limit) {
   const servers = await Promise.all([serve(before), serve(after)]);
   const urls = servers.map((server) => `http://127.0.0.1:${server.address().port}`);
-  const shotsDir = path.join(dir, 'shots');
-  // BackstopJS writes its own temporary files to the system temp folder when
-  // it first loads; send them into the work folder, which is removed
-  // afterwards.
   await fs.mkdir(dir, { recursive: true });
-  process.env.TMPDIR = dir;
-  const backstop = createRequire(import.meta.url)('backstopjs');
-  const concurrency = Math.min(os.availableParallelism(), 8);
-  const scenarios = ['before', 'after'].flatMap((side, s) =>
-    pages.map((page) => ({
-      label: `${side} ${page.route}`,
-      url: urls[s] + encodeRoute(page.route),
-      // ready.cjs waits for the rest of the page, with a time limit.
-      engineOptions: { gotoParameters: { waitUntil: 'domcontentloaded' } },
-    })),
+  const jobs = ['before', 'after'].flatMap((side, s) =>
+    pages.flatMap((page, index) =>
+      VIEWPORTS.map((viewport) => ({
+        side,
+        page,
+        viewport,
+        url: urls[s] + encodeRoute(page.route),
+        file: path.join(dir, `${side}-${index}-${viewport.label}.png`),
+      })),
+    ),
   );
-  // BackstopJS rejects after all screenshots are taken if any of them failed;
-  // the files show which, below.
-  let failure;
+  const failures = [];
+  // A crash can take the whole browser down with the captures in progress;
+  // the captures after it start a new one.
+  let launching = chromium.launch();
+  const browser = async () => {
+    const current = await launching;
+    if (current.isConnected()) return current;
+    if ((await launching) === current) launching = chromium.launch();
+    return launching;
+  };
   try {
-    await backstop('reference', {
-      config: {
-        id: 'site',
-        viewports: VIEWPORTS.map((viewport) => ({ ...viewport })),
-        scenarios,
-        onBeforeScript: 'before.cjs',
-        onReadyScript: 'ready.cjs',
-        paths: {
-          engine_scripts: path.join(import.meta.dirname, 'engine'),
-          bitmaps_reference: shotsDir,
-        },
-        fileNameTemplate: '{scenarioIndex}_{viewportLabel}',
-        engine: 'playwright',
-        engineOptions: { browser: 'chromium' },
-        asyncCaptureLimit: concurrency,
-      },
+    await eachLimit(jobs, limit, async (job) => {
+      try {
+        const pending = await screenshot(await browser(), job);
+        if (pending.length) console.log(`${job.page.route} (${job.viewport.label}, ${job.side}): still loading after ${WAIT} ms, so stopped: ${pending.join(' ')}`);
+      } catch (error) {
+        job.failed = true;
+        failures.push(`${job.side} ${job.page.route} (${job.viewport.label}): ${error.message.split('\n')[0]}`);
+      }
     });
-  } catch (error) {
-    failure = describe(error);
-    console.warn(`Some screenshots failed, for example ${failure}`);
   } finally {
+    await (await launching).close().catch(() => {});
     for (const server of servers) server.close();
+  }
+  if (failures.length) {
+    console.warn(`Screenshots failed: ${failures.slice(0, 4).join('; ')}${failures.length > 4 ? `; and ${failures.length - 4} more` : ''}`);
   }
 
   const results = new Map();
-  const missing = [];
   for (const [index, page] of pages.entries()) {
     const shots = {};
     for (const viewport of VIEWPORTS) {
-      const [before, after] = [index, pages.length + index].map((n) => path.join(shotsDir, `${n}_${viewport.label}.png`));
-      const failed = [];
-      for (const [side, file] of [['before', before], ['after', after]]) {
-        const metadata = await sharp(file).metadata().catch(() => null);
-        if (!metadata) {
-          // A browser crash can leave the remaining screenshots unwritten;
-          // mark those pages not captured and keep the rest of the report.
-          failed.push(side);
-          missing.push(`${side} ${page.route} (${viewport.label})`);
-          continue;
-        }
-        // BackstopJS puts a small placeholder image in place of a failed one.
-        if (metadata.width < viewport.width) failed.push(side);
-      }
-      shots[viewport.label] = { index, before, after, failed };
+      const [before, after] = ['before', 'after'].map((side) => jobs.find((job) => job.page === page && job.viewport === viewport && job.side === side));
+      shots[viewport.label] = {
+        index,
+        before: before.file,
+        after: after.file,
+        failed: [before, after].filter((job) => job.failed).map((job) => job.side),
+      };
     }
     results.set(page.route, shots);
-  }
-  if (missing.length) {
-    console.warn(`Missing screenshots (${failure ?? 'browser did not write them'}): ${missing.slice(0, 4).join(', ')}${missing.length > 4 ? `, and ${missing.length - 4} more` : ''}`);
   }
   return results;
 }
 
-function describe(error) {
-  if (error instanceof Error) return error.message;
-  if (error?.engineErrorMsg) return `${error.label} (${error.viewportLabel}): ${error.engineErrorMsg}`;
-  return String(error);
+// Loads one page in its own browser context and screenshots the whole of it.
+// Reduced motion, a fixed clock, and a seeded Math.random make two loads of
+// the same page behave the same way. Returns the images and fonts still
+// loading when the wait ran out.
+async function screenshot(browser, { url, viewport, file }) {
+  const context = await browser.newContext({
+    viewport: { width: viewport.width, height: viewport.height },
+    reducedMotion: 'reduce',
+  });
+  try {
+    const page = await context.newPage();
+    await page.clock.setFixedTime(CLOCK);
+    await page.addInitScript(() => {
+      let seed = 1;
+      Math.random = () => {
+        seed = (seed * 16807) % 2147483647;
+        return (seed - 1) / 2147483646;
+      };
+    });
+    // settle() waits for the rest of the page, with a time limit.
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    const pending = await page.evaluate(settle, WAIT);
+    await page.screenshot({ path: file, fullPage: true });
+    return pending;
+  } finally {
+    await context.close();
+  }
+}
+
+// Runs in the page before its screenshot. It loads lazy images and waits for
+// the page, its visible images, and its web fonts, each for at most wait
+// milliseconds. It then stops anything still loading, which would otherwise
+// hold up the screenshot, and brings every animation and transition to a
+// fixed state, so that two captures of the same page are identical pixel for
+// pixel. Returns what was still loading.
+async function settle(wait) {
+  const timeout = () => new Promise((resolve) => setTimeout(resolve, wait));
+  if (document.readyState !== 'complete') {
+    await Promise.race([new Promise((resolve) => addEventListener('load', resolve, { once: true })), timeout()]);
+  }
+  // Images in closed tabs or hidden panels are never painted, and decoding
+  // all of a large archive's hidden flyers at once can crash Chromium.
+  const images = [...document.images].filter((img) => img.getClientRects().length > 0);
+  for (const img of images) if (img.loading === 'lazy') img.loading = 'eager';
+  // Wait for every visible image to finish loading or fail. img.decode()
+  // alone is not enough: it can reject before the image has loaded, for
+  // example when the browser replaces the image's request.
+  const loaded = () => images.every((img) => img.complete);
+  // performance.now() advances under the fixed clock; Date.now() would stay
+  // frozen and leave a fresh decode wait for each image.
+  const started = performance.now();
+  for (let waited = 0; !loaded() && waited < wait; waited += 50) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  // Decode one at a time within what is left of the wait, rather than all at
+  // once: a page such as Past Programs has many large flyer images.
+  for (const img of images) {
+    const left = wait - (performance.now() - started);
+    if (left <= 0) break;
+    await Promise.race([img.decode().catch(() => {}), new Promise((resolve) => setTimeout(resolve, left))]);
+  }
+  await Promise.race([document.fonts.ready, timeout()]);
+  const pending = [];
+  if (!loaded() || document.fonts.status !== 'loaded') {
+    pending.push(...images.filter((img) => !img.complete).map((img) => img.currentSrc || img.src));
+    if (!pending.length) pending.push('fonts');
+    // Playwright's screenshot would otherwise wait for a font that never loads.
+    window.stop();
+  }
+  // Let animations that scripts start on the next frames begin, then bring
+  // them to a fixed state: finite animations jump to their end, endless ones
+  // go back to the start.
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  for (const animation of document.getAnimations()) {
+    try {
+      if (animation.effect?.getComputedTiming().endTime === Infinity) animation.cancel();
+      else animation.finish();
+    } catch {
+      animation.cancel();
+    }
+  }
+  for (const svg of document.querySelectorAll('svg')) {
+    svg.pauseAnimations();
+    svg.setCurrentTime(0);
+  }
+  return pending;
 }
 
 const encodeRoute = (route) => route.split('/').map(encodeURIComponent).join('/');
