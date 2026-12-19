@@ -1240,12 +1240,15 @@ content, so the routine part can go live without waiting.
 ## After you open a pull request
 
 1. Open the link after **Visual changes:** in the preview comment. The
-   report lists every page that looks different from `main`, new pages, and
-   removed pages, with before and after screenshots of up to 20 of them on
-   each screen (phone or desktop) where they changed. Check that the pages
-   you meant to change look right, and that every other listed page follows
-   from your change (editing a person's role, for example, also changes each
-   program page that shows them). If the comment says “comparison
+   report starts with what changed: each change once, with the pages it is
+   on, described in words (text added, removed, or edited, an image
+   replaced, a style changed) and shown in pictures of that part of the
+   page before and after, with the changes outlined. Content that only
+   moved, because something above it changed, is not marked. Below that,
+   whole-page screenshots of up to 20 changed pages open on request, and
+   new and removed pages follow. Check that each change is one you meant,
+   and that every page a change is on follows from it (editing a person's
+   role, for example, also changes each program page that shows them). If the comment says “comparison
    unavailable” or that pages could not be captured, see Troubleshooting in
    docs/deployment.md.
 2. If a page changed that should not have, find the cause (usually a shared

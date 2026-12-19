@@ -367,6 +367,23 @@
   not yet painted, and the tallest pages (Past Programs, the staff guide)
   can crash Chromium while others are captured beside them; the second
   capture clears both.
+- Whether a page differs is decided by the exact comparison alone;
+  `changes.mjs` only explains a page that does, so a weakness in it can
+  leave a change unexplained but never hides a page. It runs on the lists
+  `collect()` (`collect.mjs`) writes beside each screenshot, so a markup
+  change it cannot read shows as an Other area, not as nothing. Pixels
+  within `CLOSE` (8) per channel count as the same, and an item may have
+  `STRAYS` (8) pixels, or `STRAY_SHARE` of its pixels, beyond that: Chromium
+  draws a rounded corner a little differently after a shift, and a gradient
+  behind a section whose height changed shifts the colour behind its text.
+  A text colour change is caught from its styles, not its pixels. A box
+  whose size or pixels changed around a change inside it, and a new or
+  removed box around new or removed content, is left out as explained by
+  it. An area's `signature` (its changes' words, file names, changed style
+  names, and for what is known only by its pixels, a hash of them) groups
+  the same change across pages and screens; a size change is named without
+  its values, which differ between screens. Text with `clip-path:
+  inset(50%)` or a zero `clip` (the skip link) counts as hidden.
 - The viewports and the 20-page cap are `VIEWPORTS` and `MAX_SHOWN` in
   `run.mjs`; the report's screen switch is generated from `VIEWPORTS`. Update
   the figures in `docs/deployment.md` and AGENTS.md when changing them.
