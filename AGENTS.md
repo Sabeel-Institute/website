@@ -422,9 +422,12 @@ Programs. The last two have a calendar icon.
 
 Visitors subscribe to it with Subscribe to the Calendar at the top of its
 page, the only control on the site that adds sessions to a calendar app. Its
-dialog adds the calendar feed, `/calendar.ics`, to Apple Calendar or Outlook
-from a link, or copies the link for any other app, Google Calendar included.
-The feed has every session of each program that is not completed, and of a
+dialog adds the calendar feed, `/calendar.ics`, to Apple Calendar, Google
+Calendar, or Outlook from a link, or copies the link for any other app.
+Google Calendar adds Google's own copy of the feed, `googleCalendar` in
+`src/site.config.ts`, because its phone app adds no feed by its address; a
+Sabeel Google account keeps that copy by staying subscribed to the feed. The
+feed has every session of each program that is not completed, and of a
 completed one until a year after its last session (`FEED_KEEPS_DAYS` in
 `src/lib/content.ts`): its title and label, time, place with the address,
 summary, and a link to its page; not its status, which changes by date.
@@ -945,7 +948,8 @@ with permission from the people in them, and from the parents of children.
 
 Contact and finance emails (`email`, and `financeEmail` for financial aid
 questions and larger gifts), location, social links, financial-aid form, the
-Zeffy donation campaign, tax ID, `mailingListAction`, how many programs the
+Zeffy donation campaign, tax ID, `mailingListAction`, Google Calendar's copy
+of the calendar feed (`googleCalendar`, see Calendar), how many programs the
 home page shows (`homeProgramCount`), program areas, and the header
 (`mainNav`) and footer (`footerNav`) menus. A header item's `menu` lists the
 links in its drop-down menu (a link with `icon` comes after a rule, with that
