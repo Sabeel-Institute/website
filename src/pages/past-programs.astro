@@ -17,17 +17,13 @@ const all = await getCompletedPrograms();
   <PageHero
     eyebrow="Past programs"
     title="A growing record of learning at Sabeel."
-  >
-    <p>
-      Explore flyers from our previous offerings for women, youth, and children, year by year. Each one links to its
-      program’s page.
-    </p>
-  </PageHero>
+    large
+  />
 
   <section class="py-14 md:py-16" aria-labelledby="archive-heading">
     <div class="container-page">
       <SectionHeading eyebrow="Program archive" title="Past programs by year." id="archive-heading">
-        <p>{all.length} programs so far, across all three program areas.</p>
+        <p>{all.length} programs so far.</p>
       </SectionHeading>
       <div class="mt-10">
         <FlyerArchive programs={all} id="archive" showArea />
@@ -36,7 +32,6 @@ const all = await getCompletedPrograms();
   </section>
 
   <CtaBand title="Looking for something current?">
-    <p>Return to Programs to see current programs.</p>
     <a slot="actions" href="/programs/" class="btn btn-primary px-7 text-base">View Current Programs</a>
   </CtaBand>
   <Lightbox />

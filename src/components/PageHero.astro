@@ -40,16 +40,20 @@ const asideClass = ['max-w-[40rem] lg:pt-[4.6rem]', text];
       <p class="eyebrow text-base font-bold tracking-[0.08em] text-gold-text uppercase md:text-lg">{eyebrow}</p>
       <Divider width="sm" class="mt-3" />
       <h1 class:list={['mt-5', large ? 'display-xl' : 'display-lg lg:text-[3.1rem]']}>{title}</h1>
-      <div
-        class:list={[
-          'mt-6',
-          hasAside
-            ? 'max-w-[40rem] font-display text-[1.5rem] leading-snug font-semibold text-ink sm:text-[1.75rem] [&_p+p]:mt-4'
-            : ['max-w-[36rem]', text],
-        ]}
-      >
-        <slot />
-      </div>
+      {
+        Astro.slots.has('default') && (
+          <div
+            class:list={[
+              'mt-6',
+              hasAside
+                ? 'max-w-[40rem] font-display text-[1.5rem] leading-snug font-semibold text-ink sm:text-[1.75rem] [&_p+p]:mt-4'
+                : ['max-w-[36rem]', text],
+            ]}
+          >
+            <slot />
+          </div>
+        )
+      }
       {
         Astro.slots.has('actions') && (
           <div class="mt-8 flex flex-wrap items-center gap-3">
