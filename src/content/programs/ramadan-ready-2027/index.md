@@ -37,10 +37,44 @@ Come join the fun! We can’t wait to see you!
 
 ## Weekly themes & activities
 
-- **Week 1: Empathy** — Empathy Bingo
-- **Week 2: Trustworthiness and Honesty** — Wordwall Challenge
-- **Week 3: Self-Control** — Choose Your Own Adventure Story
-- **Week 4: Inclusiveness** — Word Cloud
-- **Week 5: Honoring Parents** — Game Show Quiz
-- **Week 6: Confidence** — Genially Escape Room
-- **Week 7: Gratitude** — Interactive Padlet
+### Week 1: Empathy
+
+- **Explore:** How the Prophet ﷺ cared about people’s feelings
+- **Discuss:** Understanding and helping others
+- **Game:** Empathy Bingo
+
+### Week 2: Trustworthiness and honesty
+
+- **Explore:** Why the Prophet ﷺ was called al-Amin, “the Trustworthy One”
+- **Discuss:** Being honest and trustworthy
+- **Game:** Wordwall Challenge
+
+### Week 3: Self-control
+
+- **Explore:** How the Prophet ﷺ stayed calm and patient
+- **Discuss:** Making good choices when we feel upset
+- **Game:** Choose Your Own Adventure Story
+
+### Week 4: Inclusiveness
+
+- **Explore:** How the Prophet ﷺ made everyone feel welcome
+- **Discuss:** Including others
+- **Activity:** Word Cloud
+
+### Week 5: Honoring parents
+
+- **Explore:** How the Prophet ﷺ taught us to love and respect our parents
+- **Discuss:** Ways to show thanks and kindness at home
+- **Game:** Game Show Quiz
+
+### Week 6: Confidence
+
+- **Explore:** How the Prophet Muhammad (peace be upon him) demonstrated self-confidence and trust in Allah during hard moments.
+- **Discuss:** How can we build confidence in ourselves and trust in Allah during challenging moments today.
+- **Game:** Genially Escape Room
+
+### Week 7: Gratitude
+
+- **Explore:** How the Prophet Muhammad (peace be upon him) and those around him practiced gratitude toward Allah and people — through deep worship.
+- **Discuss:** What blessings are we thankful for right now, and how can we show gratitude to Allah and the people who help or support us?
+- **Game:** Interactive Padlet
