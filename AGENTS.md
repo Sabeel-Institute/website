@@ -574,9 +574,12 @@ and shows the flyer whole, whatever its shape:
 | Flyer (`flyer`) | Any shape, at least 1000 px on its shorter side. US Letter portrait (8.5 × 11 in, 2550 × 3300 px) prints best | Whole, lower on the program page, in Past Programs, and enlarged in the flyer viewer |
 | Program image (`image`) | 16:9 landscape: 1920 × 1080 px, and at least 1200 px wide | On the program's card, at the top of its page, and in link previews, which trim it slightly to 1.91:1 |
 
-The program image is a photograph or artwork, not a copy of the flyer: at most
-a large title, no small text (dates, times, and fees are on the page and
-change), and nothing important within 5% of an edge. The build stops if a
+The program image is a photograph or artwork, not a copy of the flyer: its
+title, and at most a few short marketing lines or badges, such as when the
+program starts or the last day to register, but not the flyer's details
+(session times, fees, the address, a QR code, small print), which are on the
+page. A date on it has to be changed with the schedule. Keep anything
+important at least 5% in from each edge. The build stops if a
 program image is not 16:9, and the course check if either image is not WebP
 under its own name (`flyer.webp`, `image.webp`); the course check warns about
 one smaller than the sizes above. Never stretch or crop a flyer: the site
