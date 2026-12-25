@@ -82,7 +82,8 @@ and its error says what to change.
 1. Every fact (title, dates, times, fee, audience, place, instructors,
    registration) is copied from the flyer or the organisation's message. A
    fact you were not given is left out, and the pull request says so.
-2. Their text is copied as they wrote it: the same words, spelling,
+2. Their text is copied as they wrote it, compared with their message word by
+   word after you write it: the same words, spelling,
    punctuation, symbols such as `•` and `+`, and capital letters, and every
    part of it (“Weekly Themes & Activities” stays “Weekly themes &
    activities”, never “Weekly themes”). The only changes are the Writing
@@ -204,7 +205,8 @@ fee:
 highlight: Register by October 20 and save $5.
 ```
 
-In YAML, a line that contains “: ” must be in quotes.
+In YAML, a line that contains “: ” must be in quotes. Quote it; never change
+their punctuation to avoid it.
 
 The Markdown body after the front matter is “Program details”, or “What to
 know” when the program has no `outcomes`. Use `##` and `###` headings (never

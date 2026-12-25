@@ -42,8 +42,12 @@ needs those.
 Most people who ask are staff, not developers. Staff learn what a program can
 show from the staff guide, so their requests use its words.
 
-- **Speak in their words:** the page, the card, the flyer; not branches, YAML, or
-  builds. Say what changed and what you need from them.
+- **Speak in their words:** the page, the card, the flyer. No file names, field
+  names, commands, or code in what you say to them. Not “I set `status:
+  completed` in `index.md` and the build passes”, but “Journey to Excellence now
+  shows under Past Programs, and its Register button is gone.”
+- Say first what changed, then what you need from them, then the links. Leave the
+  technical checks to the pull request's description.
 - **Do the technical steps yourself.** The one thing they do is sign in to GitHub
   as themselves.
 - **Ask about a missing or unclear fact, and wait.** Ask everything at once, in a
@@ -56,9 +60,11 @@ show from the staff guide, so their requests use its words.
 
 - **Never invent a fact.** Dates, fees, names, links, and bios come from the
   organisation. If one is unknown, leave the field out, say so, and ask.
-- **Copy their words exactly:** the same spelling, symbols, and capitals, all of
-  them. Suggest an improvement; do not make it. The site's own few conventions
-  are in `writing.md`.
+- **Copy their words exactly:** the same spelling, punctuation, symbols, and
+  capitals, all of them. Suggest an improvement; do not make it. When you are
+  done, compare what you wrote with their message word by word: a word slipped
+  in or lost while retyping is the commonest mistake. The site's own few
+  conventions are in `writing.md`.
 - **Dates are in the year the flyer gives,** or the next ones after today. Run
   `date`; do not assume the year.
 - When the flyer and the request disagree, ask which is right. Never choose.
