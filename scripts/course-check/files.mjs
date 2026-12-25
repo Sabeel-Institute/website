@@ -1,6 +1,6 @@
 /**
  * What can be measured about a program's two images, without reading them:
- * file type and size (see Program images in AGENTS.md).
+ * file type and size (see docs/guides/program-images.md).
  */
 
 /**
@@ -39,7 +39,7 @@ export function webpSize(bytes) {
  */
 export function fileProblems(kind, bytes) {
   const size = webpSize(bytes);
-  if (!size) return { fix: ['The file is not WebP. Convert it with the command under Program images in AGENTS.md.'], note: [] };
+  if (!size) return { fix: ['The file is not WebP. Convert it with the command in docs/guides/program-images.md.'], note: [] };
   const small = SMALLEST[kind];
   const side = kind === 'flyer' ? Math.min(size.width, size.height) : size.width;
   return { size, fix: [], note: side < small.side ? [`It is ${size.width} × ${size.height} px: ${small.what}. Ask the designer for a larger file.`] : [] };

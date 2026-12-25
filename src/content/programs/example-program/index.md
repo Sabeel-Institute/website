@@ -1,6 +1,6 @@
 ---
-# The program to copy when adding one (Programs → Recipes → Add a program in
-# AGENTS.md). draft: true keeps it off the site, and the build checks it, so
+# The program to copy when adding one (Add a program in
+# docs/guides/programs.md). draft: true keeps it off the site, and the build checks it, so
 # every field here works. In your copy: delete these comments and the draft
 # line, replace every value with the organisation's own, and delete the
 # fields the program does not have.
@@ -38,8 +38,8 @@ expect: |
   - **Lesson** — what each session teaches
   - **Discussion** — questions and reflection together
 policies: Attendance, refunds, and recording, in the organization's words.
-# Add these once the folder has its flyer and program image (Programs →
-# Program images in AGENTS.md):
+# Add these once the folder has its flyer and program image (see
+# docs/guides/program-images.md):
 # image: ./image.webp
 # imageAlt: "Title artwork: Example Program, Its Tagline as the Flyer Gives It"
 # flyer: ./flyer.webp

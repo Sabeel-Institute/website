@@ -3,7 +3,7 @@
  * A video that downloads nothing until someone plays it. Until then it shows
  * its cover with a play button and its length; playing swaps in the browser's
  * player, with captions on (its captions button turns them off). Without
- * JavaScript, the cover links to the video file. See Videos in AGENTS.md.
+ * JavaScript, the cover links to the video file. See Videos in docs/guides/photos-and-videos.md.
  */
 import type { ImageMetadata } from 'astro';
 import { Image } from 'astro:assets';
@@ -33,7 +33,7 @@ const src = videos[`${dir}${name}.mp4`];
 const captions = tracks[`${dir}${name}.vtt`];
 const cover = covers[`${dir}${name}.webp`];
 if (!src || !captions || !cover) {
-  throw new Error(`Video "${name}" needs ${name}.mp4, ${name}.vtt, and ${name}.webp in src/assets/videos/ (see Videos in AGENTS.md).`);
+  throw new Error(`Video "${name}" needs ${name}.mp4, ${name}.vtt, and ${name}.webp in src/assets/videos/ (see Videos in docs/guides/photos-and-videos.md).`);
 }
 
 // Whole seconds, as browsers' players show the length.

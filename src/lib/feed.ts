@@ -1,7 +1,7 @@
 /**
  * The calendar feed, `/calendar.ics`: an iCalendar file of program sessions
  * that calendar apps subscribe to and fetch again by themselves (see
- * Calendar in AGENTS.md). Each schedule part is one event that repeats by
+ * Calendar in docs/guides/pages.md). Each schedule part is one event that repeats by
  * its own rule, so a rule with no end goes on in subscribers' calendars
  * between builds. Times stay Central wall-clock times, marked with the time
  * zone, so each app shows them in its own.

@@ -1,6 +1,6 @@
 # Photos from past programs, in the row near the bottom of the home page, in
 # this order. Each photo is a WebP file in gallery/. How to add, replace, or
-# remove one: Gallery in AGENTS.md.
+# remove one: Gallery in docs/guides/photos-and-videos.md.
 photos:
   - image: ./gallery/sabeel-slide.webp
     alt: A full room of women seen from behind, watching a slide with the Sabeel logo

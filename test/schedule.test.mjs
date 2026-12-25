@@ -1,5 +1,5 @@
 // Schedules: how parts are checked (src/lib/schedule.ts, src/lib/attendance.ts)
-// and worded. The cases follow Schedule and Format and place in AGENTS.md.
+// and worded. The cases follow Schedule and Format and place in docs/guides/schedule.md.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { attendanceProblems } from '../src/lib/attendance.ts';

@@ -3,7 +3,7 @@
  * validated against these at build time, so a missing or mistyped field fails
  * `npm run build` with a message naming the file and the field.
  *
- * How to add or change content: see AGENTS.md.
+ * How to add or change content: see docs/guides/.
  */
 import { defineCollection, reference } from 'astro:content';
 import { glob, file } from 'astro/loaders';
@@ -27,15 +27,15 @@ const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const homePriorityError = 'homePriority is a whole number from 0 to 100';
 
 /** Names a field the schema lacks, so a misspelt field fails the build instead of being dropped. */
-const unknownField = (what: string) => ({
+const unknownField = (what: string, guide: string) => ({
   error: (issue: { code?: string; keys?: string[] }) =>
     issue.code === 'unrecognized_keys'
-      ? `${issue.keys?.join(', ')}: not a ${what} field (see AGENTS.md)` +
+      ? `${issue.keys?.join(', ')}: not a ${what} field (see ${guide})` +
         (issue.keys?.includes('location') ? '. Where a program meets is its format and its venue, a place in src/content/venues.yaml' : '')
       : undefined,
 });
 
-/** Text people read, with straight quotes made curly (see CLAUDE.md). */
+/** Text people read, with straight quotes made curly (see docs/maintaining-site.md). */
 const text = z.string().min(1).transform(curlQuotes);
 
 /**
@@ -87,15 +87,15 @@ const programs = defineCollection({
         name: text,
         role: text.optional(),
         highlights: z.array(text).max(3).optional(),
-      }, unknownField('guest instructor')),
+      }, unknownField('guest instructor', 'Fields in docs/guides/programs.md')),
     ], {
-      error: 'an instructor is a team file name (sameera-shah), or a guest with name:, and optionally role: and highlights: (see Fields in AGENTS.md)',
+      error: 'an instructor is a team file name (sameera-shah), or a guest with name:, and optionally role: and highlights: (see Fields in docs/guides/programs.md)',
     });
 
     /**
      * One part of a schedule: a first day, and optionally a time, a repeat
      * rule (iCalendar RRULE), dates to skip, or the last day of one
-     * continuous multi-day event (see Schedule in AGENTS.md).
+     * continuous multi-day event (see Schedule in docs/guides/schedule.md).
      */
     const part = z
       .strictObject({
@@ -115,7 +115,7 @@ const programs = defineCollection({
         venue: reference('venues').optional(),
         /** A name for this part ("Book club", "Girls 14+"), or a time set by prayer ("After Maghrib"). */
         label: text.optional(),
-      }, unknownField('schedule part'))
+      }, unknownField('schedule part', 'Schedule in docs/guides/schedule.md'))
       .superRefine((p, ctx) => {
         // Zod runs this even when a field failed; its dates are only usable once they parsed.
         if (![p.start, p.end ?? p.start, ...(p.skip ?? [])].every((d) => d instanceof Date)) return;
@@ -131,7 +131,7 @@ const programs = defineCollection({
         /** One clear sentence: what students will learn and why it matters. Used in link previews. */
         summary: text.optional(),
         area: z.enum(PROGRAM_AREAS),
-        /** When it meets: one part, or several (see Schedule in AGENTS.md). */
+        /** When it meets: one part, or several (see Schedule in docs/guides/schedule.md). */
         schedule: z.array(part).min(1).optional(),
         /** Without a schedule: the first day, or a best guess (YYYY-MM-DD). Pages show its year. */
         date: day.optional(),
@@ -162,7 +162,7 @@ const programs = defineCollection({
               z.literal('none'),
               z.strictObject({
                 zeffy: z.string().regex(slugPattern, 'zeffy is the name after /ticketing/ in the Zeffy form links, e.g. "anchored-hearts-sisters-circle"'),
-              }, unknownField('registration')),
+              }, unknownField('registration', 'Registration in docs/guides/programs.md')),
               z.strictObject({
                 link: z.url({
                   protocol: /^https$/,
@@ -170,15 +170,15 @@ const programs = defineCollection({
                   hostname: /^(?!(?:.+\.)?zeffy\.com$)/,
                   error: (issue) =>
                     'note' in issue && issue.note === 'Invalid hostname'
-                      ? 'a Zeffy form is not a link: write zeffy: <the name after /ticketing/ in its links> (see Registration in AGENTS.md)'
+                      ? 'a Zeffy form is not a link: write zeffy: <the name after /ticketing/ in its links> (see Registration in docs/guides/programs.md)'
                       : 'link is the form\'s full address, starting with https://',
                 }),
-              }, unknownField('registration')),
+              }, unknownField('registration', 'Registration in docs/guides/programs.md')),
             ],
             {
               error:
                 'registration is none, or has one line under it: zeffy: <the name after /ticketing/ in the Zeffy ' +
-                'form links>, or link: <the address of another site\'s form> (see Registration in AGENTS.md)',
+                'form links>, or link: <the address of another site\'s form> (see Registration in docs/guides/programs.md)',
             },
           )
           .optional(),
@@ -225,14 +225,14 @@ const programs = defineCollection({
           .string()
           .regex(/^\/[a-z0-9-]+(?:\/[a-z0-9-]+)*\/$/, 'page must look like "/hikam-foundations/"')
           .optional(),
-      }, unknownField('program'))
+      }, unknownField('program', 'Fields in docs/guides/programs.md'))
       .superRefine((d, ctx) => {
         const issue = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message });
         if (d.image && !d.imageAlt) issue('imageAlt', 'imageAlt is required when image is set');
-        if (!d.schedule && !d.date) issue('schedule', 'give the program a schedule, or a date when its schedule is not known (see Schedule in AGENTS.md)');
+        if (!d.schedule && !d.date) issue('schedule', 'give the program a schedule, or a date when its schedule is not known (see Schedule in docs/guides/schedule.md)');
         if (d.schedule && d.date) issue('date', 'a program with a schedule takes its date from it: remove date');
         if (d.schedule && d.card) {
-          issue('card', 'card is only for a program without a schedule: cards word a schedule\'s dates and times themselves (see Cards in AGENTS.md)');
+          issue('card', 'card is only for a program without a schedule: cards word a schedule\'s dates and times themselves (see Cards in docs/guides/programs.md)');
         }
         // A part that failed its own checks may hold no date to compare.
         if (d.schedule?.every((p) => p.start instanceof Date)) {
@@ -272,7 +272,7 @@ const team = defineCollection({
     highlights: z.array(text).max(3).optional(),
     /** false keeps the file but hides the person from the site. */
     listed: z.boolean().default(true),
-  }, unknownField('team')),
+  }, unknownField('team', 'Team in docs/guides/people-and-places.md')),
 });
 
 const testimonials = defineCollection({
@@ -282,7 +282,7 @@ const testimonials = defineCollection({
     id: z.string().min(1),
     program: text,
     quote: text,
-  }, unknownField('testimonial')),
+  }, unknownField('testimonial', 'Testimonials in docs/guides/people-and-places.md')),
 });
 
 /** Places programs meet, and rooms in them; a program names one by its id in `venue`. */
@@ -296,7 +296,7 @@ const venues = defineCollection({
     at: reference('venues').optional(),
     /** Street address, linked to a map on program pages. Only as the organisation gives it. */
     address: z.string().min(1).optional(),
-  }, unknownField('venue')).refine((v) => !(v.at && v.address), {
+  }, unknownField('venue', 'Venues in docs/guides/people-and-places.md')).refine((v) => !(v.at && v.address), {
     path: ['address'],
     message: 'a room takes the address of the place it is in (at): remove address',
   }),
@@ -318,7 +318,7 @@ const gallery = defineCollection({
         alt: text,
         /** The program the photo is from; its name and year, linked to its page, go under the photo. */
         program: reference('programs').optional(),
-      }, unknownField('gallery photo')),
+      }, unknownField('gallery photo', 'Gallery in docs/guides/photos-and-videos.md')),
     ),
 });
 

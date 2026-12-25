@@ -1,4 +1,4 @@
-/** The calendar feed that calendar apps subscribe to (see Calendar in AGENTS.md). */
+/** The calendar feed that calendar apps subscribe to (see Calendar in docs/guides/pages.md). */
 import type { APIRoute } from 'astro';
 import { getCalendarFeed } from '../lib/content';
 

@@ -21,10 +21,10 @@ export function duplicateId(file: string, source: string, what: string, see: str
     const rawId = row && typeof row === 'object' && !Array.isArray(row) && 'id' in row ? row.id : undefined;
     const id = rawId === null || rawId === undefined ? '' : String(rawId);
     if (!id.trim()) {
-      return `${file} entry ${index + 1} has no id: give every ${what} its own id. See ${see} in AGENTS.md.`;
+      return `${file} entry ${index + 1} has no id: give every ${what} its own id. See ${see} in docs/guides/people-and-places.md.`;
     }
     if (seen.has(id)) {
-      return `${file} lists the id "${id}" more than once: each ${what} needs its own id. See ${see} in AGENTS.md.`;
+      return `${file} lists the id "${id}" more than once: each ${what} needs its own id. See ${see} in docs/guides/people-and-places.md.`;
     }
     seen.add(id);
   }
@@ -44,12 +44,12 @@ export function frontmatterProblem(file: string, source: string): string | undef
   const match = FRONTMATTER.exec(source);
   if (!match) return undefined;
   if (match[1] === '+++') {
-    return `${file}: the fields start with "+++". Write them in YAML between "---" lines, as every other program does (see Fields in AGENTS.md).`;
+    return `${file}: the fields start with "+++". Write them in YAML between "---" lines, as every other program does (see Fields in docs/guides/programs.md).`;
   }
   for (const [date, y, m, d] of match[2]!.matchAll(/(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/g)) {
     const day = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
     if (day.getUTCMonth() !== Number(m) - 1 || day.getUTCDate() !== Number(d)) {
-      return `${file}: ${date} is not a date on the calendar (see Schedule in AGENTS.md).`;
+      return `${file}: ${date} is not a date on the calendar (see Schedule in docs/guides/schedule.md).`;
     }
   }
   return undefined;

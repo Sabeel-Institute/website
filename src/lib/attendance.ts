@@ -22,7 +22,7 @@ type Attendance = {
  */
 export function attendanceProblems({ status, format, venue, schedule = [] }: Attendance): ['format' | 'venue' | 'schedule', string][] {
   const problems: ['format' | 'venue' | 'schedule', string][] = [];
-  const see = '(see Format and place in AGENTS.md)';
+  const see = '(see Format and place in docs/guides/schedule.md)';
   const own = new Set(schedule.map((p) => p.format));
   const ownFormats = schedule.some((p) => p.format);
   if (ownFormats && format) {

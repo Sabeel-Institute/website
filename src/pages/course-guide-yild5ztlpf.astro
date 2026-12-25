@@ -4,7 +4,7 @@
  * to ask an agent for. Unlisted: nothing on the site links to it, the
  * sitemap leaves it out, and it asks search engines not to index it. It
  * stands alone, without BaseLayout or the site's stylesheet, and takes the
- * site's colour and font tokens from global.css (see CLAUDE.md).
+ * site's colour and font tokens from global.css (see docs/maintaining-site.md).
  */
 import type { ImageMetadata } from 'astro';
 import { Image } from 'astro:assets';
@@ -799,7 +799,7 @@ function shot(name: string) {
             </tbody>
           </table>
         </div>
-        <footer>The pictures in this guide are screenshots of the website’s own pages. The full rules your agent follows are in the website’s instruction file, AGENTS.md.</footer>
+        <footer>The pictures in this guide are screenshots of the website’s own pages. The full rules your agent follows are in the website’s guides for agents, which its AGENTS.md lists.</footer>
       </section>
     </main>
   </div>
