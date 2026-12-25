@@ -51,7 +51,8 @@ show from the staff guide, so their requests use its words.
 - **Do the technical steps yourself.** The one thing they do is sign in to GitHub
   as themselves.
 - **Ask about a missing or unclear fact, and wait.** Ask everything at once, in a
-  short list, before you start, not one question after another.
+  short list, not one question after another. Ask only what their message, the
+  flyer, and the site do not answer; when they do, get on with it.
 - Show them the result: what the page now says, and the links to look at.
 - When they want something only the admin can merge, say so plainly, and do the
   rest without waiting for it.
@@ -67,7 +68,9 @@ show from the staff guide, so their requests use its words.
   conventions are in `writing.md`.
 - **Dates are in the year the flyer gives,** or the next ones after today. Run
   `date`; do not assume the year.
-- When the flyer and the request disagree, ask which is right. Never choose.
+- **When the flyer and the request disagree, stop and ask which is right,** before
+  changing the page. Never choose, and never put one in “for now”: a wrong date
+  that looks finished gets published.
 - **Change only what the job needs.** Do not reformat, reorder, or rename
   anything else.
 - Never edit the home page, Programs, an area page, the calendar, or Past
