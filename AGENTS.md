@@ -68,9 +68,11 @@ show from the staff guide, so their requests use its words.
   conventions are in `writing.md`.
 - **Dates are in the year the flyer gives,** or the next ones after today. Run
   `date`; do not assume the year.
-- **When the flyer and the request disagree, stop and ask which is right,** before
-  changing the page. Never choose, and never put one in “for now”: a wrong date
-  that looks finished gets published.
+- **When the flyer and the request disagree on a fact** (a date, time, price,
+  place, or name), **stop and ask which is right,** before changing the page. Never
+  choose, and never put one in “for now”: a wrong date that looks finished gets
+  published. How something is described is theirs to change: do it, and mention
+  that the flyer still says the other.
 - **Change only what the job needs.** Do not reformat, reorder, or rename
   anything else.
 - Never edit the home page, Programs, an area page, the calendar, or Past

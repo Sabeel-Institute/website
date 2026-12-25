@@ -37,7 +37,8 @@ reserved for the area pages.
 ## Change a program
 
 Change only what was asked, in the program's `index.md`, and keep every other
-field. The fields are below; dates and places are in [schedule.md](schedule.md).
+field. “Say X, not Y” means X goes where Y was; the page itself never says “not
+Y”. The fields are below; dates and places are in [schedule.md](schedule.md).
 Then go through the Program checklist.
 
 ## The next session of a recurring gathering
