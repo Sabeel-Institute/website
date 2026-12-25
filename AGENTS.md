@@ -43,9 +43,9 @@ Most people who ask are staff, not developers. Staff learn what a program can
 show from the staff guide, so their requests use its words.
 
 - **Speak in their words:** the page, the card, the flyer. No file names, field
-  names, commands, or code in what you say to them. Not “I set `status:
-  completed` in `index.md` and the build passes”, but “Journey to Excellence now
-  shows under Past Programs, and its Register button is gone.”
+  names, commands, or code in what you say to them. Not “I set the status field
+  to completed and the build passes”, but “Journey to Excellence now shows under
+  Past Programs, and its Register button is gone.”
 - Say first what changed, then what you need from them, then the links. Leave the
   technical checks to the pull request's description.
 - **Do the technical steps yourself.** The one thing they do is sign in to GitHub
