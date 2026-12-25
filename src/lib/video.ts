@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
  * The length in seconds of an MP4 file, read from its movie header (`mvhd`).
  * The build fails when the header comes after the video data: a browser would
  * then fetch the end of the file before it could start playing, so videos are
- * encoded with `-movflags +faststart` (see Videos in AGENTS.md).
+ * encoded with `-movflags +faststart` (see Videos in docs/guides/photos-and-videos.md).
  */
 export function mp4Duration(file: string): number {
   const data = readFileSync(file);
@@ -30,5 +30,5 @@ export function mp4Duration(file: string): number {
     }
     box += size;
   }
-  throw new Error(`${file} has no movie header before its video data: encode it with -movflags +faststart (see Videos in AGENTS.md).`);
+  throw new Error(`${file} has no movie header before its video data: encode it with -movflags +faststart (see Videos in docs/guides/photos-and-videos.md).`);
 }

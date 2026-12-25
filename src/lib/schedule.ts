@@ -214,7 +214,7 @@ export function checkPart(part: SchedulePart): [keyof SchedulePart, string][] {
     if (found) {
       problems.push([
         'label',
-        `label has ${what} (“${found[0]}”): ${instead}. A label only names the part (“Book club”), or gives a time set by prayer (“After Maghrib”); remove the rest (see Schedule in AGENTS.md)`,
+        `label has ${what} (“${found[0]}”): ${instead}. A label only names the part (“Book club”), or gives a time set by prayer (“After Maghrib”); remove the rest (see Schedule in docs/guides/schedule.md)`,
       ]);
     }
   }
@@ -283,7 +283,7 @@ export function regularSessions(parts: readonly SchedulePart[]): string[] {
     } else continue;
     found.push(
       `the sessions on ${and(days.map(md))} repeat ${gap === 1 ? 'daily' : weeks === 1 ? 'weekly' : 'every other week'}: ` +
-        `write them as one part with start: ${iso(days[0]!)} and repeat: ${rule} (see Schedule in AGENTS.md)`,
+        `write them as one part with start: ${iso(days[0]!)} and repeat: ${rule} (see Schedule in docs/guides/schedule.md)`,
     );
   }
   return found;
@@ -346,7 +346,7 @@ export function overlappingParts(parts: readonly SchedulePart[]): string[] {
         `parts ${a + 1} and ${b + 1} both meet on ${longDate(new Date(Math.floor(clash.from / DAY_MS) * DAY_MS))} at the same time. Each session is in one part: ` +
           'if people can come or join online, it is one part with format: Online & on-site; if two groups meet at the ' +
           'same hour, it is one part, and the program’s text says who goes where; otherwise correct the days or times ' +
-          '(see Schedule in AGENTS.md)',
+          '(see Schedule in docs/guides/schedule.md)',
       );
     }
   }

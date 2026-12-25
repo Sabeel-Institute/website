@@ -50,7 +50,8 @@ flowchart TB
 - `.github/workflows/scope.yml` (Change scope) runs on every pull request
   into `main`, from `main` (`pull_request_target`). `.github/CODEOWNERS`
   makes the admin the owner of every file except routine content (listed in
-  AGENTS.md, "Routine and structural changes"). A pull request that changes
+  [guides/pull-requests.md](guides/pull-requests.md), "Routine and structural
+  changes"). A pull request that changes
   an owned file gets the `structural` label, a comment naming those files,
   and a failing `change scope` status, which the ruleset requires, so only
   the admin can merge it; GitHub also asks the admin for a review. A routine
@@ -770,6 +771,6 @@ run `npx firebase-tools@15 login:use faisal.shah@oursabeel.com`.
 | A preview ignores a `firebase.json` change | Previews use only `cleanUrls`, `trailingSlash`, `redirects`, and `headers` from the pull request; other settings apply after merging. |
 | The comment says "Visual changes: comparison unavailable" | Either the `visual-diff` job failed (Actions → the Site run → visual-diff shows why; re-run the Site workflow to try again), or its report was too large or invalid (the Preview run shows a warning), or the Site run had no `visual-diff` job because GitHub merged the pull request with a `main` from before the job existed (push to the branch, or see [Changing the workflows](#changing-the-workflows)). The preview itself is unaffected. |
 | The comment says pages "could not be captured" | Their screenshots failed, usually because the page never finished loading, kept its browser busy for more than 30 seconds, or navigated away. The visual-diff job's log in the Site run names the error. Open the page on the preview to see what it does. |
-| The visual comparison shows a difference nobody made | Screenshots differ only if the rendering differs, so look for a shared change (a stylesheet, the header or footer, a component used on many pages). If pages differ when comparing a build with itself, the screenshots are not repeatable; see the visual comparison notes in `CLAUDE.md`. |
+| The visual comparison shows a difference nobody made | Screenshots differ only if the rendering differs, so look for a shared change (a stylesheet, the header or footer, a component used on many pages). If pages differ when comparing a build with itself, the screenshots are not repeatable; see the visual comparison notes in [maintaining-checks.md](maintaining-checks.md). |
 | Previews stop after renaming the build workflow | `preview.yml`'s `workflows: [Site]` does not match `site.yml`'s `name:`. |
 | Every pull request's build fails naming a program whose last session was long ago | That program is past and not yet `completed`. Set its `status` to `completed` in its own routine pull request (or in the failing one), as the error says. |

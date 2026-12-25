@@ -45,7 +45,7 @@ export async function getCurrentPrograms(area?: AreaId): Promise<Program[]> {
  * The home page's programs, up to `site.homeProgramCount`: those with
  * `home: always` first, highest `homePriority` first, then open, ongoing, and
  * closed ones without `home`. Fails the build when more are pinned than fit
- * (see Home page in AGENTS.md).
+ * (see Home page in docs/guides/programs.md).
  */
 export async function getHomePrograms(): Promise<Program[]> {
   const count = site.homeProgramCount;
@@ -56,7 +56,7 @@ export async function getHomePrograms(): Promise<Program[]> {
   if (pinned.length > count) {
     throw new Error(
       `${pinned.length} programs have home: always (${pinned.map((p) => p.id).join(', ')}), but the home page ` +
-        `shows ${count}. Keep home: always on at most ${count} of them (see Home page in AGENTS.md).`,
+        `shows ${count}. Keep home: always on at most ${count} of them (see Home page in docs/guides/programs.md).`,
     );
   }
   const others = list.filter((p) => !p.data.home && p.data.status !== 'upcoming');
@@ -110,7 +110,7 @@ export async function renderCardText(program: Program, field: 'expect' | 'polici
   if (/<h[1-6][\s>]/.test(html)) {
     throw new Error(
       `Program "${program.id}" has a heading in ${field}. A card's text has no headings: ` +
-        'use bold or a list, or move the section to the body (see Fields in AGENTS.md).',
+        'use bold or a list, or move the section to the body (see Fields in docs/guides/programs.md).',
     );
   }
   return html;
@@ -152,7 +152,7 @@ async function venueIndex(): Promise<Map<string, Venue>> {
       if (!site || site.at) {
         throw new Error(
           `The room "${id}" in src/content/venues.yaml is at "${v.at.id}", which is ${site ? 'itself a room' : 'not in the file'}. ` +
-            'at is the id of the building or park the room is in (see Venues in AGENTS.md).',
+            'at is the id of the building or park the room is in (see Venues in docs/guides/people-and-places.md).',
         );
       }
       return [id, { ownName: v.name, name: `${v.name} at ${site.name}`, site }];
@@ -177,7 +177,7 @@ export async function assertProgramPlaces(programs: Program[]): Promise<void> {
     if (unknown.length) {
       throw new Error(
         `Program "${p.id}" names the venue ${unknown.map((id) => `"${id}"`).join(', ')}, which is not in src/content/venues.yaml. ` +
-          `Use the id of a place there (${[...venues.keys()].join(', ')}), or add the new place first (see Venues in AGENTS.md).`,
+          `Use the id of a place there (${[...venues.keys()].join(', ')}), or add the new place first (see Venues in docs/guides/people-and-places.md).`,
       );
     }
     for (const { label } of p.data.schedule ?? []) {
@@ -185,7 +185,7 @@ export async function assertProgramPlaces(programs: Program[]): Promise<void> {
       if (place) {
         throw new Error(
           `Program "${p.id}" has a place in a label (“${label}”). Name it in the part's venue instead, and take ` +
-            `“${place}” out of the label (see Schedule in AGENTS.md).`,
+            `“${place}” out of the label (see Schedule in docs/guides/schedule.md).`,
         );
       }
     }
@@ -239,7 +239,7 @@ export async function assertProgramInstructors(programs: Program[]): Promise<voi
       if (!member) {
         throw new Error(
           `Program "${p.id}" lists the instructor "${item.id}", but src/content/team/${item.id}.md does not exist. ` +
-            'Correct the file name, or add the person under src/content/team/ (see Team in AGENTS.md).',
+            'Correct the file name, or add the person under src/content/team/ (see Team in docs/guides/people-and-places.md).',
         );
       }
     }
@@ -272,7 +272,7 @@ export async function resolveInstructors(program: Program): Promise<Instructor[]
       if (!member) {
         throw new Error(
           `Program "${program.id}" lists the instructor "${item.id}", but src/content/team/${item.id}.md does not exist. ` +
-            'Correct the file name, or add the person under src/content/team/ (see Team in AGENTS.md).',
+            'Correct the file name, or add the person under src/content/team/ (see Team in docs/guides/people-and-places.md).',
         );
       }
       return {
@@ -312,21 +312,21 @@ export function assertBespokePages(programs: Program[]): void {
   }
 }
 
-/** Program images are 16:9 (see Program images in AGENTS.md). */
+/** Program images are 16:9 (see docs/guides/program-images.md). */
 export function assertProgramImages(programs: Program[]): void {
   for (const p of programs) {
     const img = p.data.image;
     if (img && Math.abs(img.width / img.height - 16 / 9) > 0.02) {
       throw new Error(
         `Program "${p.id}" has an image of ${img.width} × ${img.height} px, which is not 16:9. ` +
-          'Use a 16:9 image, for example 1920 × 1080 px (see Program images in AGENTS.md).',
+          'Use a 16:9 image, for example 1920 × 1080 px (see docs/guides/program-images.md).',
       );
     }
   }
 }
 
 /**
- * Program text has no emoji (see Writing conventions in AGENTS.md): they
+ * Program text has no emoji (see docs/guides/writing.md): they
  * look different on every system, and Windows shows a flag as two letters.
  */
 export function assertProgramText(programs: Program[]): void {
@@ -335,7 +335,7 @@ export function assertProgramText(programs: Program[]): void {
     if (found.length) {
       throw new Error(
         `Program "${p.id}" has emoji (${found.join(' ')}). Remove them from its fields and text: ` +
-          'the site uses none (see Writing conventions in AGENTS.md).',
+          'the site uses none (see docs/guides/writing.md).',
       );
     }
   }
@@ -367,14 +367,14 @@ export function assertProgramDates(programs: Program[], now = new Date()): void 
       return last > today
         ? [
             `Program "${p.id}" is completed, but its schedule has sessions until ${when.format(last)}, after today. ` +
-              'If it ended early, end its rule at its last session (UNTIL, or a smaller COUNT); if not, it is not completed yet (see Status in AGENTS.md).',
+              'If it ended early, end its rule at its last session (UNTIL, or a smaller COUNT); if not, it is not completed yet (see Status in docs/guides/programs.md).',
           ]
         : [];
     }
     return (+today - +last) / 86_400_000 > ENDED_DAYS
       ? [
           `Program "${p.id}" is ${p.data.status}, but its last session was ${when.format(last)}, more than ${ENDED_DAYS} days ago. ` +
-            'If it has ended, set its status to completed; if not, check the year of its dates (see Status in AGENTS.md).',
+            'If it has ended, set its status to completed; if not, check the year of its dates (see Status in docs/guides/programs.md).',
         ]
       : [];
   });
@@ -399,7 +399,7 @@ export type Run = Session[];
 
 const ALL_STATUSES = ['open', 'ongoing', 'closed', 'upcoming', 'completed'] as const;
 
-/** Months the calendar shows at least after the visitor's own (see Calendar in AGENTS.md). */
+/** Months the calendar shows at least after the visitor's own (see Calendar in docs/guides/pages.md). */
 export const CALENDAR_AHEAD = 3;
 /** Months built beyond those, so a build stays right for that many months after it is made. */
 const CALENDAR_SPARE = 2;
@@ -501,19 +501,19 @@ export type GalleryPhoto = {
 /**
  * The home page's photos from past programs, in the order gallery.yaml lists
  * them. Fails the build for a photo that is not WebP or names a draft program
- * (see Gallery in AGENTS.md).
+ * (see Gallery in docs/guides/photos-and-videos.md).
  */
 export async function getGalleryPhotos(): Promise<GalleryPhoto[]> {
   const entry = await getEntry('gallery', 'photos');
   if (!entry) {
-    throw new Error('src/content/gallery.yaml needs a photos list, which may be empty: photos: [] (see Gallery in AGENTS.md).');
+    throw new Error('src/content/gallery.yaml needs a photos list, which may be empty: photos: [] (see Gallery in docs/guides/photos-and-videos.md).');
   }
   return Promise.all(
     entry.data.map(async ({ image, alt, program: ref }) => {
       if (image.format !== 'webp') {
         throw new Error(
           `The gallery photo "${alt}" is a ${image.format.toUpperCase()} file. ` +
-            'Convert it to WebP with the command under Gallery in AGENTS.md.',
+            'Convert it to WebP with the command under Gallery in docs/guides/photos-and-videos.md.',
         );
       }
       if (!ref) return { image, alt };

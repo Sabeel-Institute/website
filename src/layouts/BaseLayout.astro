@@ -18,7 +18,7 @@ interface Props {
   canonical?: boolean;
 }
 
-// Pages without an image of their own share this photo (see Photos in AGENTS.md).
+// Pages without an image of their own share this photo (see Photos in docs/guides/photos-and-videos.md).
 const { title, description = site.description, shareImage = linkPreview, canonical: hasAddress = true } = Astro.props;
 const fullTitle = title ? `${title} | ${site.name}` : `${site.name} | Islamic Learning for Women in Houston`;
 const canonical = hasAddress ? new URL(Astro.url.pathname, Astro.site) : undefined;

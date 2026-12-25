@@ -1,7 +1,7 @@
 /**
  * Makes a program's 16:9 image (image.webp, 1920 × 1080 px) from the title
  * area of its flyer (flyer.webp), for a program that has no artwork of its
- * own (see Program images in AGENTS.md).
+ * own (see docs/guides/program-images.md).
  *
  *   npm run program-image -- <folder> <top> <bottom> [centre]
  *
@@ -37,7 +37,7 @@ if (!folder || extra.length) fail('give a program folder and where its title are
 const dir = join('src/content/programs', folder);
 const flyer = join(dir, 'flyer.webp');
 if (!existsSync(dir)) fail(`there is no program folder ${dir}; run this from the repository root with the folder's name`);
-if (!existsSync(flyer)) fail(`${dir} has no flyer.webp; add the flyer first (see Program images in AGENTS.md)`);
+if (!existsSync(flyer)) fail(`${dir} has no flyer.webp; add the flyer first (see docs/guides/program-images.md)`);
 const top = percent('top', topArg);
 const bottom = percent('bottom', bottomArg);
 const centre = percent('centre', centreArg, 50);

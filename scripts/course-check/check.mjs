@@ -17,7 +17,7 @@
  * | New typing slips in the page's text (text.md)   | AI       | look  |
  *
  * A completed program is a record, and its page may correct its flyer (see
- * Archive-only record in AGENTS.md), so only its images are measured, and
+ * docs/guides/past-programs.md), so only its images are measured, and
  * nothing about it is `fix`.
  */
 import { Unavailable, checkPicture, compareFlyer, proofread, spent } from './ai.mjs';

@@ -3,7 +3,7 @@
 # an owned file is structural: .github/workflows/scope.yml gives it a failing
 # "change scope" status, which the "Protect main" ruleset requires, so only
 # the admin can merge it, and GitHub asks the admin to review it (see
-# "Routine and structural changes" in AGENTS.md). scope.yml understands only
+# "Routine and structural changes" in docs/guides/pull-requests.md). scope.yml understands only
 # `*`, `/folder/`, and `/file` patterns.
 * @faisal-shah-sabeel
 /src/content/programs/

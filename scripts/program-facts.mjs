@@ -1,6 +1,6 @@
 /**
  * Prints what a program's built page says, for checking against the flyer
- * and for the pull request's description (see AGENTS.md):
+ * and for the pull request's description (see docs/guides/programs.md):
  *
  *   npm run build
  *   npm run facts -- <folder> [<folder> ...]
