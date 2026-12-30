@@ -26,7 +26,7 @@ env:
   FIREBASE_TOOLS: firebase-tools@15
 
 jobs:
-  build:
+  build-site:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -39,18 +39,24 @@ jobs:
       - run: npm ci
 
       - run: npm test
+        if: github.event_name == 'push'
 
-      # A pull request's build stops on a current program whose last session
-      # was long ago (assertProgramDates in src/lib/content.ts); the build
-      # that deploys main does not, so a merged change goes live whatever the
-      # date.
-      - run: npm run build
+      - run: npm run check
+        if: github.event_name == 'push'
+
+      # Pull request merge checks run in merge-checks.yml so valid static
+      # output can be previewed even when a merge check fails.
+      - run: npx astro build
         env:
-          CHECK_PROGRAM_DATES: ${{ github.event_name == 'pull_request' }}
+          CHECK_PROGRAM_DATES: 'false'
 
       # The QR codes on current programs' flyers, for the course check in
       # preview.yml, which installs no packages.
-      - run: node scripts/flyer-codes.mjs > flyer-codes.json
+      - name: Read flyer QR codes for the course check
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        run: |
+          node scripts/flyer-codes.mjs > flyer-codes.tmp.json
+          mv flyer-codes.tmp.json flyer-codes.json
 
       - uses: actions/upload-artifact@v7
         with:
@@ -70,7 +76,7 @@ jobs:
   # that times out is cancelled, which would stop the preview.
   visual-diff:
     if: github.event_name == 'pull_request'
-    needs: build
+    needs: build-site
     runs-on: ubuntu-latest
     continue-on-error: true
     timeout-minutes: 45
@@ -179,7 +185,7 @@ jobs:
 
   deploy-live:
     if: github.event_name == 'push'
-    needs: build
+    needs: build-site
     runs-on: ubuntu-latest
     permissions:
       contents: read
