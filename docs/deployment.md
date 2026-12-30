@@ -12,13 +12,14 @@ and Google only gives deploy access to workflows running from `main`.
 
 ```mermaid
 flowchart TB
-  PR["Pull request opened or updated"] --> SB["Site workflow: build<br/>(no deploy access)"]
+  PR["Pull request opened or updated"] --> SB["Site workflow: build-site<br/>(no deploy access)"]
+  PR --> MC["Merge checks workflow: build<br/>(required to merge)"]
   SB --> SV["Site workflow: visual-diff<br/>(no deploy access)"]
   SV -- "workflow succeeds<br/>(visual-diff may fail)" --> PV["Preview workflow<br/>(runs from main)"]
   PV --> CH["Preview channel pr-&lt;number&gt;<br/>site + /_visual-diff/<br/>links commented on the PR"]
   PV --> CC["course-check job<br/>comment + course check status"]
   CC -. "flyer and page text" .-> AI{{"DeepSeek API"}}
-  M["Pull request merged to main"] --> SM["Site workflow: build"]
+  M["Pull request merged to main"] --> SM["Site workflow: build-site"]
   SM --> DL["Site workflow: deploy-live<br/>(runs from main)"]
   DL --> LIVE["Live site<br/>oursabeel.com"]
   PV -. "asks Google for access" .-> G{{"Google checks:<br/>this repo? running from main?"}}
@@ -31,7 +32,8 @@ flowchart TB
   (see [Visual comparison](#visual-comparison)). The `build-site` job creates
   the static site for previews and live deploys with program date checks off.
   The separate Merge checks workflow (`merge-checks.yml`) runs tests, type
-  checks, and program date checks for every pull request. Its required
+  checks, program date checks, and the flyers' QR code reader for every pull
+  request. Its required
   `build` check blocks merging when any of those checks fail. The Preview
   workflow can still publish a successfully built static site.
 - `.github/workflows/preview.yml` runs after a pull request's Site workflow
@@ -61,8 +63,8 @@ flowchart TB
   files and `.github/CODEOWNERS`, through the API, and never checks out or
   runs pull-request code.
 - `preview.yml`, `scope.yml`, and the `deploy-live` job run from `main`, so
-  changes to them take effect once merged. The `build` and `visual-diff` jobs run from the
-  pull request's merge commit, so a pull request's own changes to them (or to
+  changes to them take effect once merged. The `build`, `build-site`, and
+  `visual-diff` jobs run from the pull request's merge commit, so a pull request's own changes to them (or to
   `scripts/visual-diff/`) apply to its own runs, and other open pull requests
   pick up merged changes only when GitHub next merges them with `main` (see
   [Changing the workflows](#changing-the-workflows)).
@@ -356,7 +358,7 @@ of facts and rules to go through, and how Sabeel writes them; it reads no
 other instructions, and it is asked nothing about style or design. A change to
 any of them takes effect once merged.
 
-- **QR codes.** The build job reads the QR codes on current programs' flyers
+- **QR codes.** The `build-site` job reads the QR codes on current programs' flyers
   with ZXing (`scripts/flyer-codes.mjs`) and passes them on in the `site`
   artifact. While the page offers registration, the check follows each
   code's short links and compares where it ends with Register: Zeffy
