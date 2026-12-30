@@ -51,7 +51,8 @@ jobs:
           CHECK_PROGRAM_DATES: 'false'
 
       # The QR codes on current programs' flyers, for the course check in
-      # preview.yml, which installs no packages.
+      # preview.yml, which installs no packages. If they cannot be read, the
+      # preview still goes out, and merge-checks.yml stops the merge.
       - name: Read flyer QR codes for the course check
         continue-on-error: ${{ github.event_name == 'pull_request' }}
         run: |
@@ -110,7 +111,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha="$(git rev-parse HEAD^1)"
-          # The build job's artifact is usable even while deploy-live is still
+          # The build-site job's artifact is usable even while deploy-live is still
           # running or if it failed, so do not require the run to have succeeded.
           # A failed lookup falls through to building main here.
           line="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow site.yml --event push --commit "$sha" --limit 1 --json databaseId,createdAt -q '.[0] | "\(.databaseId) \(.createdAt)"' || true)"
