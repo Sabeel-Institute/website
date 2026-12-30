@@ -46,7 +46,7 @@ flowchart LR
 | `src/layouts/BaseLayout.astro` | `<head>`, header, footer, interest-list dialog |
 | `src/styles/global.css` | Design tokens and shared classes |
 | `src/assets/` | Images processed at build time (`photos/`, `images/`, `decor/`), and videos (`videos/`) |
-| `public/` | Files served as-is (favicons) |
+| `public/` | Files served as-is (favicons, the impact report’s PDF) |
 | `firebase.json` | Hosting settings, and redirects for moved pages and the old WordPress site's addresses |
 | `.github/workflows/` | Build and deploy (see docs/deployment.md) |
 | `scripts/visual-diff/` | Screenshot comparison of each pull request with `main` (see docs/deployment.md) |
