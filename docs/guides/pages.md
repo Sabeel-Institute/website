@@ -108,7 +108,7 @@ meets for the calendar; `src/lib/feed.ts` writes them as the calendar feed.
 belongs in a menu.
 
 The header’s 2026 Impact Report link downloads the inaugural PDF in
-`public/impact-reports/`. Its menu item in `mainNav` uses `download: true`.
+`public/impact-reports/`. Its menu item in `mainNav` gives the name the file is saved under as `download`.
 
 **Moving or removing a page:** add a 301 redirect for the old path to
 `redirects` in `firebase.json` so shared links keep working:
