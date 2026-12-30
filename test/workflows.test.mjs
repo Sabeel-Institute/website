@@ -97,6 +97,7 @@ test('pull requests can publish a static preview while the required build check 
   assert.ok(Object.hasOwn(mergeChecks.on, 'pull_request'));
   assert.ok(requiredBuild.steps.some((step) => step.run === 'npm test' && !step.if));
   assert.equal(requiredBuild.steps.find((step) => step.run === 'npm run build').env.CHECK_PROGRAM_DATES, 'true');
+  assert.ok(requiredBuild.steps.some((step) => step.run?.startsWith('node scripts/flyer-codes.mjs') && !step['continue-on-error']));
   assert.equal(requiredBuild['continue-on-error'], undefined);
   assert.deepEqual(preview.on.workflow_run.workflows, [site.name]);
 });

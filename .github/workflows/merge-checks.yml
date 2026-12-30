@@ -26,6 +26,10 @@ jobs:
 
       - run: npm test
 
+      # site.yml goes on without the flyers' QR codes on a pull request, but
+      # needs them to deploy main, so a failure to read them stops the merge.
+      - run: node scripts/flyer-codes.mjs > /dev/null
+
       - run: npm run build
         env:
           CHECK_PROGRAM_DATES: 'true'

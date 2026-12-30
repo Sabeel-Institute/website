@@ -34,9 +34,11 @@ Keep every change easy to review and merge:
    listings), also update the staff guide and retake the pictures it shows
    (see Staff guide in [pages.md](pages.md)).
 8. **Verify** (below), then open a pull request that says what changed and
-   why. A few minutes after its build passes, every pull request gets a
+   why. Within a few minutes, every pull request gets a
    comment with a preview link and a **Visual changes** line, and one that
-   changes a program gets a **Course check** comment.
+   changes a program gets a **Course check** comment. The preview can appear
+   while the `build` check fails: read that check's error and fix it before
+   merging.
 9. **Merging deploys the live site.** Any member of the organization can
    merge a routine pull request once its checks pass; only the repository
    admin merges a structural one (see Routine and structural changes). Merge
@@ -126,8 +128,8 @@ content, so the routine part can go live without waiting.
    - **Please look**: tell the person. It does not stop the merge.
    - If it says the AI did not run, compare the flyer with the page yourself.
 5. **Do not merge before the preview has been checked.** GitHub keeps the
-   merge button grey until the `preview` check has passed, a few minutes
-   after the build. Wait for the preview comment, then:
+   merge button grey until every required check has passed, `build` and
+   `preview` among them. Wait for the preview comment, then:
    - If you looked at the preview and the Visual changes report yourself,
      tell the person what you checked, give them both links, and ask them to
      look too before you merge.
@@ -135,6 +137,6 @@ content, so the routine part can go live without waiting.
      plainly, give the person both links, and ask them to open each one
      (the pages they asked to change, on their phone as well) and tell you
      the pages look right. Merge only after they do.
-   If no preview comment appears within 15 minutes of the build passing,
+   If no preview comment appears within 15 minutes of the last push,
    do not look for a way around it: tell the person, and see
    Troubleshooting in docs/deployment.md.

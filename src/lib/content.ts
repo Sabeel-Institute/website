@@ -352,9 +352,10 @@ const ENDED_DAYS = 30;
  * within the last `ENDED_DAYS` days or later: one that ended earlier has
  * dates in the wrong year, or needs `status: completed`. A completed one has
  * none after today, so its schedule is the record of the sessions held (the
- * calendar shows them all). Pull request and local builds check it; the
- * live site's build sets CHECK_PROGRAM_DATES=false, so a merged change
- * deploys whatever the date (see `.github/workflows/site.yml`).
+ * calendar shows them all). Local builds and the required `build` check
+ * (`.github/workflows/merge-checks.yml`) check it; the builds for previews and
+ * the live site (`site.yml`) set CHECK_PROGRAM_DATES=false, so they go out
+ * whatever the date.
  */
 export function assertProgramDates(programs: Program[], now = new Date()): void {
   if (process.env.CHECK_PROGRAM_DATES === 'false') return;
