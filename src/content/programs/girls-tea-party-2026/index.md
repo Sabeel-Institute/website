@@ -1,5 +1,5 @@
 ---
-status: open
+status: completed
 title: Girl’s Tea Party
 subtitle: 'You Are Priceless: Finding Confidence Through Faith'
 summary: Join us for a cozy English-style tea party with treats, etiquette, and heart-to-heart conversations about confidence and faith.
