@@ -1,0 +1,43 @@
+---
+/**
+ * A chapter of an impact report: its opening artwork with the title panel over
+ * it, as in the printed magazine, then its content. The panel sits on the
+ * artwork's left on wide screens and overlaps its top edge on a phone.
+ */
+import type { ImageMetadata } from 'astro';
+import { Image } from 'astro:assets';
+
+interface Props {
+  id: string;
+  number: string;
+  title: string;
+  image: ImageMetadata;
+  /** Part of the artwork to keep in view when it is cropped, as `object-position`. */
+  focus?: string;
+}
+const { id, number, title, image, focus = '50% 50%' } = Astro.props;
+---
+
+<section id={id} class="scroll-mt-4 pt-14 md:pt-20" aria-labelledby={`${id}-title`}>
+  <div class="container-page">
+    <div class="relative isolate overflow-hidden rounded-card shadow-card md:min-h-[30rem]">
+      <Image
+        src={image}
+        alt=""
+        widths={[480, 720, 960, 1230]}
+        sizes="(min-width: 1320px) 860px, (min-width: 768px) 68vw, 100vw"
+        class="h-64 w-full object-cover sm:h-80 md:absolute md:inset-y-0 md:right-0 md:-z-10 md:h-full md:w-[70%]"
+        style={`object-position: ${focus}`}
+      />
+      <div class="bg-raspberry-deep px-6 py-9 text-on-raspberry sm:px-10 md:flex md:min-h-[30rem] md:w-[44%] md:flex-col md:justify-center md:py-14 lg:px-14">
+        <p class="font-label text-[15px] font-bold tracking-[0.12em] text-gold uppercase">Section {number}</p>
+        <h2 id={`${id}-title`} class="mt-4 font-display text-[2.5rem] leading-[1.05] font-bold text-balance sm:text-5xl lg:text-[3.5rem]">
+          {title}
+        </h2>
+        <span class="mt-6 block h-0.5 w-full max-w-72 bg-gold" aria-hidden="true"></span>
+        <div class="mt-6 max-w-[34rem] leading-[1.75]"><slot name="lead" /></div>
+      </div>
+    </div>
+    <div class="mx-auto max-w-[1100px] pt-12 md:pt-16"><slot /></div>
+  </div>
+</section>

@@ -1,0 +1,25 @@
+---
+/** A quotation from an impact report, with who said it. */
+interface Props {
+  credit?: string;
+  /** Label above the words, such as “From the Teacher’s Heart”. */
+  label?: string;
+  /** `card` and `blush` are panels of their own; `plain` sits inside another panel. */
+  look?: 'card' | 'blush' | 'plain';
+  class?: string;
+}
+const { credit, label, look = 'card', class: className = '' } = Astro.props;
+---
+
+<figure
+  class:list={[
+    look !== 'plain' && 'rounded-card p-6 sm:p-8',
+    look === 'card' && 'border border-gold/60 bg-surface',
+    look === 'blush' && 'bg-accent-soft/60',
+    className,
+  ]}
+>
+  {label && <p class="mb-3 font-label text-[15px] font-bold tracking-[0.04em] text-gold-text uppercase">{label}</p>}
+  <blockquote class="font-display text-[1.45rem] leading-snug font-medium text-raspberry italic sm:text-[1.6rem]"><slot /></blockquote>
+  {credit && <figcaption class="mt-4 text-[15px] leading-relaxed text-ink-soft">{credit}</figcaption>}
+</figure>
