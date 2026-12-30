@@ -12,13 +12,14 @@ and Google only gives deploy access to workflows running from `main`.
 
 ```mermaid
 flowchart TB
-  PR["Pull request opened or updated"] --> SB["Site workflow: build<br/>(no deploy access)"]
+  PR["Pull request opened or updated"] --> SB["Site workflow: build-site<br/>(no deploy access)"]
+  PR --> MC["Merge checks workflow: build<br/>(required to merge)"]
   SB --> SV["Site workflow: visual-diff<br/>(no deploy access)"]
   SV -- "workflow succeeds<br/>(visual-diff may fail)" --> PV["Preview workflow<br/>(runs from main)"]
   PV --> CH["Preview channel pr-&lt;number&gt;<br/>site + /_visual-diff/<br/>links commented on the PR"]
   PV --> CC["course-check job<br/>comment + course check status"]
   CC -. "flyer and page text" .-> AI{{"DeepSeek API"}}
-  M["Pull request merged to main"] --> SM["Site workflow: build"]
+  M["Pull request merged to main"] --> SM["Site workflow: build-site"]
   SM --> DL["Site workflow: deploy-live<br/>(runs from main)"]
   DL --> LIVE["Live site<br/>oursabeel.com"]
   PV -. "asks Google for access" .-> G{{"Google checks:<br/>this repo? running from main?"}}
@@ -28,10 +29,13 @@ flowchart TB
 - `.github/workflows/site.yml` builds every pull request and every push to
   `main`. Only pushes to `main` run its `deploy-live` job. For pull requests,
   its `visual-diff` job compares screenshots of the changed pages with `main`
-  (see [Visual comparison](#visual-comparison)). A pull request's build also
-  stops on a current program whose last session was more than 30 days ago;
-  the push build, which the visual comparison also uses as `main`, sets
-  `CHECK_PROGRAM_DATES: false`, so the date never stops a deploy.
+  (see [Visual comparison](#visual-comparison)). The `build-site` job creates
+  the static site for previews and live deploys with program date checks off.
+  The separate Merge checks workflow (`merge-checks.yml`) runs tests, type
+  checks, program date checks, and the flyers' QR code reader for every pull
+  request. Its required
+  `build` check blocks merging when any of those checks fail. The Preview
+  workflow can still publish a successfully built static site.
 - `.github/workflows/preview.yml` runs after a pull request's Site workflow
   succeeds. GitHub runs it from `main` (a `workflow_run` trigger), so a pull
   request cannot change what it does. It never runs pull-request code: it
@@ -59,8 +63,8 @@ flowchart TB
   files and `.github/CODEOWNERS`, through the API, and never checks out or
   runs pull-request code.
 - `preview.yml`, `scope.yml`, and the `deploy-live` job run from `main`, so
-  changes to them take effect once merged. The `build` and `visual-diff` jobs run from the
-  pull request's merge commit, so a pull request's own changes to them (or to
+  changes to them take effect once merged. The `build`, `build-site`, and
+  `visual-diff` jobs run from the pull request's merge commit, so a pull request's own changes to them (or to
   `scripts/visual-diff/`) apply to its own runs, and other open pull requests
   pick up merged changes only when GitHub next merges them with `main` (see
   [Changing the workflows](#changing-the-workflows)).
@@ -233,14 +237,14 @@ new pages, removed pages, and pages that could not be captured.
 ```mermaid
 flowchart LR
   M["main's push build"] -- "site artifact" --> V
-  B["build job"] -- "site artifact" --> V["visual-diff job<br/>compares"]
+  B["build-site job"] -- "site artifact" --> V["visual-diff job<br/>compares"]
   V -- "visual-diff artifact" --> P["Preview workflow"]
   B -- "site artifact" --> P
   P --> C["pr-&lt;number&gt; channel<br/>/ = site, /_visual-diff/ = report"]
   B -. "push to main: site artifact only" .-> L["deploy-live"]
 ```
 
-- The `visual-diff` job in `site.yml` runs for pull requests, after `build`.
+- The `visual-diff` job in `site.yml` runs for pull requests, after `build-site`.
   GitHub checks out the merge of the pull request into `main` that it made
   for the run. For that merge's first parent (`main` as of that merge), the
   job downloads the `site` artifact of the push that built it (without
@@ -354,7 +358,7 @@ of facts and rules to go through, and how Sabeel writes them; it reads no
 other instructions, and it is asked nothing about style or design. A change to
 any of them takes effect once merged.
 
-- **QR codes.** The build job reads the QR codes on current programs' flyers
+- **QR codes.** The `build-site` job reads the QR codes on current programs' flyers
   with ZXing (`scripts/flyer-codes.mjs`) and passes them on in the `site`
   artifact. While the page offers registration, the check follows each
   code's short links and compares where it ends with Register: Zeffy
@@ -713,7 +717,7 @@ Work through the table in
 
 ### 8. First deploy and a test preview
 
-1. Merge the pull request from step 6. Actions → **Site** shows `build` then
+1. Merge the pull request from step 6. Actions → **Site** shows `build-site` then
    `deploy-live`; the live URL serves the site.
 2. Open a small test pull request. After **Site** finishes, **Preview** runs,
    and a comment with the preview link and a **Visual changes** line appears
@@ -773,4 +777,4 @@ run `npx firebase-tools@15 login:use faisal.shah@oursabeel.com`.
 | The comment says pages "could not be captured" | Their screenshots failed, usually because the page never finished loading, kept its browser busy for more than 30 seconds, or navigated away. The visual-diff job's log in the Site run names the error. Open the page on the preview to see what it does. |
 | The visual comparison shows a difference nobody made | Screenshots differ only if the rendering differs, so look for a shared change (a stylesheet, the header or footer, a component used on many pages). If pages differ when comparing a build with itself, the screenshots are not repeatable; see the visual comparison notes in [maintaining-checks.md](maintaining-checks.md). |
 | Previews stop after renaming the build workflow | `preview.yml`'s `workflows: [Site]` does not match `site.yml`'s `name:`. |
-| Every pull request's build fails naming a program whose last session was long ago | That program is past and not yet `completed`. Set its `status` to `completed` in its own routine pull request (or in the failing one), as the error says. |
+| Every pull request's Merge checks workflow fails naming a program whose last session was long ago | The preview can still deploy. Confirm whether the program ended, then update its listing in a routine pull request. |

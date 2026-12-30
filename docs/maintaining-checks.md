@@ -17,8 +17,8 @@ the change scope: `.github/workflows/`, `scripts/visual-diff/`,
   and body. `assertProgramDates` refuses a program that is not completed and
   whose `lastDay` is more than `ENDED_DAYS` (30) days before today in Houston,
   and a completed one whose `lastDay` is after today; it runs unless `CHECK_PROGRAM_DATES` is `false`, which `site.yml` sets for
-  the build that deploys `main` and for the visual comparison's build of
-  `main`, so the date never stops a deploy. Flyers have no orientation check:
+  every build, so the date never stops a deploy or a preview. The required
+  `build` check (`merge-checks.yml`) runs it, so the date does stop a merge. Flyers have no orientation check:
   the archive has square and landscape ones.
 - Deploys, the Google identity pool, and every setting to change when the
   project, account, repository, branch, or domain moves are documented in
@@ -105,9 +105,11 @@ the change scope: `.github/workflows/`, `scripts/visual-diff/`,
   because `find-pr` and the Actions event policy already cover that file. It
   runs `main`'s scripts with no packages installed, so nothing but Node and
   this repository's code runs beside the DeepSeek key; keep it that way.
-  QR codes are therefore read in `site.yml`'s build job, which installs the
+  QR codes are therefore read in `site.yml`'s `build-site` job, which installs the
   packages and holds no key, by `scripts/flyer-codes.mjs` with `zxing-wasm`
   (ZXing compiled to WebAssembly, loaded from `node_modules`, not its CDN);
+  `merge-checks.yml` runs it too, as the course check takes missing codes for
+  a flyer without any;
   `gather.mjs` keeps only short strings from that file, as it comes from
   pull-request code, and reads a file the pull request deletes or renames
   away as missing. Every registration QR code on a flyer must agree with

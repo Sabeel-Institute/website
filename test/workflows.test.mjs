@@ -81,3 +81,23 @@ test("Find main's build rebuilds main when gh fails or main's build is from anot
   gh(`echo "123 ${new Date(Date.now() - 40 * 86_400_000).toISOString()}"`);
   assert.equal(run(), 'run=');
 });
+
+test('pull requests can publish a static preview while the required build check fails', () => {
+  const mergeChecks = yaml.load(fs.readFileSync('.github/workflows/merge-checks.yml', 'utf8'));
+  const preview = yaml.load(fs.readFileSync('.github/workflows/preview.yml', 'utf8'));
+  const artifactBuild = site.jobs['build-site'];
+  const siteBuild = artifactBuild.steps.find((step) => step.run === 'npx astro build');
+  const requiredBuild = mergeChecks.jobs.build;
+
+  assert.equal(siteBuild.env.CHECK_PROGRAM_DATES, 'false');
+  assert.equal(artifactBuild.steps.find((step) => step.run === 'npm test').if, "github.event_name == 'push'");
+  assert.equal(site.jobs['visual-diff'].needs, 'build-site');
+  assert.equal(site.jobs['deploy-live'].needs, 'build-site');
+
+  assert.ok(Object.hasOwn(mergeChecks.on, 'pull_request'));
+  assert.ok(requiredBuild.steps.some((step) => step.run === 'npm test' && !step.if));
+  assert.equal(requiredBuild.steps.find((step) => step.run === 'npm run build').env.CHECK_PROGRAM_DATES, 'true');
+  assert.ok(requiredBuild.steps.some((step) => step.run?.startsWith('node scripts/flyer-codes.mjs') && !step['continue-on-error']));
+  assert.equal(requiredBuild['continue-on-error'], undefined);
+  assert.deepEqual(preview.on.workflow_run.workflows, [site.name]);
+});
