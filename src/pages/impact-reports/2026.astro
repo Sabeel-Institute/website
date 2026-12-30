@@ -1,0 +1,527 @@
+---
+import { Image } from 'astro:assets';
+import cover from '../../assets/impact-reports/2026-cover.webp';
+import impact from '../../assets/impact-reports/2026/impact.webp';
+import scholarship from '../../assets/impact-reports/2026/scholarship.webp';
+import contemporaryLife from '../../assets/impact-reports/2026/contemporary-life.webp';
+import nextGeneration from '../../assets/impact-reports/2026/next-generation.webp';
+import studentsToTeachers from '../../assets/impact-reports/2026/students-to-teachers.webp';
+import generosity from '../../assets/impact-reports/2026/generosity.webp';
+import nextChapter from '../../assets/impact-reports/2026/next-chapter.webp';
+import CtaBand from '../../components/CtaBand.astro';
+import Divider from '../../components/Divider.astro';
+import PageHero from '../../components/PageHero.astro';
+import SectionHeading from '../../components/SectionHeading.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const pdf = '/impact-reports/2026.pdf';
+const sections = [
+  { id: 'founders-message', title: 'Founder’s Message' },
+  { id: 'our-year-in-impact', title: 'Our Year in Impact' },
+  { id: 'islamic-scholarship', title: 'Rooted in Islamic Scholarship' },
+  { id: 'timeless-faith', title: 'Timeless Faith. Contemporary Lives.' },
+  { id: 'next-generation', title: 'Nurturing the Next Generation' },
+  { id: 'students-to-teachers', title: 'From Students to Teachers' },
+  { id: 'financial-stewardship', title: 'Your Generosity. Our Amanah.' },
+  { id: 'next-chapter', title: '2027: Building on Our Momentum' },
+];
+
+const impactTotals = [
+  ['Programs offered', '53'],
+  ['Registrations', '1,421'],
+  ['Scheduled sessions', '216'],
+  ['Students sponsored', '25'],
+  ['Alimaat teaching', '8+'],
+  ['Sacred Service volunteers', '30+'],
+  ['YouTube views', '16,769'],
+];
+
+const programs = [
+  { title: 'Women’s programs', count: 33, registrations: 912, text: 'Deepening knowledge and navigating life’s responsibilities through faith.' },
+  { title: 'Children’s programs', count: 8, registrations: 224, text: 'Nurturing curiosity, character and a lifelong love of Islam.' },
+  { title: 'Teen learning series', count: 8, registrations: 190, text: 'Building confidence, identity and resilience through Islamic guidance.' },
+  { title: 'Teen summer camps', count: 4, registrations: 95, text: 'Immersive experiences in faith, friendship and leadership.' },
+];
+
+const themes = [
+  ['Islamic Sciences', 'Quran, Hadith, Arabic & Fiqh'],
+  ['Spiritual Development', 'Worship & reflection'],
+  ['Motherhood & Parenting', 'Faith within families'],
+  ['Ethical Finance', 'Halal financial choices'],
+  ['Technology & Modern Life', 'Navigating the digital world'],
+  ['Character & Leadership', 'Identity & responsibility'],
+  ['Faith & Environment', 'Caring for creation'],
+  ['Practical Islamic Living', 'Faith in daily decisions'],
+];
+
+const funding = [
+  { label: 'Donations', percentage: 69.5 },
+  { label: 'Program fees', percentage: 30.3 },
+  { label: 'Product sales & other', percentage: 0.2 },
+];
+
+const spending = [
+  { label: 'Programs & collaborations', percentage: 38.7 },
+  { label: 'Staff compensation & volunteer support', percentage: 23.2 },
+  { label: 'Technology & subscriptions', percentage: 17.5 },
+  { label: 'Rent & utilities', percentage: 11.6 },
+  { label: 'Fundraising & donor relations', percentage: 9.0 },
+];
+
+const imageWidths = [480, 720, 960];
+const imageSizes = '(min-width: 1024px) 720px, 100vw';
+---
+
+<BaseLayout
+  title="2026 Impact Report"
+  description="A Year in Reflection, Sabeel Institute’s first Annual Community & Impact Magazine."
+  shareImage={cover}
+>
+  <PageHero eyebrow="2026 Annual Community & Impact Magazine · First edition" title="A Year in Reflection" large>
+    <p>Learn. Reflect. Serve.</p>
+    <a slot="actions" class="btn btn-primary" href={pdf} download="Sabeel-Institute-2026-Impact-Report.pdf">Download PDF</a>
+    <Image
+      slot="media"
+      src={cover}
+      alt=""
+      widths={[320, 480, 640, 820]}
+      sizes="(min-width: 1024px) 310px, (min-width: 768px) 35vw, 78vw"
+      class="mx-auto h-auto w-full max-w-[310px] rounded-sm border border-gold/60 shadow-card"
+      loading="eager"
+    />
+  </PageHero>
+
+  <div class="container-page grid items-start gap-10 py-12 md:py-16 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-14">
+    <nav class="rounded-card border border-gold/60 bg-surface p-5 lg:sticky lg:top-5" aria-labelledby="contents">
+      <h2 id="contents" class="display-md">Contents</h2>
+      <Divider width="sm" class="mt-3" />
+      <ul class="mt-3 grid gap-x-5 sm:grid-cols-2 lg:grid-cols-1">
+        {sections.map(({ id, title }) => (
+          <li><a href={`#${id}`} class="block rounded px-2 py-2 text-sm font-medium text-raspberry hover:bg-canvas hover:underline">{title}</a></li>
+        ))}
+      </ul>
+    </nav>
+
+    <article class="min-w-0 max-w-4xl">
+      <section class="report-section" aria-labelledby="founders-message">
+        <SectionHeading id="founders-message" title="Founder’s Message" />
+        <div class="prose-sabeel report-copy">
+          <h3>A Vision. A Journey. An Amanah.</h3>
+          <p class="lead">Seventeen years of learning, service and growth.</p>
+          <p>As-salaamu alaykum wa rahmatullahi wa barakatuhu,</p>
+          <p>I often wonder what becomes of a lesson once everyone has gone home.</p>
+          <p>Will someone remember an ayah in a moment of frustration? Will a heart leave a halaqah yearning for Allah just a little more?</p>
+          <h3>What We Seek to Pass On</h3>
+          <p>This year, as we prepared Sabeel’s first dedicated classroom, our sisters assembled furniture while their children and teens vacuumed the carpet and laid out the rugs you had so generously donated.</p>
+          <p>Watching them, I was reminded of how much we learned simply by being in the company of our teachers. And here was another generation learning khidmah before the first class had even begun.</p>
+          <p>Ilm, dhikr and khidmah. This is what our teachers gave us, and we pray that Allah accepts us as a means of passing it on.</p>
+          <p>In an age of abundant information, access to authentic Islamic knowledge and trusted scholarship is more important than ever. At Sabeel, we want that knowledge to find its way into our hearts, our homes and the way we live.</p>
+          <h3>Milestones Today. Aspirations for Tomorrow.</h3>
+          <h4>From Uncertainty to Stability</h4>
+          <p>Your generosity has enabled us to rent a dedicated space, turning uncertainty into stability and allowing us to plan, teach and grow with greater confidence.</p>
+          <p>Yet our dream of a permanent home remains — one that gives Sabeel the independence and freedom to broaden its educational offerings and better serve the needs of our community.</p>
+          <h4>A Long-Held Dream</h4>
+          <p>As we prepare for the return of our flagship course, Hikam Foundations, in 2027, we move closer to another long-held dream: that a woman who begins her studies at Sabeel may one day pursue her Alimiyyah right here in Houston, in a seminary run by women, for women.</p>
+          <p>As you read this magazine, I hope you see more than what Sabeel has accomplished. I hope you recognize your own place in this journey and see what Allah has made possible through your generosity, your trust and your duas.</p>
+          <p>Jazakumullahu khayran for believing in our work. Your continued support enables us to extend the reach of authentic Islamic education and serve our community in increasingly meaningful ways.</p>
+          <p>May Allah accept this khidmah of His deen, place barakah in every effort and guide our every decision toward what pleases Him most. Ameen.</p>
+          <p>With love and duas,<br /><strong>Ustadhah Sameera Shah</strong> — Founder, Sabeel Institute</p>
+        </div>
+        <div class="report-panel mt-7">
+          <h3 class="report-subheading">Our First Annual Community & Impact Magazine</h3>
+          <p class="mt-2">With immense gratitude, we present this publication to:</p>
+          <dl class="mt-4 grid gap-5 sm:grid-cols-3">
+            <div><dt class="font-semibold">Reflect</dt><dd>On the highlights of 2026 and the diverse ways we have served our community through authentic Islamic learning, contemporary programs and meaningful experiences.</dd></div>
+            <div><dt class="font-semibold">Celebrate</dt><dd>The lives touched, the generations nurtured and the collective efforts of everyone who has made this journey possible.</dd></div>
+            <div><dt class="font-semibold">Share</dt><dd>Our vision for the future, our commitment to educational excellence and our aspiration for a permanent home for Sabeel.</dd></div>
+          </dl>
+        </div>
+        <div class="prose-sabeel report-copy">
+          <h3>From Our Teachers</h3>
+          <blockquote>“Whenever I felt a flicker of concern for the ummah, Sabeel gave me the space and resources to turn that concern into action.”</blockquote>
+          <p class="quote-credit">Alimiyyah graduate. 16 years with Sabeel. First as a student, now as a teacher.</p>
+          <blockquote>“When women are uplifted and draw closer to Allah SWT, families change, and as a result, society changes for the better.”</blockquote>
+          <p class="quote-credit">IIE Chicago graduate. Madinah Arabic teacher at Sabeel.</p>
+        </div>
+      </section>
+
+      <section class="report-section" aria-labelledby="our-year-in-impact">
+        <SectionHeading id="our-year-in-impact" title="Our Year in Impact" />
+        <p class="lead">A year of making traditional Islamic scholarship accessible, addressing contemporary challenges and nurturing faith across generations.</p>
+        <Image src={impact} alt="" widths={imageWidths} sizes={imageSizes} class="chapter-image" />
+        <div class="prose-sabeel report-copy">
+          <h3>Learning for Every Generation</h3>
+          <p>Creating meaningful opportunities to connect with Islam at different stages of life.</p>
+        </div>
+        <dl class="metrics">
+          {impactTotals.map(([label, value]) => (
+            <div><dt>{label}</dt><dd>{value}</dd></div>
+          ))}
+        </dl>
+        <div class="report-grid">
+          {programs.map(({ title, count, registrations, text }) => (
+            <div class="report-panel">
+              <h4 class="report-subheading">{count} {title}</h4>
+              <p class="font-semibold text-gold-text">{registrations} registrations</p>
+              <p class="mt-2">{text}</p>
+            </div>
+          ))}
+        </div>
+        <p class="mt-3 text-sm text-ink-soft">Registrations are sign-ups, not unique individuals.</p>
+        <div class="prose-sabeel report-copy">
+          <h3>The Thematic Breadth of Learning at Sabeel in 2026</h3>
+          <p>Faith touches every part of life.</p>
+        </div>
+        <dl class="report-grid">
+          {themes.map(([title, text]) => (
+            <div class="report-panel"><dt class="font-semibold text-raspberry">{title}</dt><dd>{text}</dd></div>
+          ))}
+        </dl>
+        <p class="lead">From understanding our faith to living it.</p>
+      </section>
+
+      <section class="report-section" aria-labelledby="islamic-scholarship">
+        <SectionHeading id="islamic-scholarship" title="Rooted in Islamic Scholarship" />
+        <p class="lead">Making traditional Islamic education accessible through structured study of the Quran, Hadith, Arabic and the Islamic sciences, nurturing sound knowledge, spiritual growth and a deeper connection with Allah.</p>
+        <Image src={scholarship} alt="" widths={imageWidths} sizes={imageSizes} class="chapter-image" />
+        <div class="prose-sabeel report-copy">
+          <h3>Knowledge That Changes Lives</h3>
+          <p>Making traditional Islamic scholarship accessible and meaningful.</p>
+          <h4>Hikam</h4>
+          <p><strong>Knowledge That Transforms Lives.</strong> Two years of part-time Islamic studies for women, covering Quran, Hadith, Arabic, Islamic belief, practice and Seerah.</p>
+          <p><strong>Eight Years of Waiting. A Door Finally Opened.</strong> After years of balancing college and graduate school, Marwah finally found her opportunity to pursue structured Islamic education.</p>
+          <blockquote>“I even remember crying to Allah to make it work because I desperately needed it.”</blockquote>
+          <p class="quote-credit">Marwah, Hikam student</p>
+          <p>Today, she wants more women to have that same opportunity.</p>
+          <h4>Madinah Arabic</h4>
+          <p><strong>Beyond the Translation.</strong> Learning Arabic grammar and language to understand the Quran and classical Islamic texts directly.</p>
+          <blockquote>“But after learning Arabic through Sabeel Institute, that veil was lifted.”</blockquote>
+          <p class="quote-credit">Aziza, Madinah Arabic student</p>
+          <h4>Quran Immersion</h4>
+          <p><strong>From Recitation to Reflection.</strong> Deepening our connection with the Quran through Tajweed, Arabic grammar and Tafsir.</p>
+          <ol><li>Recite</li><li>Understand</li><li>Reflect</li></ol>
+          <blockquote>“Teachers provided individual feedback on recitation/tajweed drills… it was rewarding to apply the skills learned to identify and understand phrases by the end of class! The tafseer portion provided ways to implement lessons from the surah in daily life…”</blockquote>
+          <p class="quote-credit">Aisha, Quran Immersion student</p>
+          <h4>From the Teacher’s Heart</h4>
+          <blockquote>“Reviewing Fiqh with my current batch of Hikam students has taken me back to the days when I was studying, surrounded by students of knowledge that are all united for the purpose of pleasing Allah Most High.”</blockquote>
+        </div>
+      </section>
+
+      <section class="report-section" aria-labelledby="timeless-faith">
+        <SectionHeading id="timeless-faith" title="Timeless Faith. Contemporary Lives." />
+        <p class="lead">Bringing Islamic wisdom into the realities of modern life, nurturing healthier relationships, emotional wellbeing and thoughtful everyday choices.</p>
+        <Image src={contemporaryLife} alt="" widths={imageWidths} sizes={imageSizes} class="chapter-image" />
+        <div class="prose-sabeel report-copy">
+          <h3>Mommy Burnout</h3>
+          <p><strong>Quranic guidance for motherhood.</strong> Pioneered by Sabeel and co-taught with experienced licensed professional counselor Sister Selina Ali (LPC), the course brings together Quranic guidance and professional counseling.</p>
+          <p>This was the fourth offering of Mommy Burnout.</p>
+          <blockquote>“But when I consciously bring Allah SWT in the equation of my affairs, it becomes easier to navigate all challenges, unfinished chores, etc.”</blockquote>
+          <p class="quote-credit">Sabeel student</p>
+          <blockquote>“I’m so glad I was able to attend in person. An hour drive was worth it Alhumdulillah!”</blockquote>
+          <p class="quote-credit">Sabeel student</p>
+          <blockquote>“This class is becoming my weekly ‘positive energy’ that fills my cup!”</blockquote>
+          <p class="quote-credit">Sabeel student</p>
+          <h4>Did you know?</h4>
+          <p>One mother first joined us when her children were school-aged. She came back this year as a mother of three adult sons and two teenage daughters. Her questions had changed, and the same course spoke to her all over again.</p>
+          <h4>In Our New Classroom</h4>
+          <p>Teachers and students came together over a beautifully arranged tea gathering, creating space for meaningful conversations, connection and companionship.</p>
+          <h3>Faith in a Changing World</h3>
+          <p>Contemporary courses and events that brought faith into everyday life.</p>
+          <ul>
+            <li><strong>Raising with Purpose.</strong> Supporting homeschooling mothers through shared learning and companionship.</li>
+            <li><strong>Stocks & Investments — The Halal Way.</strong> Exploring investment decisions through Islamic principles.</li>
+            <li><strong>Anchored Hearts — The Distracted Heart.</strong> Reflecting on digital habits and what competes for our attention.</li>
+            <li><strong>Time Management.</strong> Making time for responsibilities and worship.</li>
+          </ul>
+          <blockquote>“I learned that children should learn about Allah’s mercy and love before his fury, because Allah’s mercy is greater than his fury.”</blockquote>
+          <p class="quote-credit">Sabeel student, Positive Parenting</p>
+          <blockquote>“It has been deeply moving to watch women transform their lifestyle and build lasting, meaningful habits through the knowledge they gained together.”</blockquote>
+          <p class="quote-credit">From the Teacher’s Heart</p>
+        </div>
+      </section>
+
+      <section class="report-section" aria-labelledby="next-generation">
+        <SectionHeading id="next-generation" title="Nurturing the Next Generation" />
+        <p class="lead">Rooting children and youth in faith, identity and purpose.</p>
+        <Image src={nextGeneration} alt="" widths={imageWidths} sizes={imageSizes} class="chapter-image" />
+        <div class="prose-sabeel report-copy">
+          <h3>Where Little Hearts Discover Faith</h3>
+          <p>Inspiring young hearts through Sabeel’s children’s courses and experiences.</p>
+          <ul>
+            <li><strong>The Path of Wonder.</strong> A journey of discovery through six extraordinary miracles of Prophet Muhammad (PBUH), using storytelling, activities and their very own Seerah Passport.</li>
+            <li><strong>Sabeel Starlings.</strong> Stories, crafts and imaginative play that nurture kindness, honesty, courage and compassion.</li>
+            <li><strong>Race to Jannah.</strong> A fun and active journey that helps children build beautiful habits — intention, patience, prayer, remembrance and gratitude.</li>
+            <li><strong>Little Pilgrims.</strong> An immersive experience that brings the sacred journey of Hajj to life, step by step, in a way children can see, do and remember.</li>
+          </ul>
+          <h4>Voices from Our Young Learners</h4>
+          <blockquote>“I loved learning about the miracles of the Prophet (PBUH). It made me feel so proud of him!”</blockquote>
+          <p class="quote-credit">Sabeel learner</p>
+          <blockquote>“The Hajj activity was my favourite! Now I can really imagine what it feels like to be there.”</blockquote>
+          <p class="quote-credit">Sabeel learner</p>
+          <blockquote>“We want our children to love their deen and to remember how it felt to sit together in the masjid, little lights in hand, waiting for a story.”</blockquote>
+          <p class="quote-credit">From the mothers at Sabeel</p>
+          <blockquote>“We want children to look back on their Islamic education with fondness, remembering not just what they learned, but how they felt, the experiences they had, and the love they developed for their faith.”</blockquote>
+          <p class="quote-credit">From the Teacher’s Heart</p>
+          <h3>Camp Futuwwah</h3>
+          <p><strong>Raising Boys. Nurturing Men of Character.</strong> An immersive youth experience building confident, grounded and purpose-driven young Muslim men.</p>
+          <p>The fourth offering of Camp Futuwwah ran for four days per camp at two locations for boys ages 11–16.</p>
+          <h4>Building Strength from Within</h4>
+          <ul>
+            <li><strong>Rooted in Faith.</strong> Islamic guidance and a grounded Muslim identity.</li>
+            <li><strong>Shaped by Character.</strong> Leadership, responsibility and self-discipline.</li>
+            <li><strong>Strengthened by Brotherhood.</strong> Resilience, positive companionship and mutual support.</li>
+          </ul>
+          <h4>Gaining Recognition Beyond Our Community</h4>
+          <p>Camp Futuwwah’s distinctive approach to nurturing young Muslim men is receiving attention beyond Houston, with a feature in the Raising Him Right newsletter.</p>
+          <blockquote>“Houston. Sabeel Institute ran Camp Futuwwah this past summer for boys 11 to 16, with evening sessions at masjids in Sugar Land and Katy. You can join their interest list for the next one.”</blockquote>
+          <p class="quote-credit">Raising Him Right newsletter</p>
+          <blockquote>“I was just so happy to hear it… cannot wait till my sons join this enrichment.”</blockquote>
+          <p class="quote-credit">Sabeel mother, following Imam Dawud Walid’s mention of Camp Futuwwah</p>
+          <p>Invited by two masajid: Aqsa and Maryam to conduct Camp Futuwwah this year.</p>
+          <h4>Beyond the Training Mat</h4>
+          <p>While jiu-jitsu was his favorite activity, the Islamic lesson he wanted to put into practice was learning to moderate his own habit of joking too much.</p>
+          <p class="quote-credit">Sabeel student</p>
+          <h3>Summer Gardens</h3>
+          <p><strong>Growing in Faith. Flourishing Together.</strong> Creating spaces where young Muslims can explore their faith, navigate life’s challenges and develop a confident sense of who they are.</p>
+          <p>An annual summer sisterhood experience nurturing confidence, Islamic understanding and meaningful friendships across two locations.</p>
+          <h4>15 Years of Nurturing Young Hearts</h4>
+          <p>A legacy of faith, friendship and meaningful learning that continues to flourish, Alhamdulillah.</p>
+          <h4>Did you know?</h4>
+          <p>One of the teachers who returned to teach this year was herself among the earliest Summer Garden students.</p>
+          <blockquote>“Summer Garden was seven days of my high school summer. That was where I genuinely connected with my deen and actually enjoyed learning about it. There was no judgment. There were games, laughter, and fun, and I still remember lessons from those seven days to this day. That little spark never really left me, even as my life moved into very different chapters.”</blockquote>
+          <p class="quote-credit">Former Summer Garden student, now a teacher</p>
+        </div>
+      </section>
+
+      <section class="report-section" aria-labelledby="students-to-teachers">
+        <SectionHeading id="students-to-teachers" title="From Students to Teachers" />
+        <p class="lead">Nurturing those who will nurture others. Carrying sacred knowledge forward.</p>
+        <Image src={studentsToTeachers} alt="" widths={imageWidths} sizes={imageSizes} class="chapter-image" />
+        <div class="prose-sabeel report-copy">
+          <h3>Once a Student. Now a Teacher.</h3>
+          <p>Ustadha Afsha Muhammad — A Legacy of Learning and Giving Back</p>
+          <h4>The courage to begin.</h4>
+          <p>From college halaqahs to Saturday classes, my love for learning grew alongside my love for Allah. When I wanted to study in greater depth, Ustadha Sameera offered to start a new three-year Foundations batch. I moved to part-time work to make room for sacred knowledge.</p>
+          <h4>Someone believed in me.</h4>
+          <p>At Qalam Institute, I completed my Alimiyyah. When I felt like stopping, my Sabeel teachers encouraged me to continue. Even while studying, I taught halaqahs and helped with administrative and technical work. My friends drove to Dallas to celebrate my graduation.</p>
+          <h4>More than a classroom.</h4>
+          <p>My Sabeel family celebrated my wedding, organised meals after childbirth and stood beside me when my father passed away. My mother joined classes and gatherings, even helping my team write an Arabic ayah during a quiz. Sacred learning had brought two generations together.</p>
+          <blockquote>“I came looking for knowledge, but found teachers who encouraged me, friends who became like family, and a community that helped me grow beyond the classroom.”</blockquote>
+          <p class="quote-credit">Ustadha Afsha Muhammad</p>
+          <h4>Returning to where it all began.</h4>
+          <p>Today, I teach women Seerah and Tafseer, and children the lives of the Prophets and Companions. I now bring my own children to the community where I once studied. Preparing Surah Qaf for Quran Immersion reminded me of a teacher’s words: the Quran is a sea with no shore.</p>
+          <blockquote>“No matter how much we study, there is always more to discover.”</blockquote>
+        </div>
+      </section>
+
+      <section class="report-section" aria-labelledby="financial-stewardship">
+        <SectionHeading id="financial-stewardship" title="Your Generosity. Our Amanah." />
+        <p class="lead">Honouring your trust. Expanding access to sacred knowledge. Investing in generations to come.</p>
+        <Image src={generosity} alt="" widths={imageWidths} sizes={imageSizes} class="chapter-image" />
+        <div class="prose-sabeel report-copy">
+          <blockquote>“Whatever good you send forth for yourselves, you will find it with Allah.” (2:110)</blockquote>
+          <h3>Building Responsibly for the Future</h3>
+          <p>Honouring every contribution through responsible stewardship and a long-term commitment to sacred knowledge.</p>
+          <h4>Your Generosity. Two Meaningful Milestones.</h4>
+          <p>Through your generosity, these milestones have become a reality. We are deeply grateful for your trust in Sabeel and your investment in the next generation.</p>
+        </div>
+        <div class="report-grid">
+          <div class="report-panel">
+            <h4 class="report-subheading">Investing in the Next Generation</h4>
+            <p class="font-semibold text-gold-text">25 students sponsored</p>
+            <p class="mt-2">Removing financial barriers, opening doors to sacred knowledge and nurturing the next generation of Muslims.</p>
+          </div>
+          <div class="report-panel">
+            <h4 class="report-subheading">A First Step Towards Our Permanent Home</h4>
+            <p class="mt-2">Your generosity has enabled Sabeel to establish a dedicated rented space, bringing us one step closer to our goal of having a permanent home of our own.</p>
+          </div>
+        </div>
+        <div class="report-grid">
+          {[{ title: 'Sources of funding', rows: funding }, { title: 'Expenditure allocation', rows: spending }].map(({ title, rows }) => (
+            <div class="report-panel">
+              <h4 class="report-subheading">{title}</h4>
+              <dl class="mt-4 space-y-4">
+                {rows.map(({ label, percentage }) => (
+                  <div class="chart-row">
+                    <dt>{label}</dt>
+                    <dd>{percentage.toFixed(1)}%</dd>
+                    <dd aria-hidden="true" class="chart-track"><span style={`width: ${percentage}%`}></span></dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          ))}
+        </div>
+        <div class="prose-sabeel report-copy">
+          <h4>Financial sustainability</h4>
+          <p>Building towards a permanent institutional space and supporting continued operations in 2027.</p>
+        </div>
+        <dl class="metrics">
+          <div><dt>Income utilised in 2026</dt><dd>~8%</dd></div>
+          <div><dt>Income carried forward</dt><dd>~92%</dd></div>
+        </dl>
+        <p class="mt-3 text-sm text-ink-soft">Financial figures as of <time datetime="2026-12-22">22 December 2026</time>.</p>
+      </section>
+
+      <section class="report-section" aria-labelledby="next-chapter">
+        <SectionHeading id="next-chapter" title="2027: Building on Our Momentum" />
+        <p class="lead">Continuing to open doors. Delivering excellence. Inspiring generations.</p>
+        <Image src={nextChapter} alt="" widths={imageWidths} sizes={imageSizes} class="chapter-image" />
+        <div class="prose-sabeel report-copy">
+          <h3>Growing Together. Achieving More.</h3>
+          <p>An unprecedented collaboration bringing together female scholars from Sabeel and beyond for an extraordinary Ramadan Tafseer journey.</p>
+        </div>
+        <dl class="metrics">
+          <div><dt>Juz</dt><dd>30</dd></div>
+          <div><dt>Days</dt><dd>30</dd></div>
+          <div><dt>Aalimaat</dt><dd>20</dd></div>
+        </dl>
+        <div class="prose-sabeel report-copy">
+          <h4>Featuring Scholars From</h4>
+          <ul>
+            <li>Ribat University</li><li>Quranic Ocean</li><li>Suhbah Institute</li>
+            <li>Sumaiyah Institute</li><li>Her Sacred Path</li><li>And others</li>
+          </ul>
+          <p>The first of many meaningful collaborations, In sha Allah.</p>
+          <h3>Building a Permanent Home for Our Sabeel Institute</h3>
+          <p><strong>She Taught Me.</strong> A fundraiser celebrating the women who shaped us and supporting our vision of a permanent institutional home.</p>
+          <h3>Continuing Our Tradition of Excellence</h3>
+          <p><strong>Hikam Foundations.</strong> Our flagship course returns after two years. Certification in Islamic studies for women.</p>
+          <p>Deepening knowledge. Strengthening faith. Nurturing future generations.</p>
+          <h3>A Glimpse of What’s to Come</h3>
+          <p>More programmes. More collaborations. More opportunities.</p>
+          <p>And so much more to come, In sha Allah.</p>
+          <p>Stay connected. New opportunities await.</p>
+        </div>
+      </section>
+
+      <footer class="report-panel mt-12 border-t-4 border-t-gold text-center">
+        <p class="display-md">Every heart nurtured. Every door opened.<br />Every generation inspired.</p>
+        <Divider align="center" class="my-5" />
+        <p class="mx-auto max-w-xl">May Allah accept every effort, place barakah in every seed of knowledge sown, and allow its fruits to benefit generations to come. Ameen.</p>
+        <p class="mt-4 font-semibold text-raspberry">Learn. Reflect. Serve.</p>
+      </footer>
+    </article>
+  </div>
+
+  <CtaBand title="Take the report with you">
+    <a slot="actions" class="btn btn-primary" href={pdf} download="Sabeel-Institute-2026-Impact-Report.pdf">Download PDF</a>
+  </CtaBand>
+</BaseLayout>
+
+<style>
+  .report-section + .report-section {
+    margin-top: 3.5rem;
+    padding-top: 3rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .report-section :is(h2, h3, h4)[id] {
+    scroll-margin-top: 1.5rem;
+  }
+
+  .report-copy {
+    margin-top: 1.75rem;
+    max-width: 68ch;
+  }
+
+  .lead {
+    margin-top: 1rem;
+    max-width: 64ch;
+    font-size: 1.125rem;
+    color: var(--color-ink-soft);
+  }
+
+  .chapter-image {
+    margin-top: 1.5rem;
+    width: 100%;
+    height: auto;
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  .quote-credit {
+    margin-top: 0.4rem;
+    font-size: 0.875rem;
+    color: var(--color-ink-soft);
+  }
+
+  .report-grid,
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+
+  .report-panel,
+  .metrics > div {
+    padding: 1.25rem;
+    border: 1px solid var(--color-gold);
+    border-radius: var(--radius-card);
+    background: var(--color-surface);
+  }
+
+  .report-subheading {
+    color: var(--color-raspberry);
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
+  .metrics {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  }
+
+  .metrics > div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    border-top-width: 3px;
+  }
+
+  .metrics dd {
+    color: var(--color-raspberry);
+    font-family: var(--font-display);
+    font-size: 2.3rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .metrics dt,
+  .chart-row {
+    font-size: 0.875rem;
+  }
+
+  .metrics dt {
+    margin-top: 0.5rem;
+  }
+
+  .chart-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.35rem 0.7rem;
+  }
+
+  .chart-row dd {
+    font-weight: 600;
+    color: var(--color-raspberry);
+  }
+
+  .chart-track {
+    grid-column: 1 / -1;
+    height: 0.375rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--color-inset);
+  }
+
+  .chart-track span {
+    display: block;
+    height: 100%;
+    min-width: 2px;
+    border-radius: inherit;
+    background: var(--color-raspberry);
+  }
+</style>
