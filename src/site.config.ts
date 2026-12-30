@@ -112,6 +112,7 @@ export const mainNav: NavItem[] = [
   { label: 'Hikam Foundations', href: '/hikam-foundations/' },
   { label: 'About', href: '/about/' },
   { label: 'Teachers & Team', href: '/teachers-and-team/' },
+  { label: 'Impact Reports', href: '/impact-reports/' },
 ];
 
 export const footerNav: { title: string; links: NavItem[] }[] = [

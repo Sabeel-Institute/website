@@ -59,7 +59,7 @@ flowchart LR
 Routes: `/`, `/about/`, `/programs/`, `/programs/<slug>/`,
 `/programs/womens-learning/`, `/programs/youth-children/`,
 `/hikam-foundations/`, `/calendar/` and its feed `/calendar.ics`,
-`/past-programs/`, `/teachers-and-team/`, `/teachers-and-team/<slug>/`,
+`/past-programs/`, `/impact-reports/`, `/teachers-and-team/`, `/teachers-and-team/<slug>/`,
 `/support/`, `/contact/`, `/financial-aid/`, the 404 page, and the unlisted
 staff guide, `/course-guide-yild5ztlpf/` (see Staff guide).
 
@@ -106,6 +106,11 @@ meets for the calendar; `src/lib/feed.ts` writes them as the calendar feed.
 `PageHero`, with sections that open with `SectionHeading`, and ending with a
 `CtaBand`. Add it to `mainNav` or `footerNav` in `src/site.config.ts` if it
 belongs in a menu.
+
+The Impact Reports page lists annual editions, newest first. To add an edition,
+put its PDF in `public/impact-reports/`, save its cover in
+`src/assets/impact-reports/`, and add an entry to the `reports` list in
+`src/pages/impact-reports/index.astro`. Each card opens its PDF.
 
 **Moving or removing a page:** add a 301 redirect for the old path to
 `redirects` in `firebase.json` so shared links keep working:

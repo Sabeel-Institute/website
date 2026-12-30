@@ -1,0 +1,70 @@
+---
+import { Image } from 'astro:assets';
+import cover2026 from '../../assets/impact-reports/2026-cover.webp';
+import CtaBand from '../../components/CtaBand.astro';
+import Icon from '../../components/Icon.astro';
+import PageHero from '../../components/PageHero.astro';
+import SectionHeading from '../../components/SectionHeading.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const reports = [
+  {
+    year: 2026,
+    edition: 'First edition',
+    title: 'A Year in Reflection',
+    publication: 'Annual Community & Impact Magazine',
+    cover: cover2026,
+    pdf: '/impact-reports/2026.pdf',
+  },
+].sort((a, b) => b.year - a.year);
+
+const description = 'A record of learning, service, and community at Sabeel Institute, year by year.';
+---
+
+<BaseLayout title="Impact Reports" description={description}>
+  <PageHero eyebrow="Sabeel Institute" title="Impact reports" large>
+    <p>{description}</p>
+  </PageHero>
+
+  <section class="py-14 md:py-16" aria-labelledby="editions-heading">
+    <div class="container-page">
+      <SectionHeading title="Browse by year" id="editions-heading" />
+      <ul class="mt-8 grid max-w-4xl gap-6 md:mt-10">
+        {reports.map((report) => (
+          <li>
+            <a
+              href={report.pdf}
+              class="group grid overflow-hidden rounded-card border border-gold/60 bg-surface shadow-card transition-colors hover:border-gold-deep sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+            >
+              <div class="flex h-full items-center justify-center overflow-hidden bg-linear-to-br from-sage-mist to-inset px-8 py-7 sm:p-8">
+                <Image
+                  src={report.cover}
+                  alt=""
+                  widths={[320, 480, 640, 820]}
+                  sizes="(min-width: 640px) 250px, 62vw"
+                  class="h-auto w-full max-w-[240px] rounded-sm border border-gold/60 shadow-card"
+                />
+              </div>
+              <div class="flex flex-col items-start justify-center px-6 py-7 sm:px-10 sm:py-10">
+                <p class="eyebrow flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>{report.year}</span>
+                  <span aria-hidden="true" class="size-1.5 rotate-45 bg-gold"></span>
+                  <span>{report.edition}</span>
+                </p>
+                <h3 class="display-md mt-3 sm:text-[2.65rem]">{report.title}</h3>
+                <p class="mt-2 text-base text-ink-soft">{report.publication}</p>
+                <span class="link-arrow mt-6 group-hover:gap-3">
+                  Open PDF <Icon name="arrow-right" class="size-4" />
+                </span>
+              </div>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <CtaBand title="Support our work">
+    <a slot="actions" href="/support/" class="btn btn-primary">Support Sabeel</a>
+  </CtaBand>
+</BaseLayout>
