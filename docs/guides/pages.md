@@ -111,9 +111,10 @@ The header’s 2026 Impact Report link opens the magazine as a web page,
 `src/pages/impact-reports/2026.astro`: its words, figures, and pictures are
 the magazine’s, so change them only when the magazine changes. The page is
 built from `Chapter` (a chapter’s artwork and title panel, then its content),
-`Heading`, and `Quote` in `src/components/impact-report/`. The magazine’s
-pictures are in `src/assets/impact-reports/`, and the PDF that Download PDF
-gives is in `public/impact-reports/`.
+`Heading`, `Quote`, and `Figure` (a big number beside its words) in
+`src/components/impact-report/`. The magazine’s pictures are in
+`src/assets/impact-reports/`, and the PDF that Download PDF gives is in
+`public/impact-reports/`.
 
 **Moving or removing a page:** add a 301 redirect for the old path to
 `redirects` in `firebase.json` so shared links keep working:

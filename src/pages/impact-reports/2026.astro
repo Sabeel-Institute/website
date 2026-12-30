@@ -6,15 +6,15 @@
  */
 import type { ImageMetadata } from 'astro';
 import { Image } from 'astro:assets';
-import CtaBand from '../../components/CtaBand.astro';
 import Divider from '../../components/Divider.astro';
 import Icon, { type IconName } from '../../components/Icon.astro';
-import PageHero from '../../components/PageHero.astro';
 import Photo from '../../components/Photo.astro';
 import Chapter from '../../components/impact-report/Chapter.astro';
+import Figure from '../../components/impact-report/Figure.astro';
 import Heading from '../../components/impact-report/Heading.astro';
 import Quote from '../../components/impact-report/Quote.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import logo from '../../assets/images/logo.png';
 import cover from '../../assets/impact-reports/2026-cover.webp';
 
 const files = import.meta.glob<{ default: ImageMetadata }>('../../assets/impact-reports/2026/*.webp', { eager: true });
@@ -46,10 +46,10 @@ const totals = [
   { value: '16,769', label: 'YouTube views' },
 ];
 const programs = [
-  { image: 'women', alt: 'Women studying at low desks in the classroom', count: 33, title: 'Women’s programs', registrations: 912, text: 'Deepening knowledge and navigating life’s responsibilities through faith.' },
-  { image: 'children', alt: 'Children sitting in a circle holding small lights', count: 8, title: 'Children’s programs', registrations: 224, text: 'Nurturing curiosity, character and a lifelong love of Islam.' },
-  { image: 'teens', alt: 'Teens in class, girls and boys on either side of a screen', count: 8, title: 'Teen learning series', registrations: 190, text: 'Building confidence, identity and resilience through Islamic guidance.' },
-  { image: 'teen-camp', alt: 'Teens writing in notebooks at a craft table', count: 4, title: 'Teen summer camps', registrations: 95, text: 'Immersive experiences in faith, friendship and leadership.' },
+  { image: 'women', alt: 'Women studying at low desks in the classroom', count: 33, unit: 'programs', title: 'Women’s programs', registrations: 912, text: 'Deepening knowledge and navigating life’s responsibilities through faith.' },
+  { image: 'children', alt: 'Children sitting in a circle holding small lights', count: 8, unit: 'programs', title: 'Children’s programs', registrations: 224, text: 'Nurturing curiosity, character and a lifelong love of Islam.' },
+  { image: 'teens', alt: 'Teens in class, girls and boys on either side of a screen', count: 8, unit: 'series', title: 'Teen learning series', registrations: 190, text: 'Building confidence, identity and resilience through Islamic guidance.' },
+  { image: 'teen-camp', alt: 'Teens writing in notebooks at a craft table', count: 4, unit: 'camps', title: 'Teen summer camps', registrations: 95, text: 'Immersive experiences in faith, friendship and leadership.' },
 ];
 /** Clockwise from the top of the wheel. */
 const themes = [
@@ -120,8 +120,16 @@ const collaboration = [
 ];
 const scholars = ['Ribat University', 'Quranic Ocean', 'Suhbah Institute', 'Sumaiyah Institute', 'Her Sacred Path', 'And others'];
 
-const half = '(min-width: 1100px) 540px, (min-width: 768px) 48vw, 100vw';
-const third = '(min-width: 1100px) 350px, (min-width: 640px) 32vw, 100vw';
+const purposes = [
+  { title: 'Reflect', text: 'On the highlights of 2026 and the diverse ways we have served our community through authentic Islamic learning, contemporary programs and meaningful experiences.' },
+  { title: 'Celebrate', text: 'The lives touched, the generations nurtured and the collective efforts of everyone who has made this journey possible.' },
+  { title: 'Share', text: 'Our vision for the future, our commitment to educational excellence and our aspiration for a permanent home for Sabeel.' },
+];
+
+const half = '(min-width: 1320px) 620px, (min-width: 1024px) 48vw, 100vw';
+const quarter = '(min-width: 1320px) 300px, (min-width: 1280px) 24vw, (min-width: 640px) 48vw, 100vw';
+const third = '(min-width: 1320px) 400px, (min-width: 640px) 32vw, 40vw';
+const toEdge = '(min-width: 1024px) 56vw, 100vw';
 ---
 
 <BaseLayout
@@ -129,557 +137,673 @@ const third = '(min-width: 1100px) 350px, (min-width: 640px) 32vw, 100vw';
   description="A Year in Reflection, Sabeel Institute’s first Annual Community & Impact Magazine."
   shareImage={cover}
 >
-  <PageHero eyebrow="Annual Community & Impact Magazine" title="A Year in Reflection" large>
-    <p class="font-display text-[1.6rem] leading-snug font-semibold text-gold-text italic">Learn. Reflect. Serve.</p>
-    <p>2026 · First edition</p>
-    <Fragment slot="actions">
-      <a class="btn btn-primary" href="#founders-message">Read the magazine</a>
-      <a class="btn btn-outline" href={pdf} download={pdfName}>Download PDF</a>
-    </Fragment>
-    <Image
-      slot="media"
-      src={cover}
-      alt="The magazine’s cover: 2026, A Year in Reflection"
-      widths={[320, 480, 640, 820]}
-      sizes="(min-width: 768px) 410px, 78vw"
-      class="mx-auto h-auto w-full max-w-[410px] rounded-sm shadow-[0_30px_60px_-20px_rgb(58_47_40/0.45)]"
-      loading="eager"
-      fetchpriority="high"
-    />
-  </PageHero>
-
-  <!-- Contents -->
-  <nav class="container-page pt-14 md:pt-16" aria-labelledby="contents">
-    <div class="grid gap-8 rounded-card bg-raspberry-deep p-6 text-on-raspberry sm:p-10 lg:grid-cols-[15rem_1fr] lg:gap-14">
-      <div>
-        <h2 id="contents" class="font-display text-[2.6rem] leading-none font-bold">Contents</h2>
-        <span class="mt-5 block h-0.5 w-24 bg-gold" aria-hidden="true"></span>
-        <p class="mt-5">A year in reflection</p>
+  <div class="report">
+    <!-- Opening -->
+    <section class="border-b border-border bg-linear-to-br from-surface via-canvas to-canvas">
+      <div class="container-page grid md:grid-cols-2">
+        <div class="py-14 md:self-center md:py-20 md:pr-12">
+          <p class="eyebrow">Annual Community & Impact Magazine</p>
+          <h1 class="mt-4 font-display text-[3.4rem] leading-[0.98] font-bold text-raspberry sm:text-[4.2rem] lg:text-[5.4rem] xl:text-[6.2rem]">A Year in Reflection</h1>
+          <Divider class="mt-7" />
+          <p class="mt-6 font-display text-[1.7rem] leading-snug font-semibold text-gold-text italic lg:text-[2rem]">Learn. Reflect. Serve.</p>
+          <p class="mt-1 text-ink-soft">2026 · First edition</p>
+          <div class="mt-9 flex flex-wrap gap-3">
+            <a class="btn btn-primary" href="#contents">Read the magazine</a>
+            <a class="btn btn-outline" href={pdf} download={pdfName}>Download PDF</a>
+          </div>
+        </div>
+        <div class="cover-ground relative flex items-center justify-center bg-raspberry-deep py-14 md:py-16 lg:py-20">
+          <svg class="absolute inset-0 size-full text-gold opacity-20" aria-hidden="true">
+            <defs>
+              <pattern id="cover-lattice" width="96" height="96" patternUnits="userSpaceOnUse">
+                <g fill="none" stroke="currentColor" stroke-width="1">
+                  <path d="M24 24h48v48H24z" />
+                  <path d="M48 14 82 48 48 82 14 48z" />
+                  <path d="M48 0v14M48 82v14M0 48h14M82 48h14M0 0l24 24M96 0 72 24M0 96l24-24M96 96 72 72" />
+                </g>
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#cover-lattice)" />
+          </svg>
+          <Image
+            src={cover}
+            alt="The magazine’s cover: 2026, A Year in Reflection"
+            widths={[320, 480, 640, 860]}
+            sizes="(min-width: 1024px) 430px, (min-width: 768px) 38vw, 68vw"
+            class="relative h-auto w-[68vw] max-w-[430px] rounded-sm shadow-[0_36px_70px_-18px_rgb(0_0_0/0.6)] md:w-[78%]"
+            loading="eager"
+            fetchpriority="high"
+          />
+        </div>
       </div>
-      <ol class="grid md:grid-flow-col md:grid-cols-2 md:grid-rows-4 md:gap-x-10">
+    </section>
+
+    <!-- Contents -->
+    <nav id="contents" class="container-page pt-16 md:pt-24" aria-labelledby="contents-title">
+      <div class="flex flex-wrap items-baseline justify-between gap-x-6 border-b border-gold pb-4">
+        <h2 id="contents-title" class="font-display text-[2.4rem] leading-none font-bold text-raspberry sm:text-[3rem]">Contents</h2>
+        <p class="font-display text-[1.4rem] font-semibold text-gold-text italic">A year in reflection</p>
+      </div>
+      <ol class="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-x-0">
         {contents.map(({ id, number, title }) => (
-          <li class="border-b border-gold/40">
-            <a href={`#${id}`} class="group flex min-h-14 items-center gap-4 py-3 font-medium">
-              <span class="w-7 shrink-0 font-label font-bold text-gold" aria-hidden="true">{number}</span>
-              <span class="decoration-gold underline-offset-4 group-hover:underline">{title}</span>
+          <li class="border-b border-border-strong lg:border-l lg:pl-7 lg:nth-[4n+1]:border-l-0 lg:nth-[4n+1]:pl-0 lg:nth-[n+5]:border-b-0">
+            <a href={`#${id}`} class="group flex h-full items-center gap-5 py-4 lg:flex-col lg:items-start lg:gap-3 lg:py-9 lg:pr-5">
+              <span class="w-9 shrink-0 font-display text-[1.5rem] leading-none font-bold text-gold-text lg:text-[1.9rem]" aria-hidden="true">{number}</span>
+              <span class="font-display text-[1.45rem] leading-tight font-bold text-balance text-raspberry decoration-gold underline-offset-4 group-hover:underline lg:text-[1.65rem]">{title}</span>
             </a>
           </li>
         ))}
       </ol>
-    </div>
-  </nav>
+    </nav>
 
-  <!-- Founder's message -->
-  <section id="founders-message" class="scroll-mt-4 pt-14 md:pt-20" aria-labelledby="founders-message-title">
-    <div class="container-page">
-      <div class="mx-auto max-w-[1100px]">
-        <p class="eyebrow">Founder’s Message</p>
-        <h2 id="founders-message-title" class="display-lg mt-2">A Vision. A Journey. An Amanah.</h2>
-        <p class="mt-3 font-display text-[1.5rem] font-semibold text-gold-text italic">Seventeen years of learning, service and growth.</p>
-        <Divider class="mt-5" />
-
-        <div class="letter mt-8 grid gap-x-14 gap-y-10 md:grid-cols-2">
+    <!-- Founder's message -->
+    <section id="founders-message" class="scroll-mt-4 pt-20 md:pt-32" aria-labelledby="founders-message-title">
+      <div class="container-page">
+        <div class="grid items-center gap-10 lg:grid-cols-[1fr_1.1fr] lg:gap-16">
           <div>
+            <p class="eyebrow">Founder’s Message</p>
+            <h2 id="founders-message-title" class="mt-3 font-display text-[2.9rem] leading-none font-bold text-raspberry sm:text-[3.8rem] lg:text-[4.4rem]">
+              A Vision.<br />A Journey.<br />An Amanah.
+            </h2>
+            <p class="mt-5 font-display text-[1.5rem] leading-snug font-semibold text-balance text-gold-text italic lg:text-[1.7rem]">Seventeen years of learning, service and growth.</p>
+          </div>
+          <Photo image={art('sisters')} alt="Women standing together in a row, arms around one another, seen from behind" class="aspect-[2.3] shadow-card" sizes={half} />
+        </div>
+
+        <div class="letter mt-14 grid gap-y-12 lg:mt-20 lg:grid-cols-2">
+          <div class="lg:pr-16">
             <p>As-salaamu alaykum wa rahmatullahi wa barakatuhu,</p>
-            <p class="font-display text-[1.75rem] leading-snug font-semibold text-raspberry italic">I often wonder what becomes of a lesson once everyone has gone home.</p>
+            <p class="font-display text-[2rem] leading-[1.15] font-semibold text-balance text-raspberry italic lg:text-[2.3rem]">I often wonder what becomes of a lesson once everyone has gone home.</p>
             <p>Will someone remember an ayah in a moment of frustration? Will a heart leave a halaqah yearning for Allah just a little more?</p>
-            <Photo image={art('sisters')} alt="Women standing together in a row, arms around one another, seen from behind" class="my-7 aspect-[818/278] shadow-card" sizes={half} />
             <h3>What We Seek to Pass On</h3>
             <p>This year, as we prepared Sabeel’s first dedicated classroom, our sisters assembled furniture while their children and teens vacuumed the carpet and laid out the rugs you had so generously donated.</p>
             <p>Watching them, I was reminded of how much we learned simply by being in the company of our teachers. And here was another generation learning khidmah before the first class had even begun.</p>
             <p class="text-raspberry"><strong>Ilm, dhikr and khidmah.</strong> This is what our teachers gave us, and we pray that Allah accepts us as a means of passing it on.</p>
             <p>In an age of abundant information, access to authentic Islamic knowledge and trusted scholarship is more important than ever. At Sabeel, we want that knowledge to find its way into our hearts, our homes and the way we live.</p>
           </div>
-          <div>
+          <div class="border-gold max-lg:border-t max-lg:pt-10 lg:border-l lg:pl-16">
             <h3>Milestones Today. Aspirations for Tomorrow.</h3>
             <h4>From Uncertainty to Stability</h4>
             <p>Your generosity has enabled us to rent a dedicated space, turning uncertainty into stability and allowing us to plan, teach and grow with greater confidence.</p>
             <p>Yet our dream of a permanent home remains — one that gives Sabeel the independence and freedom to broaden its educational offerings and better serve the needs of our community.</p>
             <h4>A Long-Held Dream</h4>
             <p>As we prepare for the return of our flagship course, Hikam Foundations, in 2027, we move closer to another long-held dream: that a woman who begins her studies at Sabeel may one day pursue her Alimiyyah right here in Houston, in a seminary run by women, for women.</p>
-            <p class="font-display text-[1.45rem] leading-snug font-medium text-raspberry italic">As you read this magazine, I hope you see more than what Sabeel has accomplished. I hope you recognize your own place in this journey and see what Allah has made possible through your generosity, your trust and your duas.</p>
-            <p>Jazakumullahu khayran for believing in our work. Your continued support enables us to extend the reach of authentic Islamic education and serve our community in increasingly meaningful ways.</p>
-            <p>May Allah accept this khidmah of His deen, place barakah in every effort and guide our every decision toward what pleases Him most. Ameen.</p>
-            <p class="font-display text-[1.35rem] text-raspberry italic">With love and duas,</p>
-            <p class="signature"><strong class="text-raspberry">Ustadhah Sameera Shah</strong> — Founder, Sabeel Institute</p>
+            <p class="font-display text-[1.6rem] leading-[1.3] font-medium text-raspberry italic">As you read this magazine, I hope you see more than what Sabeel has accomplished. I hope you recognize your own place in this journey and see what Allah has made possible through your generosity, your trust and your duas.</p>
           </div>
         </div>
+        <div class="letter mx-auto mt-14 max-w-[44rem] text-center lg:mt-20">
+          <Divider align="center" class="mb-10" />
+          <p>Jazakumullahu khayran for believing in our work. Your continued support enables us to extend the reach of authentic Islamic education and serve our community in increasingly meaningful ways.</p>
+          <p>May Allah accept this khidmah of His deen, place barakah in every effort and guide our every decision toward what pleases Him most. Ameen.</p>
+          <p class="pt-3 font-display text-[1.6rem] text-raspberry italic">With love and duas,</p>
+          <p class="signature text-balance"><strong class="text-raspberry">Ustadhah Sameera Shah</strong> — Founder, Sabeel Institute</p>
+        </div>
 
-        <div class="mt-14 rounded-card bg-raspberry-deep p-6 text-on-raspberry sm:p-10">
-          <h3 class="font-display text-[1.9rem] leading-tight font-bold">Our First Annual Community & Impact Magazine</h3>
-          <p class="mt-2">With immense gratitude, we present this publication to:</p>
-          <dl class="mt-7 grid gap-7 border-t border-gold/50 pt-7 md:grid-cols-3 md:gap-10">
-            <div><dt class="font-display text-[1.5rem] font-bold text-gold">Reflect</dt><dd class="mt-1">On the highlights of 2026 and the diverse ways we have served our community through authentic Islamic learning, contemporary programs and meaningful experiences.</dd></div>
-            <div><dt class="font-display text-[1.5rem] font-bold text-gold">Celebrate</dt><dd class="mt-1">The lives touched, the generations nurtured and the collective efforts of everyone who has made this journey possible.</dd></div>
-            <div><dt class="font-display text-[1.5rem] font-bold text-gold">Share</dt><dd class="mt-1">Our vision for the future, our commitment to educational excellence and our aspiration for a permanent home for Sabeel.</dd></div>
+        <div class="framed mt-20 rounded-card bg-raspberry-deep px-7 py-14 text-center text-on-raspberry md:mt-28 md:px-14 md:py-20">
+          <h3 class="mx-auto max-w-[44rem] font-display text-[2.2rem] leading-[1.08] font-bold text-balance lg:text-[2.8rem]">Our First Annual Community & Impact Magazine</h3>
+          <p class="mt-4">With immense gratitude, we present this publication to:</p>
+          <dl class="mt-8 grid divide-gold/40 max-lg:divide-y lg:mt-12 lg:grid-cols-3 lg:divide-x">
+            {purposes.map(({ title, text }) => (
+              <div class="py-8 max-lg:last:pb-0 lg:px-9 lg:py-2">
+                <dt class="font-display text-[1.9rem] leading-none font-bold text-gold">{title}</dt>
+                <dd class="mx-auto mt-3 max-w-[32rem] text-balance">{text}</dd>
+              </div>
+            ))}
           </dl>
         </div>
 
-        <h3 class="mt-14 font-display text-[1.9rem] font-bold text-raspberry">From Our Teachers</h3>
-        <div class="mt-5 grid gap-5 md:grid-cols-2">
-          <Quote credit="Alimiyyah graduate. 16 years with Sabeel. First as a student, now as a teacher.">“Whenever I felt a flicker of concern for the ummah, Sabeel gave me the space and resources to turn that concern into action.”</Quote>
-          <Quote credit="IIE Chicago graduate. Madinah Arabic teacher at Sabeel.">“When women are uplifted and draw closer to Allah SWT, families change, and as a result, society changes for the better.”</Quote>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- 01 -->
-  <Chapter id="our-year-in-impact" number="01" title="Our Year in Impact" image={art('impact')} focus="50% 40%">
-    <p slot="lead">A year of making traditional Islamic scholarship accessible, addressing contemporary challenges and nurturing faith across generations.</p>
-
-    <Heading title="Learning for Every Generation" />
-    <p class="mt-3">Creating meaningful opportunities to connect with Islam at different stages of life.</p>
-
-    <dl class="mt-8 grid divide-y divide-gold/40 rounded-card bg-raspberry-deep px-6 py-3 text-center text-on-raspberry sm:grid-cols-3 sm:divide-x sm:divide-y-0 sm:px-2 sm:py-9">
-      {headline.map(({ value, label, note }) => (
-        <div class="flex flex-col-reverse py-6 sm:py-0">
-          <dt class="mt-2">{label}</dt>
-          <dd class="font-display text-[3.6rem] leading-none font-bold lg:text-[4.5rem]">{value}{note && <sup class="text-[0.4em]">*</sup>}</dd>
-        </div>
-      ))}
-    </dl>
-    <dl class="mt-8 grid grid-cols-2 gap-x-6 gap-y-8 text-center lg:grid-cols-4">
-      {totals.map(({ value, label }) => (
-        <div class="flex flex-col-reverse justify-end border-t border-gold pt-5">
-          <dt class="mt-2 text-[15px] leading-snug">{label}</dt>
-          <dd class="font-display text-[2.7rem] leading-none font-bold text-raspberry">{value}</dd>
-        </div>
-      ))}
-    </dl>
-
-    <ul class="mt-12 grid gap-6 sm:grid-cols-2">
-      {programs.map(({ image, alt, count, title, registrations, text }) => (
-        <li class="flex flex-col overflow-hidden rounded-card bg-surface shadow-card">
-          <Photo image={art(image)} alt={alt} class="aspect-[2.1] rounded-none" sizes={half} />
-          <div class="grid flex-1 grid-cols-[1fr_auto] gap-5 p-5 sm:p-6">
-            <div>
-              <h4 class="flex items-baseline gap-2.5 font-display text-[1.6rem] leading-tight font-bold text-raspberry"><span class="text-[2.4rem] leading-none">{count}</span>{title}</h4>
-              <p class="mt-2 text-base leading-relaxed">{text}</p>
-            </div>
-            <p class="self-start border-l border-gold py-1 pl-5 text-center text-sm">
-              <span class="block font-display text-[2.1rem] leading-none font-bold text-raspberry">{registrations}</span> registrations
-            </p>
+        <div class="mt-16 md:mt-28">
+          <Heading align="center" title="From Our Teachers" />
+          <div class="mt-10 grid divide-gold text-center max-lg:divide-y lg:mt-14 lg:grid-cols-2 lg:divide-x">
+            <Quote class="max-lg:pb-10 lg:px-14" credit="Alimiyyah graduate. 16 years with Sabeel. First as a student, now as a teacher.">“Whenever I felt a flicker of concern for the ummah, Sabeel gave me the space and resources to turn that concern into action.”</Quote>
+            <Quote class="max-lg:pt-10 lg:px-14" credit="IIE Chicago graduate. Madinah Arabic teacher at Sabeel.">“When women are uplifted and draw closer to Allah SWT, families change, and as a result, society changes for the better.”</Quote>
           </div>
-        </li>
-      ))}
-    </ul>
-    <p class="mt-4 text-sm text-ink-soft">*Registrations are sign-ups, not unique individuals.</p>
+        </div>
+      </div>
+    </section>
 
-    <Heading class="mt-16" align="center" title="The Thematic Breadth of Learning at Sabeel in 2026" tagline="Faith touches every part of life." />
-    <div class="wheel mt-10">
-      <svg viewBox="0 0 1000 720" aria-hidden="true" class="wheel-lines text-gold">
-        <g fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="500" cy="360" r="205" stroke-dasharray="6 9" />
-          <path d="M500 220V105M599 261 681 179M640 360H755M599 459 681 541M500 500V615M401 459 319 541M360 360H245M401 261 319 179" />
-        </g>
-        <g fill="currentColor">
-          <circle cx="500" cy="105" r="7" /><circle cx="681" cy="179" r="7" /><circle cx="755" cy="360" r="7" /><circle cx="681" cy="541" r="7" />
-          <circle cx="500" cy="615" r="7" /><circle cx="319" cy="541" r="7" /><circle cx="245" cy="360" r="7" /><circle cx="319" cy="179" r="7" />
-        </g>
-      </svg>
-      <p class="wheel-hub bg-raspberry-deep text-on-raspberry">
-        <Icon name="book-open" class="size-10 text-gold" strokeWidth={1.3} />
-        <span>Sacred knowledge.<br />Everyday life.</span>
-      </p>
-      <dl>
-        {themes.map(({ title, text }) => (
-          <div><dt>{title}</dt><dd>{text}</dd></div>
+    <!-- 01 -->
+    <Chapter id="our-year-in-impact" number="01" title="Our Year in Impact" image={art('impact')} focus="50% 30%">
+      <p slot="lead">A year of making traditional Islamic scholarship accessible, addressing contemporary challenges and nurturing faith across generations.</p>
+
+      <Heading align="center" title="Learning for Every Generation" tagline="Creating meaningful opportunities to connect with Islam at different stages of life." />
+
+      <div class="framed mt-12 rounded-card bg-raspberry-deep px-4 py-10 text-center text-on-raspberry sm:px-8 md:py-14 lg:mt-16">
+        <dl class="grid grid-cols-3 divide-x divide-gold/40">
+          {headline.map(({ value, label, note }) => (
+            <div class="flex flex-col-reverse justify-end px-1.5 sm:px-6">
+              <dt class="mt-2 text-sm leading-snug text-balance sm:text-lg md:mt-3">{label}</dt>
+              <dd class="font-display text-[2.45rem] leading-none font-bold sm:text-[4.5rem] lg:text-[6rem]"><span class="relative">{value}{note && <span class="absolute top-[0.12em] left-full text-[0.45em] leading-none">*</span>}</span></dd>
+            </div>
+          ))}
+        </dl>
+        <dl class="mx-2 mt-9 grid grid-cols-2 gap-y-8 border-t border-gold/40 pt-9 sm:mx-6 md:mt-12 md:grid-cols-4 md:pt-11">
+          {totals.map(({ value, label }) => (
+            <div class="flex flex-col-reverse justify-end px-2">
+              <dt class="mt-2 text-[15px] leading-snug text-balance">{label}</dt>
+              <dd class="font-display text-[2.3rem] leading-none font-bold text-gold lg:text-[3rem]">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      <ul class="mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+        {programs.map(({ image, alt, count, unit, title, registrations, text }) => (
+          <li class="flex flex-col overflow-hidden rounded-card bg-surface text-center shadow-card">
+            <Photo image={art(image)} alt={alt} class="aspect-[2] rounded-none xl:aspect-[3/2]" sizes={quarter} />
+            <div class="flex-1 px-6 pt-6 pb-5">
+              <h4 class="font-display text-[1.75rem] leading-tight font-bold text-raspberry">{title}</h4>
+              <p class="mx-auto mt-2 max-w-[20rem] text-base leading-relaxed text-balance">{text}</p>
+            </div>
+            <dl class="mx-6 grid grid-cols-2 divide-x divide-gold border-t border-gold py-5">
+              {[{ value: count, label: unit }, { value: registrations, label: 'registrations' }].map(({ value, label }) => (
+                <div class="flex flex-col-reverse">
+                  <dt class="mt-1 text-sm leading-snug">{label}</dt>
+                  <dd class="font-display text-[2.6rem] leading-none font-bold text-raspberry">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
         ))}
-      </dl>
-    </div>
-    <p class="mt-8 text-center font-display text-[1.5rem] font-medium text-raspberry italic">From understanding our faith to living it.</p>
-  </Chapter>
+      </ul>
+      <p class="mt-5 text-center text-sm text-ink-soft">*Registrations are sign-ups, not unique individuals.</p>
 
-  <!-- 02 -->
-  <Chapter id="islamic-scholarship" number="02" title="Rooted in Islamic Scholarship" image={art('scholarship')} focus="70% 50%">
-    <p slot="lead">Making traditional Islamic education accessible through structured study of the Quran, Hadith, Arabic and the Islamic sciences, nurturing sound knowledge, spiritual growth and a deeper connection with Allah.</p>
+      <div class="framed mt-20 rounded-card bg-surface px-7 py-14 shadow-card md:mt-28 md:px-3 md:py-20">
+        <Heading align="center" title="The Thematic Breadth of Learning at Sabeel in 2026" tagline="Faith touches every part of life." />
+        <div class="wheel mt-12">
+          <svg viewBox="0 0 1000 720" aria-hidden="true" class="wheel-lines text-gold">
+            <g fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="500" cy="360" r="205" stroke-dasharray="6 9" />
+              <path d="M500 220V105M599 261 681 179M640 360H755M599 459 681 541M500 500V615M401 459 319 541M360 360H245M401 261 319 179" />
+            </g>
+            <g fill="currentColor">
+              <circle cx="500" cy="105" r="7" /><circle cx="681" cy="179" r="7" /><circle cx="755" cy="360" r="7" /><circle cx="681" cy="541" r="7" />
+              <circle cx="500" cy="615" r="7" /><circle cx="319" cy="541" r="7" /><circle cx="245" cy="360" r="7" /><circle cx="319" cy="179" r="7" />
+            </g>
+          </svg>
+          <p class="wheel-hub bg-raspberry-deep text-on-raspberry">
+            <Icon name="book-open" class="size-10 text-gold" strokeWidth={1.3} />
+            <span>Sacred knowledge.<br />Everyday life.</span>
+          </p>
+          <dl>
+            {themes.map(({ title, text }) => (
+              <div><dt>{title}</dt><dd>{text}</dd></div>
+            ))}
+          </dl>
+        </div>
+        <p class="mt-10 text-center font-display text-[1.6rem] leading-snug font-medium text-balance text-raspberry italic lg:text-[1.8rem]">From understanding our faith to living it.</p>
+      </div>
+    </Chapter>
 
-    <Heading title="Knowledge That Changes Lives" />
-    <p class="mt-3">Making traditional Islamic scholarship accessible and meaningful.</p>
+    <!-- 02 -->
+    <Chapter id="islamic-scholarship" number="02" title="Rooted in Islamic Scholarship" image={art('scholarship')} focus="70% 50%">
+      <p slot="lead">Making traditional Islamic education accessible through structured study of the Quran, Hadith, Arabic and the Islamic sciences, nurturing sound knowledge, spiritual growth and a deeper connection with Allah.</p>
 
-    <div class="mt-10 grid gap-8 md:grid-cols-2 md:gap-14">
-      <Photo image={art('hikam')} alt="Students at low wooden desks with open books in a Hikam class" class="aspect-[5/4] shadow-card md:aspect-auto md:min-h-[34rem]" sizes={half} />
-      <div class="self-center">
-        <Heading level="h4" title="Hikam" tagline="Knowledge That Transforms Lives" />
-        <p class="mt-5 font-display text-[3rem] leading-none font-bold text-raspberry">2 years</p>
-        <p class="mt-3">Part-time Islamic studies for women, covering Quran, Hadith, Arabic, Islamic belief, practice and Seerah.</p>
-        <div class="mt-8 border-t border-gold pt-8">
-          <p class="eyebrow">In our students’ own words</p>
-          <h5 class="mt-2 font-display text-[1.7rem] leading-tight font-bold text-raspberry">Eight Years of Waiting. A Door Finally Opened.</h5>
-          <p class="mt-3">After years of balancing college and graduate school, Marwah finally found her opportunity to pursue structured Islamic education.</p>
-          <Quote look="plain" class="my-5 border-l-2 border-gold pl-5" credit="— Marwah, Hikam student">“I even remember crying to Allah to make it work because I desperately needed it.”</Quote>
-          <p>Today, she wants more women to have that same opportunity.</p>
+      <Heading align="center" title="Knowledge That Changes Lives" tagline="Making traditional Islamic scholarship accessible and meaningful." />
+
+      <div class="mt-14 grid gap-10 lg:mt-20 lg:grid-cols-[1fr_1.25fr] lg:gap-16">
+        <Photo image={art('hikam')} alt="Students at low wooden desks with open books in a Hikam class" class="aspect-[5/4] shadow-card lg:aspect-auto" sizes={half} />
+        <div class="lg:py-4">
+          <Heading title="Hikam" level="h3" tagline="Knowledge That Transforms Lives" />
+          <Figure class="mt-7" value="2" unit="years">
+            <p>Part-time Islamic studies for women, covering Quran, Hadith, Arabic, Islamic belief, practice and Seerah.</p>
+          </Figure>
+          <div class="mt-10 border-t border-gold pt-10">
+            <Heading level="h4" eyebrow="In our students’ own words" title="Eight Years of Waiting. A Door Finally Opened." />
+            <p class="mt-4">After years of balancing college and graduate school, Marwah finally found her opportunity to pursue structured Islamic education.</p>
+            <Quote class="mt-6" credit="— Marwah, Hikam student">“I even remember crying to Allah to make it work because I desperately needed it.”</Quote>
+            <p class="mt-6">Today, she wants more women to have that same opportunity.</p>
+          </div>
         </div>
       </div>
-    </div>
 
-    <div class="mt-12 grid gap-6 md:grid-cols-2">
-      <div class="overflow-hidden rounded-card bg-surface shadow-card">
-        <Photo image={art('madinah-arabic')} alt="Arabic dictionaries beside an open notebook of calligraphy" class="aspect-[16/9] rounded-none" sizes={half} />
-        <div class="p-6 sm:p-8">
-          <Heading level="h4" title="Madinah Arabic" tagline="Beyond the Translation" />
-          <p class="mt-4">Learning Arabic grammar and language to understand the Quran and classical Islamic texts directly.</p>
-          <Quote look="plain" class="mt-6 border-l-2 border-gold pl-5" credit="— Aziza, Madinah Arabic student">“But after learning Arabic through Sabeel Institute, that veil was lifted.”</Quote>
+      <div class="mt-20 grid items-center gap-8 md:mt-28 lg:grid-cols-[1fr_1.35fr] lg:gap-16">
+        <div class="max-lg:order-2">
+          <Heading title="Madinah Arabic" tagline="Beyond the Translation" />
+          <p class="mt-5">Learning Arabic grammar and language to understand the Quran and classical Islamic texts directly.</p>
+          <Quote class="mt-7 border-t border-gold pt-7" credit="— Aziza, Madinah Arabic student">“But after learning Arabic through Sabeel Institute, that veil was lifted.”</Quote>
         </div>
+        <Photo image={art('madinah-arabic')} alt="Arabic dictionaries beside an open notebook of calligraphy" class="aspect-[16/9] shadow-card" sizes={half} />
       </div>
-      <div class="overflow-hidden rounded-card bg-surface shadow-card">
-        <Photo image={art('quran-immersion')} alt="An open Quran on a carved wooden stand in patterned sunlight" class="aspect-[16/9] rounded-none" sizes={half} />
-        <div class="p-6 sm:p-8">
-          <Heading level="h4" title="Quran Immersion" tagline="From Recitation to Reflection" />
-          <p class="mt-4">Deepening our connection with the Quran through Tajweed, Arabic grammar and Tafsir.</p>
-          <ol class="mt-5 grid grid-cols-3 gap-3">
+      <div class="mt-20 grid items-center gap-8 md:mt-28 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
+        <Photo image={art('quran-immersion')} alt="An open Quran on a carved wooden stand in patterned sunlight" class="aspect-[16/9] shadow-card lg:aspect-[5/4]" sizes={half} />
+        <div>
+          <Heading title="Quran Immersion" tagline="From Recitation to Reflection" />
+          <p class="mt-5">Deepening our connection with the Quran through Tajweed, Arabic grammar and Tafsir.</p>
+          <ol class="mt-7 grid grid-cols-3 divide-x divide-gold border-y border-gold py-5 text-center">
             {['Recite', 'Understand', 'Reflect'].map((step, i) => (
-              <li class="border-t border-gold pt-3 text-[15px]"><span class="block font-display text-[1.9rem] leading-none font-bold text-raspberry" aria-hidden="true">0{i + 1}</span>{step}</li>
+              <li class="text-[15px]"><span class="mb-1 block font-display text-[2.1rem] leading-none font-bold text-raspberry" aria-hidden="true">0{i + 1}</span>{step}</li>
             ))}
           </ol>
-          <Quote look="plain" class="mt-6 border-l-2 border-gold pl-5" credit="— Aisha, Quran Immersion student">“Teachers provided individual feedback on recitation/tajweed drills… it was rewarding to apply the skills learned to identify and understand phrases by the end of class! The tafseer portion provided ways to implement lessons from the surah in daily life…”</Quote>
+          <Quote class="mt-7" credit="— Aisha, Quran Immersion student">“Teachers provided individual feedback on recitation/tajweed drills… it was rewarding to apply the skills learned to identify and understand phrases by the end of class! The tafseer portion provided ways to implement lessons from the surah in daily life…”</Quote>
         </div>
       </div>
-    </div>
-    <Quote class="mt-6" label="From the Teacher’s Heart">“Reviewing Fiqh with my current batch of Hikam students has taken me back to the days when I was studying, surrounded by students of knowledge that are all united for the purpose of pleasing Allah Most High.”</Quote>
-  </Chapter>
 
-  <!-- 03 -->
-  <Chapter id="timeless-faith" number="03" title="Timeless Faith. Contemporary Lives." image={art('contemporary-life')} focus="55% 40%">
-    <p slot="lead">Bringing Islamic wisdom into the realities of modern life — nurturing healthier relationships, emotional wellbeing and thoughtful everyday choices.</p>
-
-    <div class="grid items-center gap-8 md:grid-cols-[1fr_1.15fr] md:gap-14">
-      <div>
-        <Heading eyebrow="Knowledge in action" title="Mommy Burnout" />
-        <Divider class="mt-5" />
-        <p class="mt-5 text-lg font-semibold">Quranic guidance for motherhood</p>
-        <p class="mt-1 font-semibold text-gold-text">4th offering of Mommy Burnout</p>
-        <p class="mt-4">Pioneered by Sabeel and co-taught with experienced licensed professional counselor Sister Selina Ali (LPC), the course brings together Quranic guidance and professional counseling.</p>
-      </div>
-      <Photo image={art('mommy-burnout')} alt="Women seated on the carpet at low desks during a Mommy Burnout class" class="order-first aspect-[822/690] [border-top-left-radius:36%_46%] shadow-card md:order-none" sizes={half} />
-    </div>
-    <ul class="mt-20 grid gap-x-6 gap-y-20 md:grid-cols-3">
-      {burnoutQuotes.map(({ image, words }) => (
-        <li class="rounded-card bg-surface px-6 pb-7 text-center shadow-card">
-          <Image src={art(image)} alt="" width={258} height={258} class="mx-auto -mt-14 size-36 rounded-full border-4 border-surface object-cover ring-2 ring-gold" />
-          <Quote look="plain" class="mt-5" credit="Sabeel student">{words}</Quote>
-        </li>
-      ))}
-    </ul>
-    <div class="mt-6 grid gap-6 md:grid-cols-2">
-      <div class="rounded-card border border-gold/60 bg-surface p-6 sm:p-8">
-        <Heading level="h4" title="Did you know?" />
-        <p class="mt-3">One mother first joined us when her children were school-aged. She came back this year as a mother of three adult sons and two teenage daughters. Her questions had changed, and the same course spoke to her all over again.</p>
-      </div>
-      <div class="rounded-card border border-gold/60 bg-surface p-6 sm:p-8">
-        <Heading level="h4" title="In Our New Classroom" />
-        <p class="mt-3">Teachers and students came together over a beautifully arranged tea gathering, creating space for meaningful conversations, connection and companionship.</p>
-      </div>
-    </div>
-
-    <div class="mt-16 grid items-center gap-8 border-t border-border-strong pt-16 md:grid-cols-[1fr_1.15fr] md:gap-14">
-      <Heading title="Faith in a Changing World" tagline="Contemporary courses and events that brought faith into everyday life." />
-      <Photo image={art('picnic')} alt="Two women talking at a picnic table in a park" class="aspect-[8/5] [border-top-left-radius:36%_46%] shadow-card" sizes={half} />
-    </div>
-    <ul class="mt-10 grid gap-x-12 gap-y-8 sm:grid-cols-2">
-      {contemporary.map(({ icon, title, text }) => (
-        <li class="flex gap-5">
-          <span class="flex size-16 shrink-0 items-center justify-center rounded-card bg-accent-soft text-raspberry"><Icon name={icon} class="size-8" strokeWidth={1.4} /></span>
-          <div class="border-l-2 border-gold pl-5">
-            <h4 class="font-display text-[1.5rem] leading-tight font-bold text-raspberry">{title}</h4>
-            <p class="mt-2">{text}</p>
-          </div>
-        </li>
-      ))}
-    </ul>
-    <div class="mt-12 grid gap-8 rounded-card bg-accent-soft/60 p-6 sm:p-10 md:grid-cols-2 md:gap-0">
-      <Quote look="plain" class="md:pr-10" credit="Sabeel student, Positive Parenting">“I learned that children should learn about Allah’s mercy and love before his fury, because Allah’s mercy is greater than his fury.”</Quote>
-      <Quote look="plain" class="border-gold max-md:border-t max-md:pt-8 md:border-l md:pl-10" label="From the Teacher’s Heart">“It has been deeply moving to watch women transform their lifestyle and build lasting, meaningful habits through the knowledge they gained together.”</Quote>
-    </div>
-  </Chapter>
-
-  <!-- 04 -->
-  <Chapter id="next-generation" number="04" title="Nurturing the Next Generation" image={art('next-generation')} focus="50% 8%">
-    <p slot="lead">Rooting children and youth in faith, identity and purpose.</p>
-
-    <Heading align="center" title="Where Little Hearts Discover Faith" tagline="Inspiring young hearts through Sabeel’s children’s courses and experiences." />
-    <div class="path mt-10 grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-[1fr_27rem_1fr]">
-      <Image src={art('path')} alt="A winding garden path past a lantern and a Seerah Passport, a storytelling tent, a toy race car, and the Kaaba" widths={[480, 720, 945]} sizes="(min-width: 1024px) 432px, (min-width: 640px) 560px, 100vw" class="mx-auto h-auto w-full max-w-[35rem] mix-blend-multiply sm:col-span-2 lg:col-span-1 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center" />
-      {children.map(({ title, label, text }) => (
-        <div class="border-l-[3px] border-gold pl-5 lg:self-center">
-          <h4 class="font-display text-[1.65rem] leading-tight font-bold text-raspberry">{title}</h4>
-          <p class="mt-1 font-label text-sm font-bold tracking-[0.04em] text-gold-text uppercase">{label}</p>
-          <p class="mt-2 text-base leading-relaxed">{text}</p>
-        </div>
-      ))}
-    </div>
-
-    <div class="mt-14 grid items-center gap-8 border-y border-gold py-10 lg:grid-cols-[15rem_1fr] lg:gap-12">
-      <Image src={art('storybook')} alt="" width={350} height={250} class="mx-auto h-auto w-52 mix-blend-multiply lg:w-full" />
-      <div>
-        <Heading level="h4" title="Voices from Our Young Learners" class="max-lg:text-center" />
-        <div class="mt-5 grid gap-8 sm:grid-cols-2">
-          <Quote look="plain" credit="Sabeel learner">“I loved learning about the miracles of the Prophet (PBUH). It made me feel so proud of him!”</Quote>
-          <Quote look="plain" class="border-gold sm:border-l sm:pl-8" credit="Sabeel learner">“The Hajj activity was my favourite! Now I can really imagine what it feels like to be there.”</Quote>
+      <div class="bleed mt-20 bg-sage-mist py-16 md:mt-28 md:py-24">
+        <div class="container-page">
+          <Quote feature label="From the Teacher’s Heart">“Reviewing Fiqh with my current batch of Hikam students has taken me back to the days when I was studying, surrounded by students of knowledge that are all united for the purpose of pleasing Allah Most High.”</Quote>
         </div>
       </div>
-    </div>
-    <div class="mt-10 grid gap-6 md:grid-cols-2">
-      <Quote look="blush" credit="From the mothers at Sabeel">“We want our children to love their deen and to remember how it felt to sit together in the masjid, little lights in hand, waiting for a story.”</Quote>
-      <Quote look="blush" label="From the Teacher’s Heart">“We want children to look back on their Islamic education with fondness, remembering not just what they learned, but how they felt, the experiences they had, and the love they developed for their faith.”</Quote>
-    </div>
+    </Chapter>
 
-    <!-- Camp Futuwwah -->
-    <div class="mt-16 grid items-center gap-8 border-t border-border-strong pt-16 md:grid-cols-2 md:gap-14">
-      <div>
-        <Heading title="Camp Futuwwah" tagline="Raising Boys. Nurturing Men of Character." />
-        <p class="mt-5">An immersive youth experience building confident, grounded and purpose-driven young Muslim men.</p>
-      </div>
-      <Photo image={art('futuwwah')} alt="Boys seated at long tables during a Camp Futuwwah session" class="aspect-[5/3] shadow-card" sizes={half} />
-    </div>
-    <dl class="mt-10 grid grid-cols-2 gap-x-6 gap-y-7 border-y border-gold py-7 lg:grid-cols-4">
-      {campFacts.map(({ value, label }) => (
-        <div class="flex flex-col-reverse justify-end">
-          <dt class="mt-1 text-[15px] leading-snug">{label}</dt>
-          <dd class="font-display text-[2.1rem] leading-none font-bold text-gold-text">{value}</dd>
-        </div>
-      ))}
-    </dl>
-    <Heading level="h4" class="mt-10" title="Building Strength from Within" />
-    <ul class="mt-5 grid gap-7 sm:grid-cols-3 sm:gap-6">
-      {campStrengths.map(({ image, alt, title, text }) => (
-        <li>
-          <Photo image={art(image)} alt={alt} class="aspect-[2/1] shadow-card sm:aspect-[3/2]" sizes={third} />
-          <h5 class="mt-4 font-display text-[1.45rem] leading-tight font-bold text-raspberry">{title}</h5>
-          <p class="mt-1 text-base leading-relaxed">{text}</p>
-        </li>
-      ))}
-    </ul>
-    <div class="mt-12 rounded-card border border-gold/60 bg-surface p-6 sm:p-10">
-      <Heading level="h4" title="Gaining Recognition Beyond Our Community" />
-      <p class="mt-3">Camp Futuwwah’s distinctive approach to nurturing young Muslim men is receiving attention beyond Houston, with a feature in the Raising Him Right newsletter.</p>
-      <div class="mt-7 grid gap-8 md:grid-cols-2 md:gap-10">
-        <figure>
-          <blockquote class="rounded-card border-l-4 border-gold bg-canvas p-5 leading-relaxed"><strong>Houston.</strong> Sabeel Institute ran Camp Futuwwah this past summer for boys 11 to 16, with evening sessions at masjids in Sugar Land and Katy. You can join their interest list for the next one.</blockquote>
-          <figcaption class="mt-3 text-[15px] text-ink-soft">Source: Raising Him Right newsletter</figcaption>
-        </figure>
-        <div>
-          <Quote look="plain" credit="Sabeel mother — Following Imam Dawud Walid’s mention of Camp Futuwwah.">“I was just so happy to hear it… cannot wait till my sons join this enrichment.”</Quote>
-          <p class="mt-6 rounded-card bg-inset px-5 py-4"><strong class="font-display text-[1.35rem] leading-tight text-raspberry">Invited by two masajid: Aqsa and Maryam</strong><br />to conduct Camp Futuwwah this year.</p>
-        </div>
-      </div>
-      <div class="mt-9 border-t border-gold pt-8">
-        <Heading level="h4" title="Beyond the Training Mat" />
-        <Quote look="plain" class="mt-3" credit="Sabeel student">While jiu-jitsu was his favorite activity, the Islamic lesson he wanted to put into practice was learning to moderate his own habit of joking too much.</Quote>
-      </div>
-    </div>
+    <!-- 03 -->
+    <Chapter id="timeless-faith" number="03" title="Timeless Faith. Contemporary Lives." image={art('contemporary-life')} focus="55% 30%">
+      <p slot="lead">Bringing Islamic wisdom into the realities of modern life — nurturing healthier relationships, emotional wellbeing and thoughtful everyday choices.</p>
 
-    <!-- Summer Gardens -->
-    <div class="mt-16 border-t border-border-strong pt-16">
-      <Heading title="Summer Gardens" tagline="Growing in Faith. Flourishing Together." />
-      <p class="mt-4">Creating spaces where young Muslims can explore their faith, navigate life’s challenges and develop a confident sense of who they are.</p>
-      <Photo image={art('summer-garden')} alt="Three girls in hijab, seen from behind, looking out over a garden in bloom" class="mt-7 aspect-[3/2] shadow-card sm:aspect-[3.2]" sizes="(min-width: 1100px) 1100px, 100vw" />
-      <p class="mt-6">An annual summer sisterhood experience nurturing confidence, Islamic understanding and meaningful friendships across two locations.</p>
-      <div class="mt-7 flex flex-col gap-x-8 gap-y-3 rounded-card bg-inset p-6 sm:flex-row sm:items-center sm:p-8">
-        <p class="font-display text-[5rem] leading-none font-bold text-gold-text">15</p>
-        <div>
-          <h4 class="font-display text-[1.8rem] leading-tight font-bold text-raspberry">Years of nurturing young hearts</h4>
-          <p class="mt-1">A legacy of faith, friendship and meaningful learning that continues to flourish, Alhamdulillah.</p>
+      <div class="grid items-center gap-9 lg:grid-cols-[1fr_1.25fr] lg:gap-16">
+        <div class="max-lg:order-2">
+          <Heading eyebrow="Knowledge in action" title="Mommy Burnout" tagline="Quranic guidance for motherhood" />
+          <Divider class="mt-7" />
+          <p class="mt-6 font-semibold text-gold-text">4th offering of Mommy Burnout</p>
+          <p class="mt-3">Pioneered by Sabeel and co-taught with experienced licensed professional counselor Sister Selina Ali (LPC), the course brings together Quranic guidance and professional counseling.</p>
         </div>
+        <Photo image={art('mommy-burnout')} alt="Women seated on the carpet at low desks during a Mommy Burnout class" class="aspect-[822/640] [border-top-left-radius:36%_46%] shadow-card" sizes={half} />
       </div>
-      <div class="mt-10 grid items-center gap-8 md:grid-cols-[1.35fr_1fr] md:gap-14">
-        <div>
+      <ul class="mt-16 grid gap-y-14 md:grid-cols-3 md:divide-x md:divide-gold lg:mt-24">
+        {burnoutQuotes.map(({ image, words }) => (
+          <li class="text-center md:px-5 md:first:pl-0 md:last:pr-0 lg:px-10">
+            <Image src={art(image)} alt="" width={258} height={258} class="mx-auto size-32 rounded-full border-4 border-canvas object-cover ring-2 ring-gold lg:size-40" />
+            <Quote class="mx-auto mt-7 max-w-[26rem] text-balance" credit="Sabeel student">{words}</Quote>
+          </li>
+        ))}
+      </ul>
+      <div class="mt-16 grid divide-gold/70 rounded-card border border-gold/60 bg-surface px-7 py-9 max-lg:divide-y lg:mt-24 lg:grid-cols-[1.45fr_1fr] lg:divide-x lg:px-0 lg:py-14">
+        <div class="max-lg:pb-9 lg:px-14">
           <Heading level="h4" title="Did you know?" />
-          <p class="mt-3">One of the teachers who returned to teach this year was herself among the earliest Summer Garden students.</p>
-          <Quote look="plain" class="mt-6 border-l-2 border-gold pl-5" credit="Former Summer Garden student, now a teacher">“Summer Garden was seven days of my high school summer. That was where I genuinely connected with my deen and actually enjoyed learning about it. There was no judgment. There were games, laughter, and fun, and I still remember lessons from those seven days to this day. That little spark never really left me, even as my life moved into very different chapters.”</Quote>
+          <p class="mt-3">One mother first joined us when her children were school-aged. She came back this year as a mother of three adult sons and two teenage daughters. Her questions had changed, and the same course spoke to her all over again.</p>
         </div>
-        <Photo image={art('notebook')} alt="A student writing in a Sabeel planner beside a page of key takeaways" class="aspect-[3/2] shadow-card md:aspect-[4/5]" sizes={half} />
+        <div class="max-lg:pt-9 lg:px-14">
+          <Heading level="h4" title="In Our New Classroom" />
+          <p class="mt-3">Teachers and students came together over a beautifully arranged tea gathering, creating space for meaningful conversations, connection and companionship.</p>
+        </div>
       </div>
-    </div>
-  </Chapter>
 
-  <!-- 05 -->
-  <Chapter id="students-to-teachers" number="05" title="From Students to Teachers" image={art('students-to-teachers')} focus="60% 70%">
-    <p slot="lead">Nurturing those who will nurture others.<br />Carrying sacred knowledge forward.</p>
-
-    <div class="grid items-center gap-8 md:grid-cols-2 md:gap-14">
-      <div>
-        <Heading eyebrow="2026 Spotlight | A Sabeel success story" title="Once a Student. Now a Teacher." />
-        <p class="mt-4 text-lg font-semibold text-raspberry">Ustadha Afsha Muhammad — A Legacy of Learning and Giving Back</p>
+      <div class="mt-20 grid gap-10 md:mt-32 lg:grid-cols-2 lg:gap-16">
+        <div class="flex flex-col gap-9">
+          <Heading title="Faith in a Changing World" tagline="Contemporary courses and events that brought faith into everyday life." />
+          <Photo image={art('picnic')} alt="Two women talking at a picnic table in a park" class="aspect-[8/5] flex-1 [border-top-left-radius:36%_46%] shadow-card" sizes={half} />
+        </div>
+        <ul class="flex flex-col divide-y divide-gold border-y border-gold">
+          {contemporary.map(({ icon, title, text }) => (
+            <li class="flex flex-1 items-center gap-6 py-7 lg:gap-8">
+              <span class="flex size-16 shrink-0 items-center justify-center rounded-card bg-accent-soft text-raspberry lg:size-20"><Icon name={icon} class="size-8 lg:size-10" strokeWidth={1.3} /></span>
+              <div>
+                <h4 class="font-display text-[1.6rem] leading-[1.12] font-bold text-balance text-raspberry lg:text-[1.8rem]">{title}</h4>
+                <p class="mt-1.5 leading-relaxed">{text}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
       </div>
-      <Photo image={art('walking')} alt="A woman walking up a tree-lined path towards a school building" class="aspect-[5/3] shadow-card" sizes={half} />
-    </div>
-    <ol class="mt-12 grid gap-8 md:grid-cols-3">
-      {story.map(({ label, title, text }) => (
-        <li class="border-t-2 border-gold pt-5">
-          <p class="font-label text-sm font-bold tracking-[0.04em] text-gold-text uppercase">{label}</p>
-          <h4 class="mt-1 font-display text-[1.65rem] leading-tight font-bold text-raspberry">{title}</h4>
-          <p class="mt-3 text-base leading-[1.75]">{text}</p>
-        </li>
-      ))}
-    </ol>
-    <figure class="mt-12 border-y border-gold px-2 py-10 text-center sm:px-10">
-      <blockquote class="mx-auto max-w-[50rem] font-display text-[1.8rem] leading-[1.25] font-medium text-balance text-raspberry italic sm:text-[2.2rem]">“I came looking for knowledge, but found teachers who encouraged me, friends who became like family, and a community that helped me grow beyond the classroom.”</blockquote>
-      <figcaption class="mt-5 font-label text-[15px] font-bold tracking-[0.06em] text-gold-text uppercase">Ustadha Afsha Muhammad</figcaption>
-    </figure>
-    <div class="mt-10">
-      <p class="font-label text-sm font-bold tracking-[0.04em] text-gold-text uppercase">The legacy continues</p>
-      <h4 class="mt-1 font-display text-[1.65rem] leading-tight font-bold text-raspberry">Returning to where it all began.</h4>
-      <p class="mt-3">Today, I teach women Seerah and Tafseer, and children the lives of the Prophets and Companions. I now bring my own children to the community where I once studied. Preparing Surah Qaf for Quran Immersion reminded me of a teacher’s words: the Quran is a sea with no shore.</p>
-      <p class="mt-7 text-center font-display text-[1.7rem] leading-snug font-medium text-raspberry italic">“No matter how much we study, there is always more to discover.”</p>
-    </div>
-  </Chapter>
+      <div class="mt-14 grid items-center divide-gold/60 rounded-card bg-accent-soft/60 px-7 py-10 max-lg:divide-y lg:mt-20 lg:grid-cols-2 lg:divide-x lg:px-0 lg:py-14">
+        <Quote class="max-lg:pb-9 lg:px-14" credit="Sabeel student, Positive Parenting">“I learned that children should learn about Allah’s mercy and love before his fury, because Allah’s mercy is greater than his fury.”</Quote>
+        <Quote class="max-lg:pt-9 lg:px-14" label="From the Teacher’s Heart">“It has been deeply moving to watch women transform their lifestyle and build lasting, meaningful habits through the knowledge they gained together.”</Quote>
+      </div>
+    </Chapter>
 
-  <!-- 06 -->
-  <Chapter id="financial-stewardship" number="06" title="Your Generosity. Our Amanah." image={art('generosity')} focus="75% 50%">
-    <Fragment slot="lead">
-      <p class="font-display text-[1.5rem] leading-snug font-medium italic">“Whatever good you send forth for yourselves, you will find it with Allah.” (2:110)</p>
-      <p class="mt-5">Honouring your trust. Expanding access to sacred knowledge. Investing in generations to come.</p>
-    </Fragment>
+    <!-- 04 -->
+    <Chapter id="next-generation" number="04" title="Nurturing the Next Generation" image={art('next-generation')} focus="50% 8%">
+      <p slot="lead">Rooting children and youth in faith, identity and purpose.</p>
 
-    <Heading eyebrow="Financial stewardship" title="Building Responsibly for the Future" />
-    <p class="mt-3">Honouring every contribution through responsible stewardship and a long-term commitment to sacred knowledge.</p>
-
-    <div class="mt-8 rounded-card bg-raspberry-deep p-6 text-on-raspberry sm:p-10">
-      <p class="font-label text-[15px] font-bold tracking-[0.06em] text-gold uppercase">Your generosity. Two meaningful milestones.</p>
-      <p class="mt-3 text-lg font-semibold">Through your generosity, these milestones have become a reality. We are deeply grateful for your trust in Sabeel and your investment in the next generation.</p>
-      <div class="mt-8 grid gap-9 border-t border-gold/50 pt-8 md:grid-cols-[1.25fr_1fr] md:gap-0">
-        <div class="flex flex-col gap-x-8 gap-y-5 sm:flex-row md:pr-10">
-          <p class="shrink-0 font-label text-sm font-bold tracking-[0.04em] text-gold uppercase"><span class="block font-display text-[5.5rem] leading-[0.9]">25</span>Students sponsored</p>
-          <div>
-            <h4 class="font-display text-[1.7rem] leading-tight font-bold">Investing in the Next Generation</h4>
-            <p class="mt-3">Removing financial barriers, opening doors to sacred knowledge and nurturing the next generation of Muslims.</p>
+      <div class="text-center">
+        <h3 class="font-display text-[2.4rem] leading-none font-bold text-raspberry sm:text-[3rem] lg:text-[3.8rem]">Where Little Hearts <span class="block text-gold-text italic">Discover Faith</span></h3>
+        <p class="mx-auto mt-4 max-w-[34rem] font-display text-[1.45rem] leading-snug font-semibold text-balance text-raspberry italic lg:max-w-none">Inspiring young hearts through Sabeel’s children’s courses and experiences.</p>
+      </div>
+      <div class="mt-10 grid gap-x-12 gap-y-9 sm:grid-cols-2 lg:mt-14 lg:grid-cols-[1fr_1.5fr_1fr] lg:gap-x-10">
+        <Image src={art('path')} alt="A winding garden path past a lantern and a Seerah Passport, a storytelling tent, a toy race car, and the Kaaba" widths={[480, 720, 945]} sizes="(min-width: 1024px) 544px, (min-width: 640px) 560px, 100vw" class="mx-auto h-auto w-full max-w-[35rem] mix-blend-multiply sm:col-span-2 lg:col-span-1 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center" />
+        {children.map(({ title, label, text }) => (
+          <div class="border-l-[3px] border-gold pl-6 lg:self-center">
+            <h4 class="font-display text-[1.8rem] leading-tight font-bold text-raspberry">{title}</h4>
+            <p class="mt-1 font-label text-sm font-bold tracking-[0.04em] text-gold-text uppercase">{label}</p>
+            <p class="mt-2.5 text-base leading-relaxed">{text}</p>
           </div>
-        </div>
-        <div class="border-gold/50 max-md:border-t max-md:pt-8 md:border-l md:pl-10">
-          <h4 class="font-display text-[1.7rem] leading-tight font-bold text-gold">A First Step Towards Our Permanent Home</h4>
-          <p class="mt-3">Your generosity has enabled Sabeel to establish a dedicated rented space, bringing us one step closer to our goal of having a permanent home of our own.</p>
+        ))}
+      </div>
+
+      <div class="mt-16 border-y border-gold py-12 text-center lg:mt-24 lg:py-16">
+        <Heading level="h4" align="center" title="Voices from Our Young Learners" />
+        <div class="mt-8 grid items-center gap-9 lg:grid-cols-[1fr_auto_1fr] lg:gap-14">
+          <Quote class="max-lg:order-2 [&_blockquote]:text-balance" credit="Sabeel learner">“I loved learning about the miracles of the Prophet (PBUH). It made me feel so proud of him!”</Quote>
+          <Image src={art('storybook')} alt="" width={252} height={252} class="mx-auto size-40 rounded-full border-4 border-canvas object-cover ring-2 ring-gold max-lg:order-1 lg:size-44" />
+          <Quote class="order-3 [&_blockquote]:text-balance" credit="Sabeel learner">“The Hajj activity was my favourite! Now I can really imagine what it feels like to be there.”</Quote>
         </div>
       </div>
-    </div>
+      <div class="mt-14 grid items-center divide-gold/60 rounded-card bg-accent-soft/60 px-7 py-10 max-lg:divide-y lg:mt-20 lg:grid-cols-[1fr_1.4fr] lg:divide-x lg:px-0 lg:py-14">
+        <Quote class="max-lg:pb-9 lg:px-14" credit="From the mothers at Sabeel">“We want our children to love their deen and to remember how it felt to sit together in the masjid, little lights in hand, waiting for a story.”</Quote>
+        <Quote class="max-lg:pt-9 lg:px-14" label="From the Teacher’s Heart">“We want children to look back on their Islamic education with fondness, remembering not just what they learned, but how they felt, the experiences they had, and the love they developed for their faith.”</Quote>
+      </div>
 
-    <Heading level="h4" class="mt-12" title="Sources of funding" />
-    <div class="mt-4 flex h-9 gap-px overflow-hidden rounded-sm" aria-hidden="true">
-      {funding.map(({ percentage, bar }) => <span class={bar} style={`flex: ${percentage} 0 3px`}></span>)}
-    </div>
-    <dl class="mt-4 grid gap-4 sm:grid-cols-3">
-      {funding.map(({ label, percentage, bar, text }) => (
-        <div class="flex flex-col-reverse justify-end">
-          <dt class="mt-1 flex items-center gap-2"><span class:list={['size-3 rounded-sm', bar]} aria-hidden="true"></span>{label}</dt>
-          <dd class:list={['font-display text-[2.6rem] leading-none font-bold', text]}>{percentage.toFixed(1)}%</dd>
+      <!-- Camp Futuwwah -->
+      <div class="mt-20 grid items-center gap-9 md:mt-36 lg:grid-cols-[1fr_1.35fr] lg:gap-16">
+        <div class="max-lg:order-2">
+          <Heading title="Camp Futuwwah" tagline="Raising Boys. Nurturing Men of Character." />
+          <Divider class="mt-7" />
+          <p class="mt-6">An immersive youth experience building confident, grounded and purpose-driven young Muslim men.</p>
         </div>
-      ))}
-    </dl>
-
-    <Heading level="h4" class="mt-12 border-t border-gold pt-10" title="Expenditure allocation" />
-    <dl class="mt-5 space-y-5">
-      {spending.map(({ label, percentage }, i) => (
-        <div class="grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1.5">
-          <dt>{label}</dt>
-          <dd class="font-bold text-raspberry">{percentage.toFixed(1)}%</dd>
-          <dd class="col-span-2 h-3 overflow-hidden rounded-full bg-inset" aria-hidden="true"><span class:list={['block h-full rounded-full', i === 0 ? 'bg-raspberry' : 'bg-gold']} style={`width: ${percentage}%`}></span></dd>
-        </div>
-      ))}
-    </dl>
-
-    <Heading level="h4" class="mt-12 border-t border-gold pt-10" title="Financial sustainability" />
-    <dl class="mt-4 grid grid-cols-2 gap-4">
-      <div class="flex flex-col-reverse justify-end"><dt class="mt-1">Income utilised in 2026</dt><dd class="font-display text-[3.2rem] leading-none font-bold text-raspberry">~8%</dd></div>
-      <div class="flex flex-col-reverse justify-end"><dt class="mt-1">Income carried forward</dt><dd class="font-display text-[3.2rem] leading-none font-bold text-gold-text">~92%</dd></div>
-    </dl>
-    <div class="mt-4 flex h-5 gap-px overflow-hidden rounded-sm" aria-hidden="true"><span class="w-[8%] bg-raspberry"></span><span class="flex-1 bg-gold"></span></div>
-    <p class="mt-5">Building towards a permanent institutional space and supporting continued operations in 2027.</p>
-    <p class="mt-5 text-sm text-ink-soft italic">Financial figures as of 22 December 2026.</p>
-  </Chapter>
-
-  <!-- 07 -->
-  <Chapter id="next-chapter" number="07" title="The Next Chapter" image={art('next-chapter')} focus="90% 12%">
-    <Fragment slot="lead">
-      <p class="font-display text-[1.7rem] leading-tight font-semibold text-gold italic">2027: Building on Our Momentum</p>
-      <p class="mt-4">Continuing to open doors.<br />Creating new opportunities.<br />Inspiring generations.</p>
-    </Fragment>
-
-    <Heading title="2027: Building on Our Momentum" />
-    <p class="mt-3">Continuing to open doors. Delivering excellence. Inspiring generations.</p>
-
-    <div class="mt-8 rounded-card bg-raspberry-deep p-6 text-on-raspberry sm:p-10">
-      <p class="font-label text-[15px] font-bold tracking-[0.06em] text-gold uppercase">01 — The power of collaboration</p>
-      <h4 class="mt-2 font-display text-[2rem] leading-tight font-bold">Growing Together. Achieving More.</h4>
-      <dl class="mt-7 grid grid-cols-3 text-center">
-        {collaboration.map(({ value, label }) => (
-          <div class="flex flex-col-reverse">
-            <dt class="mt-2 font-label text-sm font-bold tracking-[0.06em] uppercase">{label}</dt>
-            <dd class="font-display text-[3.6rem] leading-none font-bold text-gold sm:text-[5rem]">{value}</dd>
+        <Image src={art('futuwwah')} alt="Boys seated at long tables during a Camp Futuwwah session" widths={[480, 800, 1200, 1750]} sizes={toEdge} class="to-edge h-[17rem] object-cover object-[50%_60%] sm:h-[26rem] lg:h-[32rem] lg:rounded-l-card" />
+      </div>
+      <dl class="facts mt-14 grid grid-cols-2 border-y border-gold text-center md:grid-cols-4 lg:mt-16">
+        {campFacts.map(({ value, label }) => (
+          <div class="flex flex-col-reverse justify-end px-2 py-7 lg:py-9">
+            <dt class="mt-2 text-[15px] leading-snug">{label}</dt>
+            <dd class="font-display text-[2rem] leading-none font-bold text-raspberry lg:text-[2.7rem]">{value}</dd>
           </div>
         ))}
       </dl>
-      <p class="mt-7">An unprecedented collaboration bringing together female scholars from Sabeel and beyond for an extraordinary Ramadan Tafseer journey.</p>
-    </div>
-    <div class="mt-10 text-center">
-      <h4 class="eyebrow">Featuring scholars from</h4>
-      <ul class="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 font-display text-[1.45rem] leading-tight font-semibold text-raspberry sm:grid-cols-3">
-        {scholars.map((name) => <li>{name}</li>)}
+      <Heading level="h4" align="center" class="mt-14 lg:mt-20" title="Building Strength from Within" />
+      <ul class="mt-8 grid gap-7 sm:grid-cols-3 lg:gap-8">
+        {campStrengths.map(({ image, alt, title, text }) => (
+          <li class="max-sm:grid max-sm:grid-cols-[8.5rem_1fr] max-sm:items-center max-sm:gap-5 sm:text-center">
+            <Photo image={art(image)} alt={alt} class="aspect-square shadow-card sm:aspect-[3/2]" sizes={third} />
+            <div>
+              <h5 class="font-display text-[1.5rem] leading-[1.1] font-bold text-raspberry sm:mt-5 lg:text-[1.7rem]">{title}</h5>
+              <p class="mx-auto mt-1.5 max-w-[20rem] text-base leading-relaxed text-balance">{text}</p>
+            </div>
+          </li>
+        ))}
       </ul>
-      <p class="mt-7 font-display text-[1.5rem] font-medium text-raspberry italic">The first of many meaningful collaborations, In sha Allah.</p>
-    </div>
-
-    <div class="mt-12 grid gap-10 border-t border-gold pt-12 md:grid-cols-2 md:gap-0">
-      <div class="md:pr-12">
-        <Heading level="h4" eyebrow="02 — A shared aspiration" title="Building a Permanent Home for Our Sabeel Institute" />
-        <p class="mt-6 font-display text-[2rem] leading-none font-medium text-raspberry italic">She Taught Me</p>
-        <p class="mt-4">A fundraiser celebrating the women who shaped us and supporting our vision of a permanent institutional home.</p>
-      </div>
-      <div class="border-gold max-md:border-t max-md:pt-10 md:border-l md:pl-12">
-        <Heading level="h4" eyebrow="03 — Educational excellence" title="Continuing Our Tradition of Excellence" />
-        <div class="mt-6 flex gap-6">
-          <p class="shrink-0 text-center font-label text-sm font-bold tracking-[0.06em] text-gold-text uppercase"><span class="block font-display text-[4.5rem] leading-[0.85] text-raspberry">2</span>Years</p>
+      <div class="mt-14 rounded-card border border-gold/60 bg-surface px-7 py-10 lg:mt-20 lg:px-14 lg:py-16">
+        <div class="grid items-center gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
           <div>
+            <Heading level="h4" title="Gaining Recognition Beyond Our Community" />
+            <p class="mt-4">Camp Futuwwah’s distinctive approach to nurturing young Muslim men is receiving attention beyond Houston, with a feature in the Raising Him Right newsletter.</p>
+            <p class="mt-7 border-l-[3px] border-gold pl-6"><strong class="font-display text-[1.6rem] leading-tight text-raspberry">Invited by two masajid: Aqsa and Maryam</strong><br />to conduct Camp Futuwwah this year.</p>
+          </div>
+          <figure class="lg:rotate-[1.2deg]">
+            <blockquote class="bg-white px-7 py-8 leading-[1.8] shadow-card"><span class="box-decoration-clone bg-gold/35 px-1 py-0.5"><strong>Houston.</strong> Sabeel Institute ran Camp Futuwwah</span> this past summer for boys 11 to 16, with evening sessions at masjids in Sugar Land and Katy. You can join their interest list for the next one.</blockquote>
+            <figcaption class="mt-3 text-center text-[15px] text-ink-soft">Source: Raising Him Right newsletter</figcaption>
+          </figure>
+        </div>
+        <div class="mt-10 grid divide-gold border-t border-gold pt-10 max-lg:divide-y lg:mt-14 lg:grid-cols-2 lg:divide-x lg:pt-12">
+          <div class="max-lg:pb-9 lg:pr-12">
+            <Quote credit="Sabeel mother — Following Imam Dawud Walid’s mention of Camp Futuwwah.">“I was just so happy to hear it… cannot wait till my sons join this enrichment.”</Quote>
+          </div>
+          <div class="max-lg:pt-9 lg:pl-12">
+            <Heading level="h4" title="Beyond the Training Mat" />
+            <p class="mt-3">While jiu-jitsu was his favorite activity, the Islamic lesson he wanted to put into practice was learning to moderate his own habit of joking too much.</p>
+            <p class="mt-3 text-[15px] text-ink-soft">Sabeel student</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Summer Gardens -->
+      <div class="mt-20 md:mt-36">
+        <Image src={art('summer-garden')} alt="Three girls in hijab, seen from behind, looking out over a garden in bloom" widths={[640, 960, 1529]} sizes="100vw" class="bleed h-[14rem] object-cover object-[78%_50%] sm:h-[26rem] lg:h-[min(34vw,42rem)]" />
+        <div class="framed relative mx-auto -mt-8 max-w-[58rem] sm:-mt-14 rounded-card bg-surface px-7 py-12 text-center shadow-card sm:px-14 lg:-mt-28 lg:px-20 lg:py-16">
+          <Heading align="center" title="Summer Gardens" tagline="Growing in Faith. Flourishing Together." />
+          <Divider align="center" class="my-7" />
+          <p class="text-balance">Creating spaces where young Muslims can explore their faith, navigate life’s challenges and develop a confident sense of who they are.</p>
+          <p class="mt-4 text-balance">An annual summer sisterhood experience nurturing confidence, Islamic understanding and meaningful friendships across two locations.</p>
+        </div>
+      </div>
+      <div class="mt-14 grid items-center gap-12 lg:mt-24 lg:grid-cols-[1fr_1.25fr] lg:gap-16">
+        <div class="max-lg:order-2">
+          <Photo image={art('notebook')} alt="A student writing in a Sabeel planner beside a page of key takeaways" class="aspect-[3/2] shadow-card" sizes={half} />
+          <Figure class="mt-8" value="15">
+            <h4 class="font-display text-[1.7rem] leading-[1.1] font-bold text-raspberry">Years of nurturing young hearts</h4>
+            <p class="mt-1.5 text-base leading-relaxed">A legacy of faith, friendship and meaningful learning that continues to flourish, Alhamdulillah.</p>
+          </Figure>
+        </div>
+        <div>
+          <Heading title="Did you know?" level="h4" />
+          <p class="mt-3">One of the teachers who returned to teach this year was herself among the earliest Summer Garden students.</p>
+          <Quote class="mt-7 border-t border-gold pt-7" credit="Former Summer Garden student, now a teacher">“Summer Garden was seven days of my high school summer. That was where I genuinely connected with my deen and actually enjoyed learning about it. There was no judgment. There were games, laughter, and fun, and I still remember lessons from those seven days to this day. That little spark never really left me, even as my life moved into very different chapters.”</Quote>
+        </div>
+      </div>
+    </Chapter>
+
+    <!-- 05 -->
+    <Chapter id="students-to-teachers" number="05" title="From Students to Teachers" image={art('students-to-teachers')} focus="60% 74%">
+      <p slot="lead">Nurturing those who will nurture others.<br />Carrying sacred knowledge forward.</p>
+
+      <div class="grid items-center gap-9 lg:grid-cols-[1.25fr_1fr] lg:gap-16">
+        <div class="order-2">
+          <Heading eyebrow="2026 Spotlight | A Sabeel success story" title="Once a Student. Now a Teacher." />
+          <Divider class="mt-7" />
+          <p class="mt-6 font-display text-[1.6rem] leading-snug font-semibold text-balance text-gold-text italic">Ustadha Afsha Muhammad — A&nbsp;Legacy of Learning and Giving Back</p>
+        </div>
+        <Image src={art('walking')} alt="A woman walking up a tree-lined path towards a school building" widths={[480, 800, 1383]} sizes={toEdge} class="to-edge-left h-[17rem] object-cover sm:h-[26rem] lg:h-[32rem] lg:rounded-r-card" />
+      </div>
+      <ol class="mt-14 grid divide-gold max-lg:divide-y lg:mt-20 lg:grid-cols-3 lg:divide-x">
+        {story.map(({ label, title, text }) => (
+          <li class="max-lg:py-9 max-lg:first:pt-0 max-lg:last:pb-0 lg:px-10 lg:first:pl-0 lg:last:pr-0">
+            <p class="font-label text-sm font-bold tracking-[0.04em] text-gold-text uppercase">{label}</p>
+            <h4 class="mt-1.5 font-display text-[1.9rem] leading-tight font-bold text-raspberry">{title}</h4>
+            <p class="mt-3">{text}</p>
+          </li>
+        ))}
+      </ol>
+      <div class="bleed mt-16 bg-sage-mist py-16 md:py-24 lg:mt-24">
+        <div class="container-page">
+          <Quote feature>“I came looking for knowledge, but found teachers who encouraged me, friends who became like family, and a community that helped me grow beyond the classroom.”</Quote>
+          <p class="eyebrow mt-7 text-center">Ustadha Afsha Muhammad</p>
+        </div>
+      </div>
+      <div class="mt-16 grid items-center gap-9 lg:mt-24 lg:grid-cols-[1.25fr_1fr] lg:gap-16">
+        <div>
+          <Heading level="h4" eyebrow="The legacy continues" title="Returning to where it all began." />
+          <p class="mt-4">Today, I teach women Seerah and Tafseer, and children the lives of the Prophets and Companions. I now bring my own children to the community where I once studied. Preparing Surah Qaf for Quran Immersion reminded me of a teacher’s words: the Quran is a sea with no shore.</p>
+        </div>
+        <p class="border-gold font-display text-[2rem] leading-[1.2] font-medium text-balance text-raspberry italic max-lg:border-t max-lg:pt-9 lg:border-l lg:py-6 lg:pl-16 lg:text-[2.4rem]">“No matter how much we study, there is always more to discover.”</p>
+      </div>
+    </Chapter>
+
+    <!-- 06 -->
+    <Chapter id="financial-stewardship" number="06" title="Your Generosity. Our Amanah." image={art('generosity')} focus="75% 50%">
+      <Fragment slot="lead">
+        <p class="font-display text-[1.6rem] leading-snug font-medium italic">“Whatever good you send forth for yourselves, you will find it with Allah.” (2:110)</p>
+        <p class="mt-5">Honouring your trust. Expanding access to sacred knowledge. Investing in generations to come.</p>
+      </Fragment>
+
+      <Heading align="center" eyebrow="Financial stewardship" title="Building Responsibly for the Future" tagline={'Honouring every contribution through responsible stewardship and a long-\u2060term commitment to sacred knowledge.'} />
+
+      <div class="framed mt-12 rounded-card bg-raspberry-deep px-7 py-14 text-center text-on-raspberry md:px-14 md:py-20 lg:mt-16">
+        <p class="eyebrow text-balance text-gold">Your generosity. Two meaningful milestones.</p>
+        <p class="mx-auto mt-5 max-w-[50rem] font-display text-[1.6rem] leading-[1.3] font-medium text-pretty sm:text-balance lg:text-[1.9rem]">Through your generosity, these milestones have become a reality. We are deeply grateful for your trust in Sabeel and your investment in the next generation.</p>
+        <div class="mt-12 grid divide-gold/40 max-md:divide-y md:grid-cols-2 md:divide-x lg:mt-14">
+          <div class="flex flex-col items-center max-md:pb-11 md:px-7 lg:px-12">
+            <p class="font-label text-[15px] font-bold tracking-[0.06em] text-gold uppercase"><span class="mb-5 flex h-20 items-center justify-center font-display text-[7rem] leading-none tracking-normal">25</span>Students sponsored</p>
+            <h4 class="mt-3 font-display text-[1.9rem] leading-tight font-bold text-balance">Investing in the Next Generation</h4>
+            <p class="mt-3 max-w-[27rem] text-balance">Removing financial barriers, opening doors to sacred knowledge and nurturing the next generation of Muslims.</p>
+          </div>
+          <div class="flex flex-col items-center max-md:pt-11 md:px-7 lg:px-12">
+            <h4 class="font-display text-[1.9rem] leading-tight font-bold text-balance"><Icon name="house" class="mx-auto mb-5 size-20 text-gold" strokeWidth={1.1} /><span class="mb-3 block font-label text-[15px] leading-[1.7] tracking-[0.06em] text-gold uppercase">A First Step</span> Towards Our Permanent Home</h4>
+            <p class="mt-3 max-w-[27rem] text-balance">Your generosity has enabled Sabeel to establish a dedicated rented space, bringing us one step closer to our goal of having a permanent home of our own.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-16 grid gap-14 lg:mt-24 lg:grid-cols-2 lg:gap-0">
+        <div class="space-y-14 lg:pr-16">
+          <div>
+            <Heading level="h4" title="Sources of funding" />
+            <div class="mt-5 flex h-11 gap-0.5 overflow-hidden rounded-sm" aria-hidden="true">
+              {funding.map(({ percentage, bar }) => <span class={bar} style={`flex: ${percentage} 0 3px`}></span>)}
+            </div>
+            <dl class="mt-5 grid grid-cols-[auto_auto_auto] justify-between gap-4">
+              {funding.map(({ label, percentage, bar, text }) => (
+                <div class="flex flex-col-reverse justify-end">
+                  <dt class="mt-1.5 flex gap-2 text-[15px] leading-snug"><span class:list={['mt-1 size-3 shrink-0 rounded-sm', bar]} aria-hidden="true"></span>{label}</dt>
+                  <dd class:list={['font-display text-[2.2rem] leading-none font-bold sm:text-[2.7rem] lg:text-[2.2rem] xl:text-[2.7rem]', text]}>{percentage.toFixed(1)}%</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <div>
+            <Heading level="h4" title="Financial sustainability" />
+            <div class="mt-5 flex h-11 gap-0.5 overflow-hidden rounded-sm" aria-hidden="true"><span class="w-[8%] bg-raspberry"></span><span class="flex-1 bg-gold"></span></div>
+            <dl class="mt-5 flex justify-between gap-4">
+              <div class="flex flex-col-reverse justify-end"><dt class="mt-1.5 text-[15px] leading-snug">Income utilised in 2026</dt><dd class="font-display text-[2.2rem] leading-none font-bold text-raspberry sm:text-[2.7rem]">~8%</dd></div>
+              <div class="flex flex-col-reverse justify-end text-right"><dt class="mt-1.5 text-[15px] leading-snug">Income carried forward</dt><dd class="font-display text-[2.2rem] leading-none font-bold text-gold-text sm:text-[2.7rem]">~92%</dd></div>
+            </dl>
+            <p class="mt-5">Building towards a permanent institutional space and supporting continued operations in 2027.</p>
+          </div>
+        </div>
+        <div class="flex flex-col border-gold max-lg:border-t max-lg:pt-12 lg:border-l lg:pl-16">
+          <Heading level="h4" title="Expenditure allocation" />
+          <dl class="mt-5 flex flex-1 flex-col justify-between gap-6">
+            {spending.map(({ label, percentage }, i) => (
+              <div class="grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-2">
+                <dt>{label}</dt>
+                <dd class="font-display text-[1.7rem] leading-none font-bold text-raspberry">{percentage.toFixed(1)}%</dd>
+                <dd class="col-span-2 h-4 overflow-hidden rounded-sm bg-inset" aria-hidden="true"><span class:list={['block h-full', i === 0 ? 'bg-raspberry' : 'bg-gold']} style={`width: ${percentage}%`}></span></dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+      <p class="mt-12 text-center text-sm text-ink-soft italic">Financial figures as of 22 December 2026.</p>
+    </Chapter>
+
+    <!-- 07 -->
+    <Chapter id="next-chapter" number="07" title="The Next Chapter" image={art('next-chapter')} focus="90% 12%">
+      <Fragment slot="lead">
+        <p class="font-display text-[1.8rem] leading-tight font-semibold text-balance text-gold italic">2027: Building on Our Momentum</p>
+        <p class="mt-4">Continuing to open doors.<br />Creating new opportunities.<br />Inspiring generations.</p>
+      </Fragment>
+
+      <Heading align="center" title="2027: Building on Our Momentum" tagline="Continuing to open doors. Delivering excellence. Inspiring generations." />
+
+      <div class="framed mt-12 rounded-card bg-raspberry-deep px-7 py-14 text-on-raspberry md:px-14 md:py-20 lg:mt-16">
+        <div class="grid items-center gap-11 lg:grid-cols-2 lg:gap-16">
+          <div class="max-lg:text-center">
+            <p class="eyebrow text-gold">01 — The power of collaboration</p>
+            <h4 class="mt-3 font-display text-[2.3rem] leading-[1.05] font-bold text-balance lg:text-[2.8rem]">Growing Together. Achieving More.</h4>
+            <p class="mt-5 text-balance">An unprecedented collaboration bringing together female scholars from Sabeel and beyond for an extraordinary Ramadan Tafseer journey.</p>
+          </div>
+          <dl class="grid grid-cols-3 divide-x divide-gold/40 text-center">
+            {collaboration.map(({ value, label }) => (
+              <div class="flex flex-col-reverse">
+                <dt class="mt-3 font-label text-sm font-bold tracking-[0.06em] uppercase">{label}</dt>
+                <dd class="font-display text-[4rem] leading-[0.8] font-bold text-gold sm:text-[6rem] lg:text-[4.6rem] xl:text-[6rem]">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <div class="mt-12 border-t border-gold/40 pt-11 text-center lg:mt-16 lg:pt-12">
+          <h4 class="eyebrow text-gold">Featuring scholars from</h4>
+          <ul class="mx-auto mt-6 grid max-w-[60rem] grid-cols-2 gap-x-6 gap-y-5 font-display text-[1.45rem] leading-tight font-semibold sm:grid-cols-3 lg:text-[1.8rem]">
+            {scholars.map((name) => <li>{name}</li>)}
+          </ul>
+          <p class="mt-9 font-display text-[1.5rem] leading-snug font-medium text-gold italic lg:text-[1.7rem]">The first of many meaningful collaborations, In sha Allah.</p>
+        </div>
+      </div>
+
+      <div class="mt-16 grid gap-11 lg:mt-24 lg:grid-cols-2 lg:gap-0">
+        <div class="lg:pr-16">
+          <Heading level="h4" eyebrow="02 — A shared aspiration" title="Building a Permanent Home for Our Sabeel Institute" />
+          <p class="mt-6 font-display text-[2.2rem] leading-none font-medium text-raspberry italic">She Taught Me</p>
+          <p class="mt-3">A fundraiser celebrating the women who shaped us and supporting our vision of a permanent institutional home.</p>
+        </div>
+        <div class="border-gold max-lg:border-t max-lg:pt-11 lg:border-l lg:pl-16">
+          <Heading level="h4" eyebrow="03 — Educational excellence" title="Continuing Our Tradition of Excellence" />
+          <Figure class="mt-6" value="2" unit="years">
             <h5 class="font-display text-[1.7rem] leading-tight font-bold"><a href="/hikam-foundations/" class="text-raspberry underline decoration-gold decoration-2 underline-offset-4 hover:decoration-raspberry">Hikam Foundations</a></h5>
             <p class="mt-1 font-semibold text-raspberry">Our flagship course returns after two years.</p>
             <p class="mt-1">Certification in Islamic studies for women. Ilm that changes lives.</p>
-          </div>
+          </Figure>
         </div>
       </div>
-    </div>
-    <p class="mt-10 text-center font-semibold text-raspberry">Deepening knowledge. Strengthening faith. Nurturing future generations.</p>
+      <p class="mt-16 text-center font-display text-[1.7rem] leading-snug font-semibold text-raspberry italic lg:mt-24 lg:text-[2.1rem]"><span class="max-lg:block">Deepening knowledge.</span> <span class="max-lg:block">Strengthening faith.</span> <span class="max-lg:block">Nurturing future generations.</span></p>
+    </Chapter>
 
-    <div class="mt-10 rounded-card bg-inset px-6 py-9 text-center">
-      <h4 class="font-display text-[2rem] leading-tight font-bold text-raspberry">A Glimpse of What’s to Come</h4>
-      <p class="mt-3">More programs. More collaborations. More opportunities.</p>
-      <p class="mt-2 font-display text-[1.5rem] font-medium text-raspberry italic">And so much more to come, In sha Allah.</p>
-      <p class="mt-3 font-semibold text-raspberry">Stay connected. New opportunities await.</p>
-    </div>
-  </Chapter>
+    <!-- What's to come, and the back cover -->
+    <section class="mt-16 border-t border-border bg-sage-mist py-16 md:py-24 lg:mt-24" aria-label="Closing words">
+      <div class="container-page text-center">
+        <h2 class="font-display text-[2.4rem] leading-tight font-bold text-balance text-raspberry sm:text-[3rem]">A Glimpse of What’s to Come</h2>
+        <p class="mt-3 text-lg">More programs. More collaborations. More opportunities.</p>
+        <p class="mt-3 font-display text-[1.7rem] leading-snug font-medium text-balance text-raspberry italic">And so much more to come, In sha Allah.</p>
+        <p class="mt-3 font-semibold text-raspberry">Stay connected. New opportunities await.</p>
 
-  <!-- Back cover -->
-  <section class="py-16 md:py-24" aria-label="Closing words">
-    <div class="container-page">
-      <div class="mx-auto max-w-[60rem] border border-gold p-1.5">
-        <div class="border border-gold/60 px-5 py-14 text-center sm:px-14 sm:py-20">
-          <p class="font-display text-[1.35rem] leading-relaxed font-semibold tracking-[0.1em] text-raspberry uppercase sm:text-[1.6rem]">Every heart nurtured<br />Every door opened</p>
-          <p class="mt-4 font-display text-[2.8rem] leading-tight font-medium text-raspberry italic sm:text-[3.8rem]">Every generation <span class="text-gold-text">inspired.</span></p>
-          <Divider align="center" class="my-8" />
-          <p class="mx-auto max-w-[40rem] font-display text-[1.4rem] leading-snug font-medium italic">May Allah accept every effort, place barakah in every seed of knowledge sown, and allow its fruits to benefit generations to come.</p>
-          <p class="mt-4 font-display text-[1.5rem] font-bold text-raspberry italic">Ameen.</p>
-          <p class="mt-8 font-display text-[1.7rem] font-bold text-raspberry">Learn. Reflect. Serve.</p>
+        <div class="framed mx-auto mt-14 max-w-[58rem] bg-surface px-6 py-16 shadow-card sm:px-16 sm:py-20 md:mt-20">
+          <Image src={logo} alt="Sabeel Institute" width={200} densities={[1, 2]} class="mx-auto h-auto w-[170px] sm:w-[200px]" />
+          <Divider align="center" class="my-9" />
+          <p class="font-display text-[1.3rem] leading-relaxed font-semibold tracking-[0.12em] text-raspberry uppercase sm:text-[1.7rem]">Every heart nurtured<br />Every door opened</p>
+          <p class="mt-3 font-display text-[3rem] leading-[1.05] font-medium text-raspberry italic sm:text-[4.4rem]">Every generation <span class="text-gold-text">inspired.</span></p>
+          <p class="mx-auto mt-9 max-w-[38rem] font-display text-[1.45rem] leading-[1.4] font-medium italic">May Allah accept every effort, place barakah in every seed of knowledge sown, and allow its fruits to benefit generations to come.</p>
+          <p class="mt-4 font-display text-[1.6rem] font-bold text-raspberry italic">Ameen.</p>
+          <p class="mt-9 font-display text-[1.9rem] font-bold text-raspberry">Learn. Reflect. Serve.</p>
+          <a class="btn btn-primary mt-7" href={pdf} download={pdfName}>Download PDF</a>
         </div>
       </div>
-    </div>
-  </section>
-
-  <CtaBand title="Take the magazine with you">
-    <a slot="actions" class="btn btn-primary" href={pdf} download={pdfName}>Download PDF</a>
-  </CtaBand>
+    </section>
+  </div>
 </BaseLayout>
 
 <style>
+  /* The page's grid: `--gutter` is the space from the text's edge to the
+     window's, so a picture or a band can run out to the edge of the page. */
+  .report {
+    --gutter: 1rem;
+    overflow-x: clip;
+  }
+  .report :global(:is(.bleed, .to-edge, .to-edge-left)) {
+    width: calc(100% + 2 * var(--gutter));
+    max-width: none;
+    margin-inline: calc(-1 * var(--gutter));
+  }
+  .cover-ground {
+    margin-inline: calc(-1 * var(--gutter));
+  }
+  @media (min-width: 40rem) {
+    .report {
+      --gutter: 1.5rem;
+    }
+  }
+  @media (min-width: 48rem) {
+    .cover-ground {
+      margin-left: 0;
+    }
+  }
+  @media (min-width: 64rem) {
+    .report {
+      --gutter: max(3rem, calc((100vw - 1320px) / 2 + 3rem));
+    }
+    .report :global(:is(.to-edge, .to-edge-left)) {
+      width: calc(100% + var(--gutter));
+    }
+    .report :global(.to-edge) {
+      margin-left: 0;
+    }
+  }
+
+  /* The fine gold line inside a panel's edge, from the magazine's covers. */
+  .framed {
+    outline: 1px solid color-mix(in oklab, var(--color-gold) 55%, transparent);
+    outline-offset: -13px;
+  }
+
+  /* Four facts in a row, two to a row on a phone, with gold rules between. */
+  .facts > :nth-child(even) {
+    border-left: 1px solid var(--color-gold);
+  }
+  .facts > :nth-child(n + 3) {
+    border-top: 1px solid var(--color-gold);
+  }
+  @media (min-width: 48rem) {
+    .facts > :nth-child(n) {
+      border-top: 0;
+    }
+    .facts > :nth-child(n + 2) {
+      border-left: 1px solid var(--color-gold);
+    }
+  }
+
   .letter p + p,
   .letter h3 + h4,
   .letter h3 + p,
   .letter h4 + p {
     margin-top: 1rem;
   }
+  .letter p + h3 {
+    margin-top: 2.5rem;
+  }
   .letter h3 {
     font-family: var(--font-display);
-    font-size: 1.8rem;
+    font-size: 2rem;
     font-weight: 700;
-    line-height: 1.15;
+    line-height: 1.1;
+    text-wrap: balance;
     color: var(--color-raspberry);
   }
   .letter h4 {
@@ -720,8 +844,14 @@ const third = '(min-width: 1100px) 350px, (min-width: 640px) 32vw, 100vw';
   .wheel dl {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 1.5rem 1rem;
+    gap: 1.75rem 1rem;
     text-align: center;
+  }
+  @media (min-width: 48rem) {
+    .wheel dl {
+      grid-template-columns: repeat(4, 1fr);
+      padding-inline: 1.5rem;
+    }
   }
   .wheel dt {
     font-family: var(--font-display);
