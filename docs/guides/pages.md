@@ -59,7 +59,7 @@ flowchart LR
 Routes: `/`, `/about/`, `/programs/`, `/programs/<slug>/`,
 `/programs/womens-learning/`, `/programs/youth-children/`,
 `/hikam-foundations/`, `/calendar/` and its feed `/calendar.ics`,
-`/past-programs/`, `/teachers-and-team/`, `/teachers-and-team/<slug>/`,
+`/past-programs/`, `/impact/`, `/teachers-and-team/`, `/teachers-and-team/<slug>/`,
 `/support/`, `/contact/`, `/financial-aid/`, the 404 page, and the unlisted
 staff guide, `/course-guide-yild5ztlpf/` (see Staff guide).
 
@@ -70,6 +70,7 @@ staff guide, `/course-guide-yild5ztlpf/` (see Staff guide).
 | `PageHero` | Page opening: `eyebrow`, `title`, optional lead text (default slot), `actions` slot, and optionally a photo slot or `media` slot beside the text, or an `aside` slot of further text beside a larger lead |
 | `SectionHeading` | Section opening: `eyebrow`, `title`, gold divider; the default slot is aside text on the right, and the `link` slot one link at the right end |
 | `CtaBand` | Closing band: `title`, optional `eyebrow` and text, and an `actions` slot |
+| `ReportSeal` | The star at the top of the home page that opens the impact report’s page |
 | `FactsBar` | A program's facts, three to a row (`facts=[{ label, value, places, note }]`): a value can be several lines, `places` are map links, `note` a line ending in a link |
 | `InfoCard` | A short card on a program page: its instructors, or formatted text (What to expect, Policies) |
 | `ProgramCard` | A program's card: the same lines for every current program (see Cards in [programs.md](programs.md)); completed ones show year and summary |
@@ -107,8 +108,12 @@ meets for the calendar; `src/lib/feed.ts` writes them as the calendar feed.
 `CtaBand`. Add it to `mainNav` or `footerNav` in `src/site.config.ts` if it
 belongs in a menu.
 
-The header’s 2026 Impact Report link downloads the inaugural PDF in
-`public/impact-reports/`. Its menu item in `mainNav` gives the name the file is saved under as `download`.
+The header’s 2026 Impact Report link and the star at the top of the home page
+(`ReportSeal`) open `/impact/`: a welcome, the year’s figures,
+a passage from the founder’s message, and the report to download from
+`public/impact-reports/`. The figures and the founder’s words are the
+report’s, so change them only when a new report comes out, and the menu’s
+label and the star’s year with them. The page’s pictures are in `src/assets/impact-report/`.
 
 **Moving or removing a page:** add a 301 redirect for the old path to
 `redirects` in `firebase.json` so shared links keep working:
