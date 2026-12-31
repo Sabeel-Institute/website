@@ -46,7 +46,7 @@ flowchart LR
 | `src/layouts/BaseLayout.astro` | `<head>`, header, footer, interest-list dialog |
 | `src/styles/global.css` | Design tokens and shared classes |
 | `src/assets/` | Images processed at build time (`photos/`, `images/`, `decor/`), and videos (`videos/`) |
-| `public/` | Files served as-is (favicons) |
+| `public/` | Files served as-is (favicons, the impact report’s PDF) |
 | `firebase.json` | Hosting settings, and redirects for moved pages and the old WordPress site's addresses |
 | `.github/workflows/` | Build and deploy (see docs/deployment.md) |
 | `scripts/visual-diff/` | Screenshot comparison of each pull request with `main` (see docs/deployment.md) |
@@ -106,6 +106,9 @@ meets for the calendar; `src/lib/feed.ts` writes them as the calendar feed.
 `PageHero`, with sections that open with `SectionHeading`, and ending with a
 `CtaBand`. Add it to `mainNav` or `footerNav` in `src/site.config.ts` if it
 belongs in a menu.
+
+The header’s 2026 Impact Report link downloads the inaugural PDF in
+`public/impact-reports/`. Its menu item in `mainNav` gives the name the file is saved under as `download`.
 
 **Moving or removing a page:** add a 301 redirect for the old path to
 `redirects` in `firebase.json` so shared links keep working:

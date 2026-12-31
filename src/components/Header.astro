@@ -30,6 +30,7 @@ const isActive = (item: (typeof nav)[number]) =>
             <li class:list={[item.menu && 'relative flex items-center']} data-dropdown={item.menu && ''}>
               <a
                 href={item.href}
+                download={item.download}
                 aria-current={isActive(item) ? 'page' : undefined}
                 class="relative rounded px-2 py-1.5 text-base text-ink transition-colors hover:text-raspberry aria-[current=page]:text-raspberry xl:px-3 xl:text-[17px]"
               >
@@ -106,6 +107,7 @@ const isActive = (item: (typeof nav)[number]) =>
             <div class="flex items-center">
               <a
                 href={item.href}
+                download={item.download}
                 aria-current={isActive(item) ? 'page' : undefined}
                 class="flex min-h-12 flex-1 items-center text-lg text-ink aria-[current=page]:font-semibold aria-[current=page]:text-raspberry"
               >

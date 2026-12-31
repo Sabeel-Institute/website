@@ -95,9 +95,10 @@ export type NavLink = { label: string; href: string; icon?: 'calendar' };
 
 /**
  * `match` lists extra path prefixes that mark the item as the current section;
- * `menu` lists the links in its drop-down menu.
+ * `menu` lists the links in its drop-down menu; `download` makes the item
+ * download its file, saved under that name.
  */
-export type NavItem = NavLink & { match?: string[]; menu?: NavLink[] };
+export type NavItem = NavLink & { match?: string[]; menu?: NavLink[]; download?: string };
 
 /** The program areas that have a page, for the Programs menu, which ends with the calendar. */
 const areaLinks = Object.values(areas).flatMap((area) => (area.href ? [{ label: area.label, href: area.href }] : []));
@@ -112,6 +113,7 @@ export const mainNav: NavItem[] = [
   { label: 'Hikam Foundations', href: '/hikam-foundations/' },
   { label: 'About', href: '/about/' },
   { label: 'Teachers & Team', href: '/teachers-and-team/' },
+  { label: '2026 Impact Report', href: '/impact-reports/2026.pdf', download: 'Sabeel-Institute-2026-Impact-Report.pdf' },
 ];
 
 export const footerNav: { title: string; links: NavItem[] }[] = [
