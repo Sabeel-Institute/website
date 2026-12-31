@@ -1,0 +1,177 @@
+---
+/**
+ * The year in numbers, the founder's hopes for the next, and the full report to
+ * download. The figures and words are the 2026 magazine's (its page 5 and the
+ * Founder's Message): change them only when a new report comes out.
+ */
+import { Image } from 'astro:assets';
+import CtaBand from '../components/CtaBand.astro';
+import Divider from '../components/Divider.astro';
+import Icon from '../components/Icon.astro';
+import Photo from '../components/Photo.astro';
+import SectionHeading from '../components/SectionHeading.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import children from '../assets/impact-report/children.webp';
+import cover from '../assets/impact-report/cover.webp';
+import sisters from '../assets/impact-report/sisters.webp';
+import teenCamp from '../assets/impact-report/teen-camp.webp';
+import teens from '../assets/impact-report/teens.webp';
+import women from '../assets/impact-report/women.webp';
+
+const report = { href: '/impact-reports/2026.pdf', download: 'Sabeel-Institute-2026-Impact-Report.pdf' };
+
+const headline = [
+  { value: '53', label: 'Programs offered' },
+  { value: '1,421', label: 'Registrations', note: true },
+  { value: '216', label: 'Scheduled sessions' },
+];
+const totals = [
+  { value: '25', label: 'Students sponsored' },
+  { value: '8+', label: 'Alimaat teaching' },
+  { value: '30+', label: 'Sacred Service volunteers' },
+  { value: '16,769', label: 'YouTube views' },
+];
+const programs = [
+  { image: women, alt: 'Women studying at low desks in the classroom', title: 'Women’s programs', text: 'Deepening knowledge and navigating life’s responsibilities through faith.', count: 33, unit: 'programs', registrations: 912 },
+  { image: children, alt: 'Children sitting in a circle holding small lights', title: 'Children’s programs', text: 'Nurturing curiosity, character and a lifelong love of Islam.', count: 8, unit: 'programs', registrations: 224 },
+  { image: teens, alt: 'Teens in class, girls and boys on either side of a screen', title: 'Teen learning series', text: 'Building confidence, identity and resilience through Islamic guidance.', count: 8, unit: 'series', registrations: 190 },
+  { image: teenCamp, alt: 'Teens writing in notebooks at a craft table', title: 'Teen summer camps', text: 'Immersive experiences in faith, friendship and leadership.', count: 4, unit: 'camps', registrations: 95 },
+];
+---
+
+<BaseLayout
+  title="2026 Impact Report"
+  description="A year of making traditional Islamic scholarship accessible, addressing contemporary challenges and nurturing faith across generations."
+  shareImage={cover}
+>
+  <!-- Opening: the title, and the report's cover on a raspberry ground that runs to the window's edge -->
+  <section class="overflow-hidden border-b border-border bg-linear-to-br from-surface via-canvas to-canvas">
+    <div class="container-page grid md:grid-cols-[1.15fr_1fr]">
+      <div class="py-12 md:self-center md:py-16 md:pr-12">
+        <p class="eyebrow">2026 Impact Report</p>
+        <h1 class="mt-3 font-display text-[3.2rem] leading-[0.98] font-bold text-balance text-raspberry sm:text-[4rem] lg:text-[5rem]">Our Year in Impact</h1>
+        <Divider class="mt-6" />
+        <p class="mt-6 max-w-[33rem] text-[17px] leading-[1.75] text-pretty text-ink-soft md:text-lg md:leading-[1.75]">
+          A year of making traditional Islamic scholarship accessible, addressing contemporary challenges and nurturing
+          faith across generations.
+        </p>
+        <a class="btn btn-primary mt-8" {...report}><Icon name="download" class="size-5" /> Download the report</a>
+      </div>
+      <div class="cover-ground relative flex items-center justify-center bg-raspberry-deep py-12 lg:py-14">
+        <svg class="absolute inset-0 size-full text-gold opacity-20" aria-hidden="true">
+          <defs>
+            <pattern id="cover-lattice" width="96" height="96" patternUnits="userSpaceOnUse">
+              <path fill="none" stroke="currentColor" d="M24 24h48v48H24zM48 14l34 34-34 34-34-34zM48 0v14M48 82v14M0 48h14M82 48h14M0 0l24 24M96 0 72 24M0 96l24-24M96 96 72 72" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#cover-lattice)" />
+        </svg>
+        <Image
+          src={cover}
+          alt="The report’s cover: 2026, A Year in Reflection"
+          widths={[280, 380, 560, 760]}
+          sizes="(min-width: 1024px) 340px, (min-width: 768px) 30vw, 56vw"
+          class="relative h-auto w-[56vw] max-w-[340px] rounded-sm shadow-[0_30px_60px_-18px_rgb(0_0_0/0.6)] md:w-[72%]"
+          loading="eager"
+          fetchpriority="high"
+        />
+      </div>
+    </div>
+  </section>
+
+  <!-- The year in numbers -->
+  <section class="py-14 md:py-20" aria-labelledby="numbers-heading">
+    <div class="container-page">
+      <SectionHeading id="numbers-heading" class="text-balance" align="center" title="Learning for Every Generation" />
+      <p class="mt-4 text-center text-[17px] text-balance text-ink-soft">Creating meaningful opportunities to connect with Islam at different stages of life.</p>
+
+      <div class="framed mt-10 rounded-card bg-raspberry-deep px-5 py-10 text-center text-on-raspberry shadow-card sm:px-10 md:px-14 md:py-14">
+        <dl class="grid grid-cols-3 divide-x divide-gold/40">
+          {headline.map(({ value, label, note }) => (
+            <div class="flex flex-col-reverse justify-end px-1.5">
+              <dt class="mt-2 text-[14px] leading-snug text-balance sm:text-lg">{label}</dt>
+              <dd class="font-display text-[2.45rem] leading-none font-bold sm:text-[4.2rem] lg:text-[5.4rem]">
+                <span class="relative">{value}{note && <span class="absolute -top-[0.12em] left-full pl-0.5 text-[0.45em]" aria-hidden="true">*</span>}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <dl class="mt-9 grid grid-cols-2 gap-x-4 gap-y-7 border-t border-gold/40 pt-9 md:mt-12 md:grid-cols-4 md:pt-11">
+          {totals.map(({ value, label }) => (
+            <div class="flex flex-col-reverse justify-end">
+              <dt class="mt-1.5 text-[15px] leading-snug text-balance sm:text-base">{label}</dt>
+              <dd class="font-display text-[2.1rem] leading-none font-bold text-gold lg:text-[2.7rem]">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      <ul class="mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+        {programs.map(({ image, alt, title, text, count, unit, registrations }) => (
+          <li class="flex flex-col overflow-hidden rounded-card bg-surface text-center shadow-card">
+            <Photo image={image} alt={alt} class="aspect-[2] rounded-none xl:aspect-[3/2]" sizes="(min-width: 1320px) 300px, (min-width: 1280px) 24vw, (min-width: 640px) 48vw, 100vw" />
+            <div class="flex flex-1 flex-col px-6 pt-6 pb-5">
+              <h3 class="font-display text-[1.75rem] leading-tight font-bold text-raspberry">{title}</h3>
+              <p class="mt-2 mb-5 text-balance">{text}</p>
+              <dl class="mt-auto grid grid-cols-2 divide-x divide-gold border-t border-gold pt-5">
+                <div class="flex flex-col-reverse"><dt class="mt-1 text-[15px]">{unit}</dt><dd class="font-display text-[2.5rem] leading-none font-bold text-raspberry">{count}</dd></div>
+                <div class="flex flex-col-reverse"><dt class="mt-1 text-[15px]">registrations</dt><dd class="font-display text-[2.5rem] leading-none font-bold text-raspberry">{registrations}</dd></div>
+              </dl>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p class="mt-6 text-center text-[15px] text-balance text-ink-soft">*Registrations are sign-ups, not unique individuals.</p>
+    </div>
+  </section>
+
+  <!-- A passage of the founder's message, in her words -->
+  <section class="border-t border-border py-14 md:py-20" aria-labelledby="vision-heading">
+    <div class="container-page grid gap-10 lg:grid-cols-2 lg:gap-12 xl:grid-cols-[1fr_1.15fr] xl:gap-20">
+      <div class="lg:self-center">
+        <SectionHeading id="vision-heading" class="text-balance" eyebrow="Founder’s Message" title="Milestones Today. Aspirations for Tomorrow." />
+        <Photo image={sisters} alt="Women standing together in a row, arms around one another, seen from behind" class="mt-8 aspect-[2.3] shadow-card" sizes="(min-width: 1024px) 44vw, 100vw" />
+      </div>
+      <div class="leading-[1.8] md:text-[17px]">
+        <h3 class="font-semibold text-gold-text">From Uncertainty to Stability</h3>
+        <p class="mt-1.5">Your generosity has enabled us to rent a dedicated space, turning uncertainty into stability and allowing us to plan, teach and grow with greater confidence.</p>
+        <p class="mt-4">Yet our dream of a permanent home remains — one that gives Sabeel the independence and freedom to broaden its educational offerings and better serve the needs of our community.</p>
+        <h3 class="mt-8 font-semibold text-gold-text">A Long-Held Dream</h3>
+        <p class="mt-2 font-display text-[1.55rem] leading-[1.3] font-medium text-pretty text-raspberry italic lg:text-[1.8rem]">As we prepare for the return of our flagship course, Hikam Foundations, in 2027, we move closer to another long-held dream: that a woman who begins her studies at Sabeel may one day pursue her Alimiyyah right here in Houston, in a seminary run by women, for women.</p>
+        <p class="mt-6"><strong class="text-raspberry">Ustadhah Sameera Shah</strong> — Founder, Sabeel Institute</p>
+      </div>
+    </div>
+  </section>
+
+  <CtaBand title="Read the full report">
+    <p>A Year in Reflection: 22 pages, PDF, 5.4&nbsp;MB.</p>
+    <Fragment slot="actions">
+      <a class="btn btn-primary" {...report}><Icon name="download" class="size-5" /> Download the report</a>
+      <a class="btn btn-outline" href="/support/">Support Our Work</a>
+    </Fragment>
+  </CtaBand>
+</BaseLayout>
+
+<style>
+  /* The cover's ground runs past the text's edge to the window's: to both
+     sides on a phone, and to the right beside the title. */
+  .cover-ground {
+    margin-inline: calc(50% - 50vw);
+  }
+  @media (min-width: 48rem) {
+    .cover-ground {
+      margin-inline: 0 -1.5rem;
+    }
+  }
+  @media (min-width: 64rem) {
+    .cover-ground {
+      margin-right: calc(-1 * max(3rem, calc((100vw - 1320px) / 2 + 3rem)));
+    }
+  }
+
+  /* The fine gold line inside the panel's edge, from the report's covers. */
+  .framed {
+    outline: 1px solid color-mix(in oklab, var(--color-gold) 55%, transparent);
+    outline-offset: -11px;
+  }
+</style>
