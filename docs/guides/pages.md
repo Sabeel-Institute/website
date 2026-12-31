@@ -107,11 +107,11 @@ meets for the calendar; `src/lib/feed.ts` writes them as the calendar feed.
 `CtaBand`. Add it to `mainNav` or `footerNav` in `src/site.config.ts` if it
 belongs in a menu.
 
-The header’s 2026 Impact Report link opens `/impact/`: the year’s figures, a
-passage from the founder’s message, and the report to download from
-`public/impact-reports/`. The figures and words are the report’s, so change
-them only when a new report comes out, and the menu’s label with them. The
-page’s pictures are in `src/assets/impact-report/`.
+The header’s 2026 Impact Report link opens `/impact/`: a welcome, the year’s figures,
+a passage from the founder’s message, and the report to download from
+`public/impact-reports/`. The figures and the founder’s words are the
+report’s, so change them only when a new report comes out, and the menu’s
+label with them. The page’s pictures are in `src/assets/impact-report/`.
 
 **Moving or removing a page:** add a 301 redirect for the old path to
 `redirects` in `firebase.json` so shared links keep working:
