@@ -1,0 +1,75 @@
+---
+/**
+ * The impact report's seal on the home page: an eight-pointed star that opens
+ * /impact/. It goes last in the opening's `actions` slot: on a phone it sits
+ * beside the buttons, and on wider screens at the right of the opening.
+ */
+import Icon from './Icon.astro';
+
+/** An eight-pointed star of radius `r`, around the middle of a 100 by 100 drawing. */
+const star = (r: number) =>
+  Array.from({ length: 16 }, (_, i) => {
+    const reach = i % 2 ? r * 0.765 : r;
+    const turn = (i * Math.PI) / 8;
+    return `${(50 + reach * Math.sin(turn)).toFixed(2)},${(50 - reach * Math.cos(turn)).toFixed(2)}`;
+  }).join(' ');
+---
+
+<a href="/impact/" class="seal group text-on-raspberry">
+  <svg
+    viewBox="0 0 100 100"
+    class="absolute inset-0 size-full overflow-visible text-gold transition-transform duration-700 ease-out group-hover:rotate-45 motion-reduce:transition-none"
+    fill="none"
+    stroke="currentColor"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <polygon points={star(49)} class="fill-canvas" stroke-width="0.9" />
+    <polygon points={star(46)} class="fill-raspberry-deep" stroke="none" />
+    <polygon points={star(42.5)} stroke-width="0.5" opacity="0.75" />
+  </svg>
+  <span class="relative font-display text-[2.35em] leading-[0.95] font-bold">2026</span>
+  <span class="relative font-display text-[1.24em] leading-[1.02] font-semibold">Impact<br />Report</span>
+  <Icon name="arrow-right" class="relative mt-[0.25em] size-[1.05em] text-gold" />
+</a>
+
+<style>
+  /* Everything in the seal is sized from the star's own width. */
+  .seal {
+    --size: min(8.4rem, 44vw - 2.9rem);
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    width: var(--size);
+    height: var(--size);
+    font-size: calc(var(--size) / 10);
+    text-align: center;
+    filter: drop-shadow(0 10px 16px rgb(74 12 46 / 0.22));
+  }
+  @media (min-width: 48rem) {
+    .seal {
+      --size: 9.25rem;
+      position: absolute;
+      right: 1.5rem;
+      bottom: 1.75rem;
+    }
+  }
+  @media (min-width: 64rem) {
+    .seal {
+      --size: 13rem;
+      right: 3rem;
+      bottom: 2.75rem;
+    }
+  }
+  @media (min-width: 80rem) {
+    .seal {
+      --size: 18rem;
+      top: calc(50% - var(--size) / 2);
+      right: max(5rem, calc((100vw - 1320px) / 2 + 7rem));
+      bottom: auto;
+    }
+  }
+</style>

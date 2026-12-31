@@ -6,6 +6,7 @@ import SectionHeading from '../components/SectionHeading.astro';
 import Divider from '../components/Divider.astro';
 import Icon from '../components/Icon.astro';
 import ProgramCard from '../components/ProgramCard.astro';
+import ReportSeal from '../components/ReportSeal.astro';
 import MailingListForm from '../components/MailingListForm.astro';
 import SabeelDifference from '../components/SabeelDifference.astro';
 import Gallery from '../components/Gallery.astro';
@@ -27,26 +28,28 @@ const gallery = await getGalleryPhotos();
       Structured, in-person Islamic learning for women in Houston — from classes and gatherings to sustained study
       with women trained in the Islamic sciences.
     </p>
-    <a slot="actions" href="/programs/" class="btn btn-primary w-full px-7 text-sm tracking-wide uppercase sm:w-auto">
-      Explore Programs
-    </a>
-    <a
-      slot="actions"
-      href="/calendar/"
-      class="group btn btn-outline w-full gap-3 py-0 pr-6 pl-3 text-sm tracking-wide uppercase sm:w-auto"
-    >
-      {/* A calendar page with today's date in Houston, set as the page loads. */}
-      <span
-        aria-hidden="true"
-        class="flex h-8 w-7 -rotate-6 flex-col overflow-hidden rounded-[5px] bg-surface shadow-card ring-1 ring-raspberry/30 transition-transform duration-200 group-hover:rotate-0 group-hover:ring-on-raspberry/60 motion-reduce:transition-none"
+    <div slot="actions" class="flex flex-1 flex-col gap-3 sm:flex-none sm:flex-row">
+      <a href="/programs/" class="btn btn-primary w-full px-2 text-[13px] whitespace-nowrap uppercase sm:w-auto sm:px-7 sm:text-sm sm:tracking-wide">
+        Explore Programs
+      </a>
+      <a
+        href="/calendar/"
+        class="group btn btn-outline w-full gap-2 px-2 py-0 text-[13px] whitespace-nowrap uppercase sm:w-auto sm:gap-3 sm:pr-6 sm:pl-3 sm:text-sm sm:tracking-wide"
       >
-        <span class="flex h-2.5 shrink-0 items-center justify-center gap-2 bg-raspberry transition-colors group-hover:bg-gold">
-          <span class="size-1 rounded-full bg-surface"></span><span class="size-1 rounded-full bg-surface"></span>
+        {/* A calendar page with today's date in Houston, set as the page loads. */}
+        <span
+          aria-hidden="true"
+          class="flex h-8 w-7 -rotate-6 flex-col overflow-hidden rounded-[5px] bg-surface shadow-card ring-1 ring-raspberry/30 transition-transform duration-200 group-hover:rotate-0 group-hover:ring-on-raspberry/60 motion-reduce:transition-none"
+        >
+          <span class="flex h-2.5 shrink-0 items-center justify-center gap-2 bg-raspberry transition-colors group-hover:bg-gold">
+            <span class="size-1 rounded-full bg-surface"></span><span class="size-1 rounded-full bg-surface"></span>
+          </span>
+          <span data-today-tile class="grid flex-1 place-items-center font-display text-[15px] leading-none font-bold text-raspberry"></span>
         </span>
-        <span data-today-tile class="grid flex-1 place-items-center font-display text-[15px] leading-none font-bold text-raspberry"></span>
-      </span>
-      See the Calendar
-    </a>
+        See the Calendar
+      </a>
+    </div>
+    <ReportSeal slot="actions" />
   </PageHero>
   <script is:inline>
     document.querySelector('[data-today-tile]').textContent = new Intl.DateTimeFormat('en-US', {
