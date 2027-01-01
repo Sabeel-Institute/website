@@ -1,39 +1,30 @@
 ---
 status: open
-title: Anchored Hearts December
-subtitle: "The Distracted Heart: Reconnecting with Allah in a Digital World"
-summary: A monthly gathering to nurture faith, share meaningful conversations, and strengthen bonds of sisterhood.
+title: Anchored Hearts January Blooming Through the Years
+subtitle: Women’s Health in Your 30s and Beyond
+summary: Join Sr. Afshan Hashmi and Dr. Sana Moeen for a conversation about women’s health in your 30s and beyond.
 area: womens-learning
 schedule:
-  - start: 2026-12-13
-    time: 2:15–3:30 PM
+  - start: 2027-01-15
+    time: 6:15–7:30 PM
     label: Monthly
-audience: Women and girls
+audience: All sisters welcome!
 format: On-site
 venue: sabeel-classroom
-fee:
-  - Free
-  - $5 suggested donation for the DIY drink
+fee: Free
 financialAid: false
 registration:
-  zeffy: anchored-hearts-sisters-circle-december
+  zeffy: anchored-hearts-sisters-circle-january
 instructors:
-  - sana-sattar
+  - afshan-hashmi
+  - name: Dr. Sana Moeen
 image: ./image.webp
-imageAlt: "Title artwork: December Anchored Hearts Sister’s Circle"
+imageAlt: "Title artwork: January Anchored Hearts Sister’s Circle"
 flyer: ./flyer.webp
 ---
 
-A conversation for women and teen girls alike!
+Anchored Hearts is a monthly gathering for sisters to learn, reflect, and connect. This January, join Sr. Afshan Hashmi and Dr. Sana Moeen for **Blooming Through the Years**, a conversation about women’s health in your 30s and beyond. All sisters welcome!
 
-We live in a world of endless scrolling, constant notifications, and digital distractions. But have we stopped to consider what all of this is doing to our minds, our hearts, and our connection with Allah?
+## Nourish & Recharge!
 
-Join us for a thought-provoking discussion on how smartphones and social media shape our attention, habits, and spiritual well-being.
-
-Drawing on modern research and Islamic teachings, we’ll explore practical ways to reclaim our time and strengthen our connection with Allah.
-
-## Sip & learn
-
-Complimentary chai for ladies and a fun DIY drink station for teens!
-
-Please register to help us plan and reserve your DIY drink in advance!
+Enjoy refreshing Sunnah drinks and healthy bites at our wellness station!
